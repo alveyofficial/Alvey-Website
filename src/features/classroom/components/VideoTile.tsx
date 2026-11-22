@@ -1,86 +1,126 @@
-/**
- * src/features/classroom/components/VideoTile.tsx
- *
- * Renders a single participant's video stream.
- * Consumes only the agnostic Participant type — zero video SDK imports.
- */
+/** A single Daily participant tile, including their live media tracks. */
 
 import { useEffect, useRef } from "react";
+import { MicOff } from "lucide-react";
 import type { Participant } from "../video/types";
 
 interface VideoTileProps {
   participant: Participant;
+  subtitle?: string;
+  roleLabel?: string;
 }
 
-export function VideoTile({ participant }: VideoTileProps) {
+export function VideoTile({ participant, subtitle, roleLabel }: VideoTileProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
-    const el = videoRef.current;
+    const element = videoRef.current;
     const track = participant.videoTrack.track;
-    if (!el || !track) return;
+    if (!element || !track) return;
 
-    el.srcObject = new MediaStream([track]);
-
+    element.srcObject = new MediaStream([track]);
     return () => {
-      el.srcObject = null;
+      element.srcObject = null;
     };
   }, [participant.videoTrack.track]);
 
+  useEffect(() => {
+    const element = audioRef.current;
+    if (!element) return;
+
+    const track = participant.audioTrack.track;
+    if (participant.isLocal || !participant.audioTrack.isEnabled || !track) {
+      element.pause();
+      element.srcObject = null;
+      return;
+    }
+
+    element.srcObject = new MediaStream([track]);
+    element.play().catch((error) => {
+      console.warn(`Could not play audio for ${participant.displayName}:`, error);
+    });
+
+    return () => {
+      element.pause();
+      element.srcObject = null;
+    };
+  }, [
+    participant.audioTrack.track,
+    participant.audioTrack.isEnabled,
+    participant.isLocal,
+    participant.displayName,
+  ]);
+
   const hasVideo =
     participant.videoTrack.isEnabled && participant.videoTrack.track !== null;
+  const visibleSubtitle = subtitle?.trim();
 
   return (
-    <div className="relative rounded-xl overflow-hidden bg-zinc-900 aspect-video flex items-center justify-center">
-      {/* Video element — always rendered so the ref is available */}
+    <div
+      className={`relative isolate box-border aspect-video min-w-0 overflow-hidden rounded-md border bg-muted ${
+        participant.isSpeaking
+          ? "border-2 border-primary"
+          : "border-border"
+      }`}
+      aria-label={`${participant.displayName}${participant.isSpeaking ? ", active speaker" : ""}`}
+    >
       <video
         ref={videoRef}
         autoPlay
         playsInline
-        muted={participant.isLocal} // never echo local audio
-        className={`w-full h-full object-cover ${hasVideo ? "block" : "hidden"}`}
+        muted={participant.isLocal}
+        className={`h-full w-full object-cover ${hasVideo ? "block" : "hidden"}`}
         aria-label={`Video feed for ${participant.displayName}`}
       />
+      <audio ref={audioRef} autoPlay playsInline className="sr-only" />
 
-      {/* Avatar placeholder when video is off */}
       {!hasVideo && (
         <div
-          className="flex flex-col items-center gap-2 text-zinc-400"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground"
           aria-label={`${participant.displayName} has camera off`}
         >
-          <div className="h-14 w-14 rounded-full bg-zinc-700 flex items-center justify-center text-2xl font-bold text-white uppercase select-none">
-            {participant.displayName[0] ?? "?"}
-          </div>
-          <span className="text-xs">{participant.displayName}</span>
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-xl font-semibold uppercase text-secondary-foreground sm:h-16 sm:w-16 sm:text-2xl">
+            {participant.displayName.slice(0, 1) || "?"}
+          </span>
+          <span className="max-w-[80%] truncate text-sm font-medium text-foreground">
+            {participant.displayName}
+          </span>
         </div>
       )}
 
-      {/* Name + mute overlay */}
-      <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/60 text-xs text-white flex items-center gap-1.5">
-        {!participant.audioTrack.isEnabled && (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-3 w-3 text-red-400"
-            aria-label="Muted"
-          >
-            <line x1="1" y1="1" x2="23" y2="23" />
-            <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" />
-            <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23" />
-            <line x1="12" y1="19" x2="12" y2="23" />
-            <line x1="8" y1="23" x2="16" y2="23" />
-          </svg>
+      <div className="absolute inset-x-0 top-0 z-10 flex min-h-10 min-w-0 items-center gap-2 border-b border-border/70 bg-background/90 px-3 py-2 text-foreground">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm">
+          {participant.displayName}
+          {participant.isLocal ? " · You" : ""}
+        </span>
+        {roleLabel && (
+          <span className="shrink-0 border-l border-border pl-2 text-[10px] text-muted-foreground sm:text-xs">
+            {roleLabel}
+          </span>
         )}
-        <span>{participant.displayName}{participant.isLocal ? " (You)" : ""}</span>
-        {participant.isTutor && (
-          <span className="bg-blue-600 text-white text-[10px] px-1 rounded">Tutor</span>
+        {participant.isSpeaking && (
+          <span className="shrink-0 text-[10px] font-medium text-primary sm:text-xs">
+            Speaking
+          </span>
+        )}
+        {!participant.audioTrack.isEnabled && (
+          <MicOff
+            className="h-4 w-4 shrink-0 text-muted-foreground"
+            aria-label="Microphone muted"
+          />
         )}
       </div>
+
+      {visibleSubtitle && (
+        <div
+          className="absolute bottom-2 left-1/2 z-10 max-h-[38%] max-w-[90%] -translate-x-1/2 overflow-y-auto break-words whitespace-pre-wrap rounded-md border border-border/70 bg-background/90 px-3 py-2 text-center text-sm leading-snug text-foreground shadow-sm"
+          aria-live="polite"
+          aria-label={`Latest transcript from ${participant.displayName}`}
+        >
+          {visibleSubtitle}
+        </div>
+      )}
     </div>
   );
 }

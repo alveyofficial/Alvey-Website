@@ -25,8 +25,14 @@ import {
   onAuthStateChanged,
   type User,
 } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import {
+  getFirestore,
+  connectFirestoreEmulator,
+  doc,
+  setDoc,
+  serverTimestamp,
+} from "firebase/firestore";
+
 import { getStorage } from "firebase/storage";
 import { getFunctions } from "firebase/functions";
 import { getAnalytics, isSupported } from "firebase/analytics";
@@ -78,6 +84,10 @@ const app = getFirebaseApp();
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+if (import.meta.env.DEV && import.meta.env.VITE_USE_FIRESTORE_EMULATOR === "true") {
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+}
 export const storage = getStorage(app);
 export const functions = getFunctions(app);
 
@@ -201,9 +211,9 @@ export const firebase = {
 
         const displayName = String(
           options?.data?.display_name ??
-            options?.data?.name ??
-            email.split("@")[0] ??
-            "Alvey User",
+          options?.data?.name ??
+          email.split("@")[0] ??
+          "Alvey User",
         );
 
         await updateProfile(credential.user, { displayName });

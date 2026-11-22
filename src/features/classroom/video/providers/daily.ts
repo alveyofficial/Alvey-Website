@@ -16,6 +16,7 @@ import DailyIframe, {
   type DailyCall,
   type DailyParticipant,
   type DailyEventObjectParticipant,
+  type DailyEventObjectActiveSpeakerChange,
   type DailyEventObjectParticipantLeft,
   type DailyEventObjectParticipants,
   type DailyEventObjectNoPayload,
@@ -48,6 +49,7 @@ function mapDailyParticipant(p: DailyParticipant, isLocal: boolean): Participant
     isLocal,
     // Convention: tutor's user_name contains the word "tutor" (set by the Cloud Function token)
     isTutor: (p.user_name ?? "").toLowerCase().includes("tutor"),
+    isSpeaking: false,
     videoTrack: {
       track: videoTrack,
       isEnabled: videoState?.state === "playable",
@@ -81,6 +83,7 @@ export class DailyProvider implements VideoRoomProvider {
   private call: DailyCall | null = null;
   private state: VideoRoomState = { ...INITIAL_STATE };
   private listeners = new Set<(state: VideoRoomState) => void>();
+  private activeSpeakerPeerId: string | null = null;
 
   // ── Internal state management ──────────────────────────────────────────
 
@@ -104,9 +107,13 @@ export class DailyProvider implements VideoRoomProvider {
   private syncParticipants(): void {
     if (!this.call) return;
     const raw = this.call.participants();
-    const participants = Object.entries(raw).map(([key, p]) =>
-      mapDailyParticipant(p, key === "local"),
-    );
+    const participants = Object.entries(raw).map(([key, p]) => {
+      const participant = mapDailyParticipant(p, key === "local");
+      return {
+        ...participant,
+        isSpeaking: participant.id === this.activeSpeakerPeerId,
+      };
+    });
     const localParticipant = participants.find((p) => p.isLocal) ?? null;
     this.patch({ participants, localParticipant });
   }
@@ -138,6 +145,14 @@ export class DailyProvider implements VideoRoomProvider {
     this.call.on("participant-joined", (_e: DailyEventObjectParticipant | undefined) => {
       this.syncParticipants();
     });
+
+    this.call.on(
+      "active-speaker-change",
+      (e: DailyEventObjectActiveSpeakerChange | undefined) => {
+        this.activeSpeakerPeerId = e?.activeSpeaker?.peerId || null;
+        this.syncParticipants();
+      },
+    );
 
     this.call.on("participant-updated", (_e: DailyEventObjectParticipant | undefined) => {
       this.syncParticipants();
@@ -182,6 +197,7 @@ export class DailyProvider implements VideoRoomProvider {
       await this.call.destroy();
     } finally {
       this.call = null;
+      this.activeSpeakerPeerId = null;
       this.patch({ ...INITIAL_STATE });
     }
   }

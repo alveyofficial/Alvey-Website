@@ -33,6 +33,7 @@ export const ZOHO_ACCOUNTS = {
 // ---------------------------------------------------------------------------
 
 let _cachedToken: string | null = null;
+let _apiDomain: string | null = null;
 let _tokenExpiry = 0;
 
 export async function refreshAccessToken(
@@ -62,11 +63,15 @@ export async function refreshAccessToken(
     throw new Error(`Zoho token refresh failed (${resp.status}): ${text}`);
   }
 
-  const json = (await resp.json()) as { access_token?: string; expires_in?: number; error?: string };
-
+  const json = (await resp.json()) as { access_token?: string; expires_in?: number; api_domain?: string; error?: string; };
   if (!json.access_token) {
     throw new Error(`Zoho token refresh error: ${json.error ?? JSON.stringify(json)}`);
   }
+  if (!json.api_domain) {
+    throw new Error("Zoho OAuth response did not include api_domain");
+  }
+
+  _apiDomain = json.api_domain;
 
   const expiresIn = json.expires_in ?? 3600;
   _cachedToken = json.access_token;
@@ -88,7 +93,11 @@ async function zohoRequest<T>(
   body?: Record<string, unknown>,
 ): Promise<T> {
   const sep = path.includes("?") ? "&" : "?";
-  const url = `https://books.zoho.com/api/v3${path}${sep}organization_id=${orgId}`;
+  if (!_apiDomain) {
+    throw new Error("Zoho API domain is not initialized");
+  }
+
+  const url = `${_apiDomain}/books/v3${path}${sep}organization_id=${orgId}`;
   const resp = await fetch(url, {
     method,
     headers: {

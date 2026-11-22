@@ -25,6 +25,7 @@ export interface Participant {
   displayName: string;
   isLocal: boolean;
   isTutor: boolean;
+  isSpeaking: boolean;
   videoTrack: MediaTrack;
   audioTrack: MediaTrack;
   isScreenSharing: boolean;

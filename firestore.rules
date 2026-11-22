@@ -294,6 +294,57 @@ service cloud.firestore {
       // All writes are done by the Cloud Function via Admin SDK (bypasses rules)
       allow write: if false;
 
+      // chat_messages subcollection — student <-> tutor text chat
+      match /chat_messages/{messageId} {
+        function sessionData() {
+          return get(/databases/$(database)/documents/sessions/$(sessionId)).data;
+        }
+
+        function isSessionParticipant() {
+          return isSignedIn() && (
+            sessionData().studentId == request.auth.uid ||
+            sessionData().tutorId == request.auth.uid
+          );
+        }
+
+        allow read: if isSessionParticipant();
+
+        allow create: if isSessionParticipant()
+          && request.resource.data.keys().hasAll([
+            'text', 'senderUid', 'senderRole', 'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'text', 'senderUid', 'senderRole', 'createdAt'
+          ])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time
+          && (
+            (
+              sessionData().studentId == request.auth.uid &&
+              request.resource.data.senderRole == 'student'
+            ) ||
+            (
+              sessionData().tutorId == request.auth.uid &&
+              request.resource.data.senderRole == 'tutor'
+            )
+          );
+
+        allow update, delete: if false;
+      }
+
+      // transcript subcollection — live AI-generated class subtitles
+      match /transcript/{entryId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.studentId == request.auth.uid ||
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.tutorId == request.auth.uid
+        );
+        // Transcript entries are written by the Pipecat agent via Admin SDK.
+        allow write: if false;
+      }
+
       // ai_chat subcollection — in-class Q&A channel
       match /ai_chat/{messageId} {
         // Both participants can read all Q&A messages in their session

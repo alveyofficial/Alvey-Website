@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataStore } from "@/lib/data-store";
 import type { LessonRecord } from "@/lib/data-store";
-import { firebase, getCurrentUser } from "@/integrations/firebase/client";
+import { firebase, db } from "@/integrations/firebase/client";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { PostClassSummary } from "@/features/classroom/components/PostClassSummary";
 
 export const Route = createFileRoute("/_authenticated/tutor/schedule")({
   component: TutorSchedule,
@@ -17,6 +19,7 @@ type ViewMode = "day" | "week" | "month";
 
 function TutorSchedule() {
   const [lessons, setLessons] = useState<LessonRecord[]>([]);
+  const [endedSessions, setEndedSessions] = useState<Array<{ id: string; lessonId?: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -31,6 +34,38 @@ function TutorSchedule() {
       }
       setLoading(false);
     })();
+  }, []);
+
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+
+    void (async () => {
+      const { data: userData } = await firebase.auth.getUser();
+      const uid = userData.user?.id;
+      if (!uid || cancelled) {
+        setEndedSessions([]);
+        return;
+      }
+
+      const sessionsQuery = query(
+        collection(db, "sessions"),
+        where("tutorId", "==", uid),
+        where("status", "==", "ended"),
+      );
+
+      unsubscribe = onSnapshot(sessionsQuery, (snapshot) => {
+        setEndedSessions(snapshot.docs.map((doc) => ({
+          id: doc.id,
+          lessonId: doc.data().lessonId as string | undefined,
+        })));
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -153,6 +188,21 @@ function TutorSchedule() {
             </div>
           ))}
         </div>
+      )}
+
+      {endedSessions.length > 0 && (
+        <section className="mt-8 space-y-4">
+          <h2 className="text-lg font-semibold">Past Sessions</h2>
+          <div className="space-y-3">
+            {endedSessions.map((session) => (
+              <PostClassSummary
+                key={session.id}
+                sessionId={session.id}
+                subject={lessons.find((lesson) => lesson.id === session.lessonId)?.subject}
+              />
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

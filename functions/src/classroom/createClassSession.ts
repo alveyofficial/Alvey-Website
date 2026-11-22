@@ -26,8 +26,7 @@ import * as logger from "firebase-functions/logger";
 const DAILY_API_KEY = defineSecret("DAILY_API_KEY");
 
 // Cloud Run agent URL (not secret — just a config value)
-const AGENT_URL = "https://alvey-classroom-agent-1020096383368.me-central1.run.app";
-
+const AGENT_URL = "https://transcription-fix4---alvey-classroom-agent-pv2gbg5rjq-ww.a.run.app";
 // ---------------------------------------------------------------------------
 // Admin SDK initialisation (idempotent)
 // ---------------------------------------------------------------------------
@@ -176,23 +175,56 @@ export const createClassSession = onCall<
       },
     );
 
-    // ── Persist / update session document ─────────────────────────────────
+    // ── Persist session and claim agent startup ─────────────────────────
     const sessionId = `${lessonId}-session`;
     const sessionRef = db.collection("sessions").doc(sessionId);
-    const sessionSnap = await sessionRef.get();
+    let shouldStartAgent = false;
 
-    if (!sessionSnap.exists) {
-      await sessionRef.set({
-        sessionId,
-        lessonId,
-        tutorId: lesson.tutorId as string,
-        studentId: lesson.studentId as string,
-        status: "active",
-        providerRoomName: roomName,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+    await db.runTransaction(async (transaction) => {
+      const snap = await transaction.get(sessionRef);
+      const existingData = snap.data() ?? {};
 
-      // ── Mint a bot token and trigger the AI agent ─────────────────────
+      const state = existingData.agentStartStatus;
+      const attemptAt = existingData.agentStartAttemptAt;
+      const attemptMillis =
+        typeof attemptAt?.toMillis === "function" ? attemptAt.toMillis() : 0;
+
+      // Recover a startup claim that has been stuck for over two minutes.
+      const staleStarting =
+        state === "starting" && Date.now() - attemptMillis > 120000;
+
+      const canStart =
+        state !== "started" && (state !== "starting" || staleStarting);
+
+      shouldStartAgent = canStart;
+
+      if (!snap.exists) {
+        transaction.set(sessionRef, {
+          sessionId,
+          lessonId,
+          tutorId: lesson.tutorId as string,
+          studentId: lesson.studentId as string,
+          status: "active",
+          providerRoomName: roomName,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          agentStartStatus: "starting",
+          agentStartAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } else if (canStart) {
+        transaction.set(
+          sessionRef,
+          {
+            agentStartStatus: "starting",
+            agentStartAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
+            agentStartError: null,
+          },
+          { merge: true },
+        );
+      }
+    });
+
+    // ── Start the agent independently of session creation ────────────────
+    if (shouldStartAgent) {
       try {
         const botTokenResp = await dailyRequest<{ token: string }>(
           "POST",
@@ -202,14 +234,13 @@ export const createClassSession = onCall<
             properties: {
               room_name: roomName,
               user_name: "Alvey AI",
-              is_owner: false,
+              is_owner: true, // Agent needs owner perms to start the transcription
               exp: threeHoursFromNow,
             },
           },
         );
 
-        // Fire-and-forget POST to the Cloud Run agent (10s timeout)
-        fetch(`${AGENT_URL}/start`, {
+        const agentResponse = await fetch(`${AGENT_URL}/start`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -218,13 +249,34 @@ export const createClassSession = onCall<
             sessionId,
           }),
           signal: AbortSignal.timeout(10000),
-        }).catch((e) => logger.error(`Agent trigger failed: ${e}`));
+        });
 
-        logger.info(`AI agent triggered for session ${sessionId}`);
+        if (!agentResponse.ok) {
+          const responseText = await agentResponse.text();
+          throw new Error(
+            `Agent returned HTTP ${agentResponse.status}: ${responseText}`,
+          );
+        }
+
+        await sessionRef.update({
+          agentStartStatus: "started",
+          agentStartedAt: admin.firestore.FieldValue.serverTimestamp(),
+          agentStartError: null,
+        });
+
+        logger.info(`AI agent successfully started for session ${sessionId}`);
       } catch (e) {
-        logger.error(`Bot token/trigger failed: ${e}`);
-        // Non-fatal — the video session still works without the AI bot
+        const errorMessage = String(e).slice(0, 1000);
+
+        await sessionRef.update({
+          agentStartStatus: "failed",
+          agentStartError: errorMessage,
+        });
+
+        logger.error(`Agent startup failed for session ${sessionId}: ${errorMessage}`);
       }
+    } else {
+      logger.info(`Agent startup skipped; current startup state prevents duplicate for ${sessionId}`);
     }
 
     // ── Return provider-agnostic payload ───────────────────────────────────

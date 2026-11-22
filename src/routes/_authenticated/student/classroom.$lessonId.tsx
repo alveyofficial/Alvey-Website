@@ -9,7 +9,6 @@ import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router"
 import { useEffect, useState } from "react";
 import { firebase } from "@/integrations/firebase/client";
 import { useClassSession } from "@/features/classroom/hooks/useClassSession";
-import { useAiChat } from "@/features/classroom/hooks/useAiChat";
 import { useLiveNotifications } from "@/features/classroom/hooks/useLiveNotifications";
 import { ClassroomLayout } from "@/features/classroom/components/ClassroomLayout";
 import { LoadingSpinner } from "@/components/portal-shared";
@@ -32,7 +31,6 @@ function StudentClassroomPage() {
   });
   const navigate = useNavigate();
   const session = useClassSession();
-  const { messages, askQuestion } = useAiChat(session.sessionId);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   useLiveNotifications({ sessionId: session.sessionId, currentUserId });
@@ -105,10 +103,9 @@ function StudentClassroomPage() {
     <ClassroomLayout
       lessonId={lessonId}
       role="student"
+      userId={currentUserId}
       session={session}
       onLeave={() => void navigate({ to: "/student/lessons" })}
-      aiMessages={messages}
-      onAskQuestion={askQuestion}
     />
   );
 }

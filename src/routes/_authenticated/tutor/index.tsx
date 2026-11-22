@@ -1,14 +1,31 @@
+
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  Users, Calendar, Star, Bell, DollarSign, BookMarked,
-  MessageSquare, Video, ChevronRight, Clock, CreditCard,
+  Users,
+  CalendarDays,
+  Star,
+  Bell,
+  BookMarked,
+  MessageCircle,
+  Video,
+  ChevronRight,
+  Clock3,
+  CreditCard,
+  ArrowUpRight,
+  Wallet,
+  GraduationCap,
+  BookOpen,
 } from "lucide-react";
-import { PageHeader, StatCard, EmptyState, LoadingSpinner, StatusBadge, Avatar } from "@/components/portal-shared";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  EmptyState,
+  LoadingSpinner,
+  StatusBadge,
+  Avatar,
+} from "@/components/portal-shared";
 import { Button } from "@/components/ui/button";
-import { DataStore, checkTutorClaim } from "@/lib/data-store";
-import { firebase, getCurrentUser } from "@/integrations/firebase/client";
+import { DataStore } from "@/lib/data-store";
+import { firebase } from "@/integrations/firebase/client";
 
 export const Route = createFileRoute("/_authenticated/tutor/")({
   component: TutorDashboard,
@@ -16,7 +33,6 @@ export const Route = createFileRoute("/_authenticated/tutor/")({
 
 function TutorDashboard() {
   const [loading, setLoading] = useState(true);
-  const [tutorId, setTutorId] = useState<string | null>(null);
   const [tutorName, setTutorName] = useState("");
   const [stats, setStats] = useState({
     students: 0,
@@ -35,36 +51,67 @@ function TutorDashboard() {
     (async () => {
       const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id;
-      if (!uid) { setLoading(false); return; }
-      setTutorId(uid);
+
+      if (!uid) {
+        setLoading(false);
+        return;
+      }
+
       setTutorName(userData.user?.name || "Tutor");
 
-      const [students, lessons, notifications, tutor, homework, payments, conversations, tutorBookings] =
-        await Promise.all([
-          DataStore.getStudentsForTutor(uid),
-          DataStore.getLessonsForTutor(uid),
-          DataStore.getNotifications(uid),
-          DataStore.getTutorByUserId(uid),
-          DataStore.getHomeworkForTutor(uid),
-          DataStore.getPaymentsForTutor(uid),
-          DataStore.getConversationsForTutor(uid),
-          DataStore.getBookingsForTutor(uid),
-        ]);
+      const [
+        students,
+        lessons,
+        notifications,
+        tutor,
+        homework,
+        payments,
+        conversations,
+        tutorBookings,
+      ] = await Promise.all([
+        DataStore.getStudentsForTutor(uid),
+        DataStore.getLessonsForTutor(uid),
+        DataStore.getNotifications(uid),
+        DataStore.getTutorByUserId(uid),
+        DataStore.getHomeworkForTutor(uid),
+        DataStore.getPaymentsForTutor(uid),
+        DataStore.getConversationsForTutor(uid),
+        DataStore.getBookingsForTutor(uid),
+      ]);
 
       const now = new Date();
+
       const upcoming = lessons
-        .filter((l: any) => new Date(l.starts_at) > now && l.status !== "cancelled")
+        .filter(
+          (l: any) =>
+            new Date(l.starts_at) > now && l.status !== "cancelled",
+        )
         .slice(0, 5);
 
       const unreadMsgs = conversations.reduce(
-        (sum: number, c: any) => sum + (c.tutorUnreadCount || 0), 0
+        (sum: number, c: any) => sum + (c.tutorUnreadCount || 0),
+        0,
       );
-      const unreadNotifs = notifications.filter((n: any) => !n.is_read).length;
+
+      const unreadNotifs = notifications.filter(
+        (n: any) => !n.is_read,
+      ).length;
+
       const pendingPay = payments
         .filter((p: any) => p.status === "pending")
-        .reduce((sum: number, p: any) => sum + (p.amountGbp || 0), 0);
-      const submittedHw = homework.filter((h: any) => h.status === "submitted" || h.status === "late").length;
-      const pendingBookingsCount = tutorBookings.filter((bk) => bk.status === "pending_tutor").length;
+        .reduce(
+          (sum: number, p: any) => sum + (p.amountGbp || 0),
+          0,
+        );
+
+      const submittedHw = homework.filter(
+        (h: any) =>
+          h.status === "submitted" || h.status === "late",
+      ).length;
+
+      const pendingBookingsCount = tutorBookings.filter(
+        (bk) => bk.status === "pending_tutor",
+      ).length;
 
       setStats({
         students: students.length,
@@ -75,6 +122,7 @@ function TutorDashboard() {
         pendingEarnings: pendingPay,
         pendingBookings: pendingBookingsCount,
       });
+
       setUpcomingLessons(upcoming);
       setRecentNotifications(notifications.slice(0, 5));
       setPendingHomework(submittedHw);
@@ -86,96 +134,316 @@ function TutorDashboard() {
 
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString(undefined, {
-      weekday: "short", month: "short", day: "numeric",
-      hour: "2-digit", minute: "2-digit",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title={`Welcome back${tutorName ? `, ${tutorName.split(" ")[0]}` : ""}`}
-        description="Here's your teaching overview for today."
-      />
-      <Button
-        variant="outline"
-        onClick={async () => {
-          try {
-            const result = await checkTutorClaim();
-            console.log("TUTOR CLAIM CHECK:", result);
-            alert(JSON.stringify(result));
-          } catch (error) {
-            console.error("CLAIM CHECK FAILED:", error);
-            alert("Check failed. See console.");
-          }
-        }}
-      >
-        Check My Tutor Claim
-      </Button>
-      {/* Stats */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard icon={Users} label="Active Students" value={stats.students} color="text-blue-600 bg-blue-50 dark:bg-blue-950/30" />
-        <StatCard icon={Calendar} label="Upcoming Lessons" value={stats.upcomingLessons} color="text-indigo-600 bg-indigo-50 dark:bg-indigo-950/30" />
-        <StatCard icon={BookMarked} label="Submissions to Review" value={pendingHomework} color="text-amber-600 bg-amber-50 dark:bg-amber-950/30" />
-        <StatCard icon={MessageSquare} label="Unread Messages" value={stats.unreadMessages} color="text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30" />
-        <StatCard icon={Star} label="Average Rating" value={stats.avgRating ? stats.avgRating.toFixed(1) : "—"} color="text-purple-600 bg-purple-50 dark:bg-purple-950/30" />
-        <StatCard icon={DollarSign} label="Pending Earnings (£)" value={stats.pendingEarnings ? `£${stats.pendingEarnings.toFixed(2)}` : "£0.00"} color="text-rose-600 bg-rose-50 dark:bg-rose-950/30" />
-        <StatCard icon={CreditCard} label="Demo Requests" value={stats.pendingBookings} color="text-violet-600 bg-violet-50 dark:bg-violet-950/30" />
-      </div>
+  const nextLesson = upcomingLessons[0];
+  const otherLessons = upcomingLessons.slice(1);
 
-      {/* Pending bookings banner */}
-      {stats.pendingBookings > 0 && (
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-violet-600 shrink-0" />
-                <p className="text-sm font-medium">
-                  You have {stats.pendingBookings} pending demo request{stats.pendingBookings > 1 ? "s" : ""}.
+  const firstName = tutorName.split(" ")[0];
+
+  const metrics = [
+    {
+      label: "Active students",
+      value: stats.students,
+      icon: Users,
+      detail: "Your learning community",
+    },
+    {
+      label: "Upcoming lessons",
+      value: stats.upcomingLessons,
+      icon: CalendarDays,
+      detail: "Scheduled sessions",
+    },
+    {
+      label: "To review",
+      value: pendingHomework,
+      icon: BookMarked,
+      detail: "Homework submissions",
+    },
+    {
+      label: "Unread messages",
+      value: stats.unreadMessages,
+      icon: MessageCircle,
+      detail: "Conversations waiting",
+    },
+  ];
+
+  return (
+    <div className="space-y-8 pb-8">
+      {/* Welcome */}
+      <section className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+            Your teaching space
+          </p>
+          <h1 className="font-manrope text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            Welcome back, {firstName}.
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Here's what's happening with your classes.
+          </p>
+        </div>
+
+        <Link
+          to="/tutor/schedule"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-primary transition-colors hover:text-primary/70"
+        >
+          Open schedule
+          <ArrowUpRight className="h-4 w-4" />
+        </Link>
+      </section>
+
+      {/* Featured next lesson */}
+      <section className="relative overflow-hidden rounded-2xl bg-[#202D3D] p-6 text-white shadow-sm sm:p-8">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute -right-4 -top-12 h-44 w-44 rounded-full border border-white/10" />
+
+        <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="mb-5 flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-white/65">
+                Your next class
+              </span>
+            </div>
+
+            {nextLesson ? (
+              <>
+                <h2 className="font-manrope text-2xl font-bold tracking-tight sm:text-3xl">
+                  {nextLesson.subject || "Upcoming lesson"}
+                </h2>
+
+                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/70">
+                  <span className="flex items-center gap-2">
+                    <GraduationCap className="h-4 w-4" />
+                    {nextLesson.studentName || "Student"}
+                  </span>
+
+                  <span className="flex items-center gap-2">
+                    <Clock3 className="h-4 w-4" />
+                    {fmt(nextLesson.starts_at)}
+                  </span>
+                </div>
+
+                {nextLesson.academic_level && (
+                  <p className="mt-3 text-xs text-white/50">
+                    {nextLesson.academic_level}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <h2 className="font-manrope text-2xl font-bold sm:text-3xl">
+                  A little breathing room.
+                </h2>
+                <p className="mt-3 max-w-md text-sm leading-relaxed text-white/65">
+                  You don't have any upcoming lessons. Your next scheduled
+                  sessions will appear here.
+                </p>
+              </>
+            )}
+          </div>
+
+          <div className="relative shrink-0">
+            {nextLesson ? (
+              <Button
+                asChild
+                className="h-11 rounded-lg bg-white px-5 font-semibold text-[#202D3D] hover:bg-white/90"
+              >
+                <Link
+                  to="/tutor/classroom/$lessonId"
+                  params={{ lessonId: nextLesson.id }}
+                >
+                  <Video className="mr-2 h-4 w-4" />
+                  Start class
+                  <ArrowUpRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                asChild
+                variant="outline"
+                className="h-11 border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white"
+              >
+                <Link to="/tutor/schedule">
+                  View schedule
+                  <ArrowUpRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Key numbers */}
+      <section>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-manrope text-lg font-bold tracking-tight">
+            Your overview
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            At a glance
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {metrics.map((metric) => {
+            const Icon = metric.icon;
+
+            return (
+              <div
+                key={metric.label}
+                className="group rounded-xl border border-border/80 bg-card p-4 transition-colors hover:border-primary/30 sm:p-5"
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {metric.label}
+                  </span>
+                  <Icon className="h-4 w-4 text-primary/70" />
+                </div>
+
+                <p className="font-manrope text-3xl font-bold tracking-tight tabular-nums">
+                  {metric.value}
+                </p>
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {metric.detail}
                 </p>
               </div>
-              <Button size="sm" variant="outline" asChild className="shrink-0">
-                <Link to="/tutor/bookings">View Requests</Link>
-              </Button>
+            );
+          })}
+        </div>
+
+        {/* Secondary figures */}
+        <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 sm:grid-cols-3">
+          <div>
+            <p className="text-xs text-muted-foreground">Average rating</p>
+            <p className="mt-1 flex items-center gap-1.5 font-semibold">
+              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+              {stats.avgRating ? stats.avgRating.toFixed(1) : "—"}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs text-muted-foreground">Pending earnings</p>
+            <p className="mt-1 font-semibold tabular-nums">
+              £{stats.pendingEarnings.toFixed(2)}
+            </p>
+          </div>
+
+          <div className="col-span-2 sm:col-span-1">
+            <p className="text-xs text-muted-foreground">Unread notifications</p>
+            <p className="mt-1 font-semibold tabular-nums">
+              {stats.unreadNotifications}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Pending booking requests */}
+      {stats.pendingBookings > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div>
+              <p className="text-sm font-semibold">
+                {stats.pendingBookings} pending demo request
+                {stats.pendingBookings > 1 ? "s" : ""}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Review your booking requests and respond to students.
+              </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+
+          <Button asChild size="sm" variant="outline" className="shrink-0">
+            <Link to="/tutor/bookings">
+              Review requests
+              <ChevronRight className="ml-1 h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Upcoming Lessons */}
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-base">Upcoming Lessons</CardTitle>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/tutor/schedule">View all <ChevronRight className="h-3.5 w-3.5 ml-1" /></Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="pt-0">
+      {/* Schedule and notifications */}
+      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+        {/* Upcoming schedule */}
+        <section className="min-w-0">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Planning ahead
+              </p>
+              <h2 className="mt-1 font-manrope text-xl font-bold tracking-tight">
+                Upcoming lessons
+              </h2>
+            </div>
+
+            <Link
+              to="/tutor/schedule"
+              className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              View all
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
             {upcomingLessons.length === 0 ? (
-              <EmptyState icon={Calendar} title="No upcoming lessons" description="Your scheduled lessons will appear here." />
+              <div className="p-6">
+                <EmptyState
+                  icon={CalendarDays}
+                  title="No upcoming lessons"
+                  description="Your scheduled lessons will appear here."
+                />
+              </div>
             ) : (
-              <div className="space-y-3">
-                {upcomingLessons.map((l: any) => (
-                  <div key={l.id} className="flex items-center gap-3 p-3 rounded-lg border bg-muted/20">
-                    <Avatar name={l.studentName || "Student"} size="sm" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">{l.studentName || "Student"}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {l.subject || "Lesson"}{l.academic_level ? ` · ${l.academic_level}` : ""}
-                      </p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                        <Clock className="h-3 w-3" />{fmt(l.starts_at)}
-                      </p>
+              <div className="divide-y divide-border/70">
+                {upcomingLessons.map((lesson: any, index: number) => (
+                  <div
+                    key={lesson.id}
+                    className={`flex flex-col gap-3 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center ${
+                      index === 0 ? "bg-primary/[0.025]" : ""
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <Avatar
+                        name={lesson.studentName || "Student"}
+                        size="sm"
+                      />
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">
+                          {lesson.studentName || "Student"}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {lesson.subject || "Lesson"}
+                          {lesson.academic_level
+                            ? ` · ${lesson.academic_level}`
+                            : ""}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Clock3 className="h-3 w-3" />
+                          {fmt(lesson.starts_at)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <StatusBadge status={l.status || "scheduled"} />
-                      <Button size="sm" asChild>
+
+                    <div className="flex items-center justify-between gap-3 sm:justify-end">
+                      <StatusBadge status={lesson.status || "scheduled"} />
+
+                      <Button asChild size="sm" variant="outline">
                         <Link
                           to="/tutor/classroom/$lessonId"
-                          params={{ lessonId: l.id }}
+                          params={{ lessonId: lesson.id }}
                         >
-                          <Video className="h-4 w-4 mr-1" />
-                          Start Class
+                          <Video className="mr-1.5 h-3.5 w-3.5" />
+                          Join
                         </Link>
                       </Button>
                     </div>
@@ -183,56 +451,138 @@ function TutorDashboard() {
                 ))}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        {/* Recent Notifications */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-base">Notifications</CardTitle>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/tutor/notifications">All <ChevronRight className="h-3.5 w-3.5 ml-1" /></Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="pt-0">
+        {/* Notifications */}
+        <section className="min-w-0">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Stay informed
+              </p>
+              <h2 className="mt-1 font-manrope text-xl font-bold tracking-tight">
+                Recent activity
+              </h2>
+            </div>
+
+            <Link
+              to="/tutor/notifications"
+              className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              All
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="rounded-xl border border-border/80 bg-card p-4">
             {recentNotifications.length === 0 ? (
-              <EmptyState icon={Bell} title="No notifications" description="You're all caught up." />
+              <EmptyState
+                icon={Bell}
+                title="All caught up"
+                description="New notifications will appear here."
+              />
             ) : (
-              <div className="space-y-2">
-                {recentNotifications.map((n: any) => (
+              <div className="space-y-0">
+                {recentNotifications.map((notification: any) => (
                   <div
-                    key={n.id}
-                    className={`p-3 rounded-lg border text-sm ${!n.is_read ? "border-blue-200 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20" : ""}`}
+                    key={notification.id}
+                    className="relative border-b border-border/70 py-3 last:border-0 last:pb-0 first:pt-1"
                   >
-                    <p className="font-medium text-sm leading-snug">{n.title}</p>
-                    {n.body && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>}
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {new Date(n.created_at).toLocaleDateString()}
-                    </p>
+                    <div className="flex gap-3">
+                      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                        <Bell className="h-4 w-4" />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start gap-2">
+                          <p className="min-w-0 flex-1 text-sm font-semibold leading-snug">
+                            {notification.title}
+                          </p>
+
+                          {!notification.is_read && (
+                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                          )}
+                        </div>
+
+                        {notification.body && (
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                            {notification.body}
+                          </p>
+                        )}
+
+                        <p className="mt-2 text-[11px] text-muted-foreground">
+                          {new Date(
+                            notification.created_at,
+                          ).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
 
-      {/* Quick Links */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { label: "My Students", href: "/tutor/students", icon: Users },
-          { label: "Homework", href: "/tutor/homework", icon: BookMarked },
-          { label: "Chat", href: "/tutor/chat", icon: MessageSquare },
-          { label: "Recordings", href: "/tutor/recordings", icon: Video },
-        ].map(({ label, href, icon: Icon }) => (
-          <Button key={href} variant="outline" className="h-14 flex-col gap-1 text-sm" asChild>
-            <Link to={href}>
-              <Icon className="h-5 w-5" />
-              {label}
-            </Link>
-          </Button>
-        ))}
-      </div>
+      {/* Quick navigation */}
+      <section>
+        <div className="mb-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            Your workspace
+          </p>
+          <h2 className="mt-1 font-manrope text-xl font-bold tracking-tight">
+            Pick up where you left off
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            {
+              label: "My students",
+              description: "Manage your learners",
+              href: "/tutor/students",
+              icon: Users,
+            },
+            {
+              label: "Homework",
+              description: "Review submissions",
+              href: "/tutor/homework",
+              icon: BookOpen,
+            },
+            {
+              label: "Messages",
+              description: "Talk to students",
+              href: "/tutor/chat",
+              icon: MessageCircle,
+            },
+            {
+              label: "Recordings",
+              description: "Revisit past classes",
+              href: "/tutor/recordings",
+              icon: Video,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <Link
+                key={item.href}
+                to={item.href}
+                className="group rounded-xl border border-border/80 bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
+              >
+                <Icon className="mb-4 h-5 w-5 text-primary/75 transition-colors group-hover:text-primary" />
+                <p className="text-sm font-semibold">{item.label}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {item.description}
+                </p>
+                <ArrowUpRight className="mt-3 h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary" />
+              </Link>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

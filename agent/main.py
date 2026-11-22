@@ -33,7 +33,6 @@ async def run_session(room_url: str, bot_token: str, session_id: str):
     import time
 
     project_id     = os.environ["FIREBASE_PROJECT_ID"]
-    gemini_key     = os.environ["GEMINI_API_KEY"]
     webhook_url    = os.environ["WEBHOOK_URL"]
     webhook_secret = os.environ["WEBHOOK_SECRET"]
 
@@ -41,38 +40,23 @@ async def run_session(room_url: str, bot_token: str, session_id: str):
     from transport_factory import create_transport
     from ai_brain import AlveyAiBrain
     from firestore_bridge import FirestoreBridge
-    from safety_monitor import SafetyMonitor
     from session_end_handler import post_session_end
 
     session_start = time.time()
     participant_uids: list[str] = []
-    participant_daily_id_map: dict[str, str] = {}
+    transcription_capture_ids: set[str] = set()
 
     transport = create_transport(room_url=room_url, token=bot_token)
-    brain = AlveyAiBrain(gemini_api_key=gemini_key, session_id=session_id)
+    brain = AlveyAiBrain(session_id=session_id)
 
-    async def mute_user(firebase_uid: str):
-        daily_sid = next(
-            (dsid for dsid, uid in participant_daily_id_map.items() if uid == firebase_uid),
-            None,
-        )
-        if not daily_sid:
-            return
-        try:
-            await transport.update_participant_permissions(
-                daily_sid, permissions={"hasPresence": True, "canSend": False},
-            )
-        except Exception as e:
-            logger.error(f"Mute failed: {e}")
-
-    safety_monitor = SafetyMonitor(
-        project_id=project_id, session_id=session_id, on_mute_user=mute_user,
-    )
-    await safety_monitor.start()
-    brain.set_safety_monitor(safety_monitor)
-
-    fb_bridge = FirestoreBridge(project_id=project_id, session_id=session_id, ai_brain=brain)
+    fb_bridge = FirestoreBridge(project_id=project_id, session_id=session_id)
     await fb_bridge.start()
+    brain.on_transcript_update(fb_bridge.enqueue_transcript_entry)
+    try:
+        tutor_uid, student_uid = await fb_bridge.get_session_participant_uids()
+    except Exception as e:
+        tutor_uid, student_uid = None, None
+        logger.warning(f"Could not load session participant identities: {e}")
 
     _, task = brain.build_pipeline(transport)
 
@@ -80,12 +64,24 @@ async def run_session(room_url: str, bot_token: str, session_id: str):
     async def on_joined(transport_ref, participant):
         uid = participant.get("info", {}).get("userId", "")
         daily_sid = participant.get("id", "")
+        if daily_sid and daily_sid not in transcription_capture_ids:
+            # Claim synchronously before awaiting so overlapping join callbacks
+            # cannot request capture twice for the same Daily participant ID.
+            transcription_capture_ids.add(daily_sid)
+            try:
+                await transport.capture_participant_transcription(daily_sid)
+            except Exception as e:
+                logger.error(f"Could not enable transcription for participant {daily_sid}: {e}")
         if uid:
             if uid not in participant_uids:
                 participant_uids.append(uid)
-            if daily_sid:
-                participant_daily_id_map[daily_sid] = uid
-            brain.register_participant(daily_sid, uid, participant.get("info", {}).get("userName", ""))
+        if daily_sid:
+            role = "participant"
+            if uid and uid == tutor_uid and uid != student_uid:
+                role = "tutor"
+            elif uid and uid == student_uid and uid != tutor_uid:
+                role = "student"
+            brain.register_participant(daily_sid, uid, role)
 
     @transport.event_handler("on_participant_left")
     async def on_left(transport_ref, participant, reason):
@@ -93,18 +89,69 @@ async def run_session(room_url: str, bot_token: str, session_id: str):
 
     logger.info(f"Bot joining: {room_url}")
     from pipecat.pipeline.runner import PipelineRunner
-    await PipelineRunner().run(task)
+    pipeline_error = None
+    try:
+        await PipelineRunner(handle_sigint=False).run(task)
+    except BaseException as e:
+        pipeline_error = e
+        if isinstance(e, asyncio.CancelledError):
+            logger.warning(f"Session {session_id} cancelled; flushing accepted transcript entries.")
+        else:
+            logger.exception(f"PipelineRunner failed for session {session_id}: {e}")
 
     duration = time.time() - session_start
     logger.info(f"Session ended: {duration:.0f}s, {len(brain.transcript)} turns")
 
-    await post_session_end(
-        webhook_url=webhook_url, webhook_secret=webhook_secret,
-        session_id=session_id, transcript=brain.get_transcript(),
-        duration_seconds=duration, participant_uids=participant_uids,
-    )
-    await fb_bridge.stop()
-    await safety_monitor.stop()
+    flush_error = None
+    try:
+        await fb_bridge.flush_transcript()
+    except BaseException as e:
+        flush_error = e
+        if isinstance(e, asyncio.CancelledError):
+            logger.error(f"Transcript flush was cancelled for session {session_id}.")
+        else:
+            logger.exception(
+                f"Transcript flush failed for session {session_id}; "
+                "skipping session-end webhook so incomplete Firestore data is not "
+                f"reported as complete: {e}"
+            )
+
+    post_error = None
+    try:
+        if pipeline_error is None and flush_error is None:
+            await post_session_end(
+                webhook_url=webhook_url, webhook_secret=webhook_secret,
+                session_id=session_id, transcript=brain.get_transcript(),
+                duration_seconds=duration, participant_uids=participant_uids,
+            )
+        elif pipeline_error is not None and flush_error is None:
+            logger.warning(
+                f"Skipping session-end webhook for failed/cancelled pipeline "
+                f"session {session_id}."
+            )
+    except BaseException as e:
+        post_error = e
+        if isinstance(e, asyncio.CancelledError):
+            logger.warning(f"Session-end webhook was cancelled for {session_id}.")
+        else:
+            logger.exception(f"Session-end webhook failed for {session_id}: {e}")
+
+    cleanup_errors = []
+    try:
+        await fb_bridge.stop()
+    except BaseException as e:
+        cleanup_errors.append(e)
+        logger.exception(f"Firestore bridge cleanup failed for {session_id}: {e}")
+    if pipeline_error is not None:
+        raise pipeline_error
+    if flush_error is not None:
+        raise flush_error
+    if post_error is not None:
+        raise post_error
+    if cleanup_errors:
+        raise RuntimeError(
+            f"Session cleanup had {len(cleanup_errors)} error(s) for {session_id}."
+        ) from cleanup_errors[0]
 
 
 # ---------------------------------------------------------------------------

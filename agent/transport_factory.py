@@ -21,7 +21,7 @@ def create_transport(room_url: str, token: str, bot_name: str = "Alvey AI"):
     provider = os.getenv("PROVIDER", "daily").lower()
 
     if provider == "daily":
-        from pipecat.transports.services.daily import DailyParams, DailyTransport
+        from pipecat.transports.daily.transport import DailyParams, DailyTransport
         logger.info(f"Using DailyTransport for room: {room_url}")
         return DailyTransport(
             room_url=room_url,
@@ -33,7 +33,7 @@ def create_transport(room_url: str, token: str, bot_name: str = "Alvey AI"):
                 camera_out_enabled=False,
                 vad_enabled=True,
                 vad_analyzer=None,       # Gemini handles VAD natively
-                transcription_enabled=False,  # Gemini handles STT
+                transcription_enabled=True,  # Daily emits participant-tagged transcription frames
             ),
         )
 

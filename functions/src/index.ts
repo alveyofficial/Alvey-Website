@@ -7,6 +7,10 @@
 import { setGlobalOptions } from "firebase-functions";
 import { createClassSession } from "./classroom/createClassSession";
 import { ingestSessionEnd } from "./classroom/ingestSessionEnd";
+import {
+  finalizeDailyMeetingEnded,
+  ingestDailyMeetingEnded,
+} from "./classroom/ingestDailyMeetingEnded";
 import { maskChatMessage } from "./safety/maskMessage";
 import { analyzeReceipt } from "./payment/analyzeReceipt.js";
 import { approvePayment } from "./payment/approvePayment.js";
@@ -21,7 +25,12 @@ setGlobalOptions({ maxInstances: 10 });
 // Classroom feature
 // ---------------------------------------------------------------------------
 
-export { createClassSession, ingestSessionEnd };
+export {
+  createClassSession,
+  ingestSessionEnd,
+  ingestDailyMeetingEnded,
+  finalizeDailyMeetingEnded,
+};
 
 // ---------------------------------------------------------------------------
 // Trust & Safety

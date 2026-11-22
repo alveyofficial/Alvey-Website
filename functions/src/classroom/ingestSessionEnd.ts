@@ -3,8 +3,8 @@
  *
  * Webhook called by the Pipecat agent when a session ends.
  * Receives a provider-agnostic payload, verifies the HMAC signature,
- * marks the session as ended, stores the raw transcript, and triggers
- * Gemini 1.5 Pro to generate structured post-class notes.
+ * marks the session as ended, stores the raw transcript, and delegates
+ * structured post-class notes generation to the shared finalizer.
  */
 
 import { onRequest } from "firebase-functions/v2/https";
@@ -12,7 +12,7 @@ import { defineSecret } from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import * as crypto from "crypto";
 import * as logger from "firebase-functions/logger";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { finalizePostClassNotes } from "./postClassNotes.js";
 
 // ---------------------------------------------------------------------------
 // Secrets
@@ -35,71 +35,11 @@ const db = admin.firestore();
 // Types
 // ---------------------------------------------------------------------------
 
-interface TranscriptEntry {
-  speaker: "tutor" | "student" | "ai";
-  text: string;
-  timestamp: number;
-}
-
 interface SessionEndPayload {
   sessionId: string;
-  rawTranscript: TranscriptEntry[];
+  rawTranscript?: unknown;
   duration: number;       // seconds
   participants: string[]; // Firebase UIDs
-}
-
-interface PostClassNotes {
-  keyTopics: string[];
-  studentProgress: string;
-  areasForImprovement: string[];
-  homeworkSuggestions: string[];
-  nextSessionRecommendations: string;
-  overallSummary: string;
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function formatTranscriptForPrompt(entries: TranscriptEntry[]): string {
-  if (!entries || entries.length === 0) return "(No transcript available)";
-  return entries
-    .map((e) => `[${e.speaker.toUpperCase()}]: ${e.text}`)
-    .join("\n");
-}
-
-async function generatePostClassNotes(
-  apiKey: string,
-  transcript: TranscriptEntry[],
-): Promise<PostClassNotes> {
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({ model: "gemini-1.5-pro" });
-
-  const formattedTranscript = formatTranscriptForPrompt(transcript);
-
-  const prompt = `You are an expert educational analyst. Analyze this tutoring session transcript and generate structured post-class notes.
-
-Session Transcript:
-${formattedTranscript}
-
-Generate a comprehensive JSON object with exactly this structure (no markdown, just raw JSON):
-{
-  "keyTopics": ["array of main topics covered in the session"],
-  "studentProgress": "paragraph describing what the student learned and how they progressed",
-  "areasForImprovement": ["array of specific areas where the student struggled or needs more practice"],
-  "homeworkSuggestions": ["array of specific homework or practice exercises to reinforce learning"],
-  "nextSessionRecommendations": "paragraph with recommendations for what to cover in the next session",
-  "overallSummary": "2-3 sentence summary of the entire session"
-}
-
-Respond with ONLY the JSON object, no explanation, no markdown fences.`;
-
-  const result = await model.generateContent(prompt);
-  const text = result.response.text().trim();
-
-  // Strip any accidental markdown fences
-  const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  return JSON.parse(cleaned) as PostClassNotes;
 }
 
 // ---------------------------------------------------------------------------
@@ -168,17 +108,30 @@ export const ingestSessionEnd = onRequest(
       return;
     }
 
+    const hasAgentTranscript = Array.isArray(rawTranscript);
+    const expectedEntryCount = hasAgentTranscript ? rawTranscript.length : undefined;
+    const persistedTranscript = await sessionRef.collection("transcript").get();
+    const allocatedSequence = sessionSnap.get("transcriptSequence");
+    const persistedSequenceCount = typeof allocatedSequence === "number"
+      ? allocatedSequence
+      : 0;
+    const transcriptComplete = hasAgentTranscript &&
+      persistedTranscript.size === expectedEntryCount &&
+      persistedSequenceCount === persistedTranscript.size;
+
     // -- Mark session as ended -----------------------------------------------
     await sessionRef.update({
       status: "ended",
       endedAt: admin.firestore.FieldValue.serverTimestamp(),
       duration: duration ?? 0,
       participantUids: participants ?? [],
+      transcriptComplete,
+      ...(expectedEntryCount === undefined ? {} : { transcriptExpectedCount: expectedEntryCount }),
     });
 
     // -- Store raw transcript ------------------------------------------------
     await sessionRef.collection("post_class_notes").doc("raw").set({
-      rawTranscript: rawTranscript ?? [],
+      rawTranscript: Array.isArray(rawTranscript) ? rawTranscript : [],
       status: "pending_summary",
       receivedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
@@ -188,39 +141,22 @@ export const ingestSessionEnd = onRequest(
     // Respond immediately so the agent process is not blocked
     res.status(200).json({ ok: true, sessionId });
 
-    // -- Generate structured post-class notes with Gemini -------------------
+    // The finalizer reads transcript documents from Firestore. The webhook's
+    // transcript is used only to detect whether persistence is incomplete.
     try {
-      const summaryRef = sessionRef.collection("post_class_notes").doc("summary");
-
-      // Mark as generating so the UI can show a skeleton
-      await summaryRef.set({
-        status: "generating",
-        sessionId,
-        startedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-
-      const notes = await generatePostClassNotes(
+      const result = await finalizePostClassNotes(
+        sessionRef,
         GEMINI_API_KEY.value(),
-        rawTranscript ?? [],
+        expectedEntryCount,
+        {
+          requireTranscriptComplete: true,
+          retryFailed: true,
+        },
       );
 
-      await summaryRef.set({
-        ...notes,
-        status: "ready",
-        sessionId,
-        generatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-
-      logger.info(`Post-class notes generated for session ${sessionId}.`);
+      logger.info(`Post-class notes finalizer result for ${sessionId}: ${result}`);
     } catch (err) {
-      logger.error(`Gemini summary generation failed for ${sessionId}:`, err);
-      // Write error state so the UI can show a fallback
-      await sessionRef.collection("post_class_notes").doc("summary").set({
-        status: "error",
-        sessionId,
-        errorMessage: err instanceof Error ? err.message : String(err),
-        failedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+      logger.error(`Could not start post-class notes finalization for ${sessionId}:`, err);
     }
   },
 );
