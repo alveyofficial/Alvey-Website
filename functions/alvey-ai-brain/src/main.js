@@ -506,7 +506,7 @@ exports.alveyAiBrain = onRequest(
       // 7. Call Gemini
       const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
       const model = genAI.getGenerativeModel({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-3.5-flash-lite',
         systemInstruction,
         generationConfig: {
           maxOutputTokens: 500,
