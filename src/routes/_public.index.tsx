@@ -756,6 +756,13 @@ duration-300
               For Students
             </h3>
             <div className="rounded-2xl border border-border/60 bg-white dark:bg-[#0D2330] overflow-hidden shadow-sm">
+              <button
+                type="button"
+                onClick={() => setShowAllStudentFaqs((prev) => !prev)}
+                className="mb-3 px-1 text-sm text-[#164E5E] dark:text-[#6FD4D8] hover:underline"
+              >
+                {showAllStudentFaqs ? "Show less" : "Click to reveal the rest"}
+              </button>
               <Accordion type="single" collapsible className="divide-y divide-border/60">
                 <AccordionItem value="s1" className="border-none px-6">
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
@@ -784,7 +791,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="s4" className="border-none px-6">
+                <AccordionItem value="s4" className={`border-none px-6 ${!showAllStudentFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     Can I have a trial or demo lesson?
                   </AccordionTrigger>
@@ -793,7 +800,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="s5" className="border-none px-6">
+                <AccordionItem value="s5" className={`border-none px-6 ${!showAllStudentFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     How does payment work?
                   </AccordionTrigger>
@@ -802,7 +809,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="s6" className="border-none px-6">
+                <AccordionItem value="s6" className={`border-none px-6 ${!showAllStudentFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     What happens if I'm not satisfied with my tutor?
                   </AccordionTrigger>
@@ -811,7 +818,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="s7" className="border-none px-6">
+                <AccordionItem value="s7" className={`border-none px-6 ${!showAllStudentFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     Which subjects and exam boards does Alvey support?
                   </AccordionTrigger>
@@ -820,7 +827,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="s8" className="border-none px-6">
+                <AccordionItem value="s8" className={`border-none px-6 ${!showAllStudentFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     How do students book lessons?
                   </AccordionTrigger>
@@ -829,7 +836,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="s9" className="border-none px-6">
+                <AccordionItem value="s9" className={`border-none px-6 ${!showAllStudentFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     Are lessons recorded?
                   </AccordionTrigger>
@@ -847,6 +854,13 @@ duration-300
               For Tutors
             </h3>
             <div className="rounded-2xl border border-border/60 bg-white dark:bg-[#0D2330] overflow-hidden shadow-sm">
+              <button
+                type="button"
+                onClick={() => setShowAllTutorFaqs((prev) => !prev)}
+                className="mb-3 px-1 text-sm text-[#164E5E] dark:text-[#6FD4D8] hover:underline"
+              >
+                {showAllTutorFaqs ? "Show less" : "Click to reveal the rest"}
+              </button>
               <Accordion type="single" collapsible className="divide-y divide-border/60">
                 <AccordionItem value="t1" className="border-none px-6">
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
@@ -875,7 +889,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="t4" className="border-none px-6">
+                <AccordionItem value="t4" className={`border-none px-6 ${!showAllTutorFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     When do tutors receive their payments?
                   </AccordionTrigger>
@@ -884,7 +898,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="t5" className="border-none px-6">
+                <AccordionItem value="t5" className={`border-none px-6 ${!showAllTutorFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     Can tutors set their own tutoring rates?
                   </AccordionTrigger>
@@ -893,7 +907,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="t6" className="border-none px-6">
+                <AccordionItem value="t6" className={`border-none px-6 ${!showAllTutorFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     What qualifications do I need to become a tutor?
                   </AccordionTrigger>
@@ -902,7 +916,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="t7" className="border-none px-6">
+                <AccordionItem value="t7" className={`border-none px-6 ${!showAllTutorFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     Does Alvey take a commission?
                   </AccordionTrigger>
@@ -911,7 +925,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="t8" className="border-none px-6">
+                <AccordionItem value="t8" className={`border-none px-6 ${!showAllTutorFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     Can tutors choose their availability?
                   </AccordionTrigger>
@@ -920,7 +934,7 @@ duration-300
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="t9" className="border-none px-6">
+                <AccordionItem value="t9" className={`border-none px-6 ${!showAllTutorFaqs ? "hidden" : ""}`}>
                   <AccordionTrigger className="text-sm font-semibold text-left py-5 hover:no-underline hover:text-[#164E5E] dark:hover:text-[#6FD4D8] transition-colors [&>svg]:text-[#164E5E] dark:[&>svg]:text-[#6FD4D8]">
                     What tools does Alvey provide tutors?
                   </AccordionTrigger>
