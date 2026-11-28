@@ -10,7 +10,7 @@ const { getFirestore }           = require('firebase-admin/firestore');
 const { GoogleGenerativeAI }     = require('@google/generative-ai');
 
 if (!getApps().length) {
-  initializeApp();
+  try { initializeApp(); } catch (_) { /* handled at request time */ }
 }
 const adminDb = getFirestore();
 
@@ -72,21 +72,31 @@ function avatarFor(name) {
 // Firestore DB helpers
 // ---------------------------------------------------------------------------
 async function listDocs(collectionId, queries = {}) {
-  let ref = adminDb.collection(collectionId);
-  if (queries.equalField) {
-    ref = ref.where(queries.equalField, '==', queries.equalValue);
+  try {
+    let ref = adminDb.collection(collectionId);
+    if (queries.equalField) {
+      ref = ref.where(queries.equalField, '==', queries.equalValue);
+    }
+    if (queries.limit) {
+      ref = ref.limit(queries.limit);
+    }
+    const snap = await ref.get();
+    return snap.docs.map(d => ({ $id: d.id, id: d.id, ...d.data() }));
+  } catch (err) {
+    logger.warn(`listDocs(${collectionId}) failed:`, err.message);
+    throw err; // re-throw so fetchPublicData can catch and return a 503
   }
-  if (queries.limit) {
-    ref = ref.limit(queries.limit);
-  }
-  const snap = await ref.get();
-  return snap.docs.map(d => ({ $id: d.id, id: d.id, ...d.data() }));
 }
 
 async function getDocById(collectionId, documentId) {
-  const snap = await adminDb.collection(collectionId).doc(documentId).get();
-  if (!snap.exists) return null;
-  return { $id: snap.id, id: snap.id, ...snap.data() };
+  try {
+    const snap = await adminDb.collection(collectionId).doc(documentId).get();
+    if (!snap.exists) return null;
+    return { $id: snap.id, id: snap.id, ...snap.data() };
+  } catch (err) {
+    logger.warn(`getDocById(${collectionId}/${documentId}) failed:`, err.message);
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------------------
