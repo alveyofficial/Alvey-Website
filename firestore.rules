@@ -25,10 +25,83 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.role == 'tutor';
     }
 
+    function isRecruitment() {
+  return isSignedIn() && (
+    request.auth.token.role == 'recruitment' ||
+    request.auth.token.role == 'staff_recruitment' ||
+    (
+      request.auth.token.roles is list &&
+      request.auth.token.roles.hasAny([
+        'recruitment',
+        'staff_recruitment'])
+        ));
+    }
+
     function isParticipant(sessionDoc) {
       return isSignedIn() &&
         (sessionDoc.data.studentId == request.auth.uid ||
          sessionDoc.data.tutorId == request.auth.uid);
+    }
+
+    function tutorProfileBelongsToCaller(profileId) {
+      return isSignedIn()
+        && profileId is string
+        && exists(/databases/$(database)/documents/tutor_profiles/$(profileId))
+        && get(/databases/$(database)/documents/tutor_profiles/$(profileId)).data.get('authUserId', null) == request.auth.uid;
+    }
+
+    function validTutorIdentity(data) {
+      let profileId = data.get('tutorId', '');
+      let tutorAuthUserId = data.get('tutorAuthUserId', '');
+      return profileId is string
+        && profileId.size() > 0
+        && tutorAuthUserId is string
+        && tutorAuthUserId.size() > 0
+        && exists(/databases/$(database)/documents/tutor_profiles/$(profileId))
+        && get(/databases/$(database)/documents/tutor_profiles/$(profileId)).data.get('authUserId', null) == tutorAuthUserId;
+    }
+
+    function ownsSchedule(data) {
+      let profileId = data.get('tutorProfileId', data.get('tutorId', null));
+      return isSignedIn() && (
+        data.get('tutorAuthUserId', null) == request.auth.uid
+        || data.get('tutorId', null) == request.auth.uid
+        || tutorProfileBelongsToCaller(profileId)
+        || tutorProfileBelongsToCaller(data.get('tutorId', null))
+      );
+    }
+
+    function validSchedule(data) {
+      return data.get('tutorAuthUserId', null) == request.auth.uid
+        && data.get('tutorProfileId', null) is string
+        && data.get('tutorId', null) == request.auth.uid
+        && exists(/databases/$(database)/documents/tutor_profiles/$(data.tutorProfileId))
+        && get(/databases/$(database)/documents/tutor_profiles/$(data.tutorProfileId)).data.get('authUserId', null) == request.auth.uid
+        && data.get('dayOfWeek', -1) is int
+        && data.dayOfWeek >= 0 && data.dayOfWeek <= 6
+        && data.get('startTime', null) is string
+        && data.get('endTime', null) is string
+        && data.get('timezone', null) is string
+        && data.timezone.size() <= 80
+        && data.get('isActive', false) is bool;
+    }
+
+    function validScheduleException(data) {
+      return data.get('tutorAuthUserId', null) == request.auth.uid
+        && data.get('tutorId', null) == request.auth.uid
+        && data.get('tutorProfileId', null) is string
+        && exists(/databases/$(database)/documents/tutor_profiles/$(data.tutorProfileId))
+        && get(/databases/$(database)/documents/tutor_profiles/$(data.tutorProfileId)).data.get('authUserId', null) == request.auth.uid
+        && data.get('date', null) is string
+        && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.get('reason', '') is string
+        && data.reason.size() <= 300
+        && data.get('kind', 'unavailable') in ['unavailable', 'limited']
+        && data.get('timezone', 'UTC') is string
+        && data.timezone.size() <= 80
+        && (data.get('kind', 'unavailable') == 'unavailable'
+          || (data.get('startTime', null) is string && data.get('endTime', null) is string
+            && data.startTime < data.endTime));
     }
 
     // -------------------------------------------------------------------------
@@ -37,9 +110,9 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
 
-      allow create: if (isOwner(userId) || isAdmin())
-        && (!('role' in request.resource.data)
-            || request.resource.data.role in ['guest', 'student', 'tutor', 'staff', 'admin']);
+      allow create: if isAdmin()
+        || (isOwner(userId)
+            && request.resource.data.role == 'student');
 
       allow update: if isAdmin()
         || (isOwner(userId)
@@ -60,6 +133,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (isTutor()
             && resource.data.authUserId == request.auth.uid
+            && request.resource.data.authUserId == resource.data.authUserId
             && !('verified' in request.resource.data)
             && !('featured' in request.resource.data)
             && !('active' in request.resource.data));
@@ -127,11 +201,15 @@ service cloud.firestore {
     // Public create (no login needed for apply forms).
     // -------------------------------------------------------------------------
     match /tutor_applications/{appId} {
-      allow read: if isAdmin()
-        || (isSignedIn() && resource.data.applicantUserId == request.auth.uid);
-      allow create: if true;
-      allow update, delete: if isAdmin();
-    }
+  allow read: if isAdmin()
+    || isRecruitment()
+    || (isSignedIn() && resource.data.applicantUserId == request.auth.uid);
+
+  // Tutor applications are created by the server endpoint, which derives
+  // applicantUserId from a verified Firebase ID token.
+  allow create: if false;
+  allow update, delete: if isAdmin();
+}
 
     match /volunteer_applications/{appId} {
       allow read: if isAdmin()
@@ -144,18 +222,322 @@ service cloud.firestore {
     // lessons / student_tutor_assignments / schedules
     // -------------------------------------------------------------------------
     match /lessons/{lessonId} {
-      allow read: if isAdmin() || isParticipant(resource);
-      allow write: if isAdmin();
+      function isLessonStudent(data) {
+        return isOwner(data.get('studentId', null))
+          || isOwner(data.get('student_id', null));
+      }
+
+      function isLessonTutor(data) {
+        let linkedTutorUid = data.get('tutorAuthUserId', data.get('tutor_auth_user_id', null));
+        let legacyTutorId = data.get('tutorId', data.get('tutor_id', null));
+        return isSignedIn() && (
+          linkedTutorUid == request.auth.uid
+          || legacyTutorId == request.auth.uid
+          || tutorProfileBelongsToCaller(legacyTutorId)
+        );
+      }
+
+      allow read: if isAdmin() || isLessonStudent(resource.data) || isLessonTutor(resource.data);
+      allow create: if isAdmin()
+        && request.resource.data.get('studentId', null) is string
+        && request.resource.data.studentId.size() > 0
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.studentId))
+        && validTutorIdentity(request.resource.data);
+      allow update, delete: if isAdmin();
     }
 
     match /student_tutor_assignments/{id} {
-      allow read: if isAdmin() || isParticipant(resource);
-      allow write: if isAdmin();
+      function isAssignmentTutor(data) {
+        let linkedTutorUid = data.get('tutorAuthUserId', null);
+        let legacyTutorId = data.get('tutorId', data.get('tutor_id', null));
+        return isSignedIn() && (
+          linkedTutorUid == request.auth.uid
+          || legacyTutorId == request.auth.uid
+          || tutorProfileBelongsToCaller(legacyTutorId)
+        );
+      }
+
+      function validAssignment(data) {
+        return data.get('studentId', null) is string
+          && data.studentId.size() > 0
+          && exists(/databases/$(database)/documents/users/$(data.studentId))
+          && validTutorIdentity(data);
+      }
+
+      allow read: if isAdmin()
+        || isOwner(resource.data.get('studentId', null))
+        || isOwner(resource.data.get('student_id', null))
+        || isAssignmentTutor(resource.data);
+      allow create: if isAdmin() && validAssignment(request.resource.data);
+      allow update: if isAdmin()
+        && request.resource.data.studentId == resource.data.studentId
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tutorId', 'tutorAuthUserId', 'tutor_id'])
+          || validAssignment(request.resource.data));
+      allow delete: if isAdmin();
     }
 
     match /schedules/{id} {
-      allow read: if isAdmin() || isParticipant(resource);
-      allow write: if isAdmin();
+      // Weekly availability is public scheduling information. Admins and the
+      // verified owning tutor can also read legacy entries.
+      allow read: if true;
+      allow create: if isAdmin() || (isTutor() && validSchedule(request.resource.data));
+      allow update: if isAdmin() || (isTutor() && ownsSchedule(resource.data)
+        && request.resource.data.tutorAuthUserId == resource.data.get('tutorAuthUserId', request.auth.uid)
+        && request.resource.data.tutorProfileId == resource.data.get('tutorProfileId', request.resource.data.tutorProfileId)
+        && validSchedule(request.resource.data));
+      allow delete: if isAdmin() || (isTutor() && ownsSchedule(resource.data));
+    }
+
+    match /schedule_exceptions/{id} {
+      // Exception reasons may contain private notes, so reads stay owner/admin only.
+      allow read: if isAdmin() || ownsSchedule(resource.data);
+      allow create: if isTutor() && validScheduleException(request.resource.data);
+      allow update: if isTutor() && ownsSchedule(resource.data)
+        && request.resource.data.tutorAuthUserId == resource.data.get('tutorAuthUserId', request.auth.uid)
+        && request.resource.data.tutorProfileId == resource.data.get('tutorProfileId', request.resource.data.tutorProfileId)
+        && validScheduleException(request.resource.data);
+      allow delete: if isAdmin() || (isTutor() && ownsSchedule(resource.data));
+    }
+
+    // Dashboard chat uses root collections, separate from the classroom
+    // session chat below. Admins can inspect but never mutate these records.
+    match /chat_conversations/{conversationId} {
+      function trustedStudentName() {
+        let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+        let profile = get(profilePath).data;
+        let displayName = profile.get('displayName', '');
+        let profileName = profile.get('name', '');
+        let trustedName = displayName is string && displayName.size() > 0
+          ? displayName
+          : profileName is string && profileName.size() > 0 ? profileName : 'Student';
+        return exists(profilePath) && request.resource.data.studentName == trustedName;
+      }
+
+      function isStudentParticipant(data) {
+        return isSignedIn() && data.studentId == request.auth.uid;
+      }
+
+      function isTutorParticipant(data) {
+        return isSignedIn() && (
+          (('tutorAuthUserId' in data) && data.tutorAuthUserId == request.auth.uid) ||
+          data.tutorId == request.auth.uid ||
+          (exists(/databases/$(database)/documents/tutor_profiles/$(data.tutorId)) &&
+            get(/databases/$(database)/documents/tutor_profiles/$(data.tutorId)).data.authUserId == request.auth.uid)
+        );
+      }
+
+      function isParticipant(data) {
+        return isStudentParticipant(data) || isTutorParticipant(data);
+      }
+
+      function validNewConversation() {
+        let tutorPath = /databases/$(database)/documents/tutor_profiles/$(request.resource.data.tutorId);
+        return isSignedIn()
+          && request.resource.data.studentId == request.auth.uid
+          && !isAdmin()
+          && request.resource.data.tutorId is string
+          && request.resource.data.tutorAuthUserId is string
+          && trustedStudentName()
+          && exists(tutorPath)
+          && get(tutorPath).data.get('authUserId', request.resource.data.tutorId) == request.resource.data.tutorAuthUserId
+          && request.resource.data.keys().hasAll([
+            'studentId', 'studentName', 'tutorId', 'tutorAuthUserId', 'lastMessageAt',
+            'lastMessageId', 'lastReadMessageId',
+            'lastMessagePreview', 'studentUnreadCount', 'tutorUnreadCount',
+            'createdAt', 'isDeleted'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'studentId', 'studentName', 'tutorId', 'tutorAuthUserId', 'lastMessageAt',
+            'lastMessageId', 'lastReadMessageId',
+            'lastMessagePreview', 'studentUnreadCount', 'tutorUnreadCount',
+            'createdAt', 'isDeleted', '_createdAt'
+          ])
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.studentName is string
+          && request.resource.data.studentName.size() <= 100
+          && request.resource.data.lastMessageAt == null
+          && request.resource.data.lastMessageId == null
+          && request.resource.data.lastReadMessageId == null
+          && request.resource.data.lastMessagePreview == ''
+          && request.resource.data.studentUnreadCount == 0
+          && request.resource.data.tutorUnreadCount == 0
+          && request.resource.data.isDeleted == false;
+      }
+
+      allow read: if isAdmin() || isParticipant(resource.data);
+      allow create: if validNewConversation();
+      function isValidMessageSummary(senderRole) {
+        let messagePath = /databases/$(database)/documents/chat_messages/$(request.resource.data.lastMessageId);
+        let message = getAfter(messagePath).data;
+        return request.resource.data.lastMessageId is string
+          && !exists(messagePath)
+          && existsAfter(messagePath)
+          && message.conversationId == conversationId
+          && message.senderId == request.auth.uid
+          && message.senderRole == senderRole
+          && message.createdAt == request.time
+          && request.resource.data.lastMessageAt == request.time
+          && request.resource.data.lastMessagePreview is string
+          && request.resource.data.lastMessagePreview.size() <= 80
+          && ((message.body.size() > 0
+              && request.resource.data.lastMessagePreview == message.body.substring(0, 80))
+            || (message.body.size() == 0
+              && message.fileNames.size() == 1
+              && request.resource.data.lastMessagePreview == ('📎 ' + message.fileNames[0]).substring(0, 80)));
+      }
+
+      function isValidReadReceiptUpdate() {
+        let messagePath = /databases/$(database)/documents/chat_messages/$(request.resource.data.lastReadMessageId);
+        let message = get(messagePath).data;
+        let readMessage = getAfter(messagePath).data;
+        return request.resource.data.lastReadMessageId is string
+          && exists(messagePath)
+          && existsAfter(messagePath)
+          && message.conversationId == conversationId
+          && message.senderId != request.auth.uid
+          && message.isRead == false
+          && readMessage.isRead == true
+          && readMessage.senderId == message.senderId;
+      }
+
+      allow update: if !isAdmin() && isParticipant(resource.data) && (
+        (isStudentParticipant(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'lastMessageAt', 'lastMessagePreview', 'lastMessageId', 'tutorUnreadCount'
+          ])
+          && isValidMessageSummary('student')
+          && request.resource.data.tutorUnreadCount == resource.data.get('tutorUnreadCount', 0) + 1)
+        || (isTutorParticipant(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'lastMessageAt', 'lastMessagePreview', 'lastMessageId', 'studentUnreadCount'
+          ])
+          && isValidMessageSummary('tutor')
+          && request.resource.data.studentUnreadCount == resource.data.get('studentUnreadCount', 0) + 1)
+        || (isStudentParticipant(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentUnreadCount', 'lastReadMessageId'])
+          && request.resource.data.studentUnreadCount == resource.data.get('studentUnreadCount', 0) - 1
+          && isValidReadReceiptUpdate())
+        || (isTutorParticipant(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tutorUnreadCount', 'lastReadMessageId'])
+          && request.resource.data.tutorUnreadCount == resource.data.get('tutorUnreadCount', 0) - 1
+          && isValidReadReceiptUpdate())
+      );
+      allow delete: if false;
+    }
+
+    match /chat_messages/{messageId} {
+      function conversationPath() {
+        return /databases/$(database)/documents/chat_conversations/$(resource.data.conversationId);
+      }
+
+      function messageConversationPath() {
+        return /databases/$(database)/documents/chat_conversations/$(request.resource.data.conversationId);
+      }
+
+      function isConversationParticipant(conversation) {
+        return isSignedIn() && (
+          conversation.studentId == request.auth.uid ||
+          (('tutorAuthUserId' in conversation) && conversation.tutorAuthUserId == request.auth.uid) ||
+          conversation.tutorId == request.auth.uid ||
+          (exists(/databases/$(database)/documents/tutor_profiles/$(conversation.tutorId)) &&
+            get(/databases/$(database)/documents/tutor_profiles/$(conversation.tutorId)).data.authUserId == request.auth.uid)
+        );
+      }
+
+      function isTutorParticipant(conversation) {
+        return (conversation.tutorAuthUserId == request.auth.uid
+          || conversation.tutorId == request.auth.uid
+          || (conversation.tutorId is string
+            && exists(/databases/$(database)/documents/tutor_profiles/$(conversation.tutorId))
+            && get(/databases/$(database)/documents/tutor_profiles/$(conversation.tutorId)).data.authUserId == request.auth.uid));
+      }
+
+      function validAttachmentPath(path) {
+        let parts = path.split('/');
+        return path is string
+          && parts.size() == 4
+          && parts[0] == 'chat-attachments'
+          && parts[1] == request.resource.data.conversationId
+          && parts[2] == request.auth.uid
+          && parts[3].size() > 0;
+      }
+
+      function isValidMessageSummaryAfterCreate(conversation) {
+        let conversationAfter = getAfter(messageConversationPath()).data;
+        return conversationAfter.lastMessageId == messageId
+          && conversationAfter.lastMessageAt == request.time
+          && ((request.resource.data.senderRole == 'student'
+              && conversation.studentId == request.auth.uid
+              && conversationAfter.tutorUnreadCount == conversation.get('tutorUnreadCount', 0) + 1
+              && ((request.resource.data.body.size() > 0
+                  && conversationAfter.lastMessagePreview == request.resource.data.body.substring(0, 80))
+                || (request.resource.data.body.size() == 0
+                  && request.resource.data.fileNames.size() == 1
+                  && conversationAfter.lastMessagePreview == ('📎 ' + request.resource.data.fileNames[0]).substring(0, 80))))
+            || (request.resource.data.senderRole == 'tutor'
+              && isTutorParticipant(conversation)
+              && conversationAfter.studentUnreadCount == conversation.get('studentUnreadCount', 0) + 1
+              && ((request.resource.data.body.size() > 0
+                  && conversationAfter.lastMessagePreview == request.resource.data.body.substring(0, 80))
+                || (request.resource.data.body.size() == 0
+                  && request.resource.data.fileNames.size() == 1
+                  && conversationAfter.lastMessagePreview == ('📎 ' + request.resource.data.fileNames[0]).substring(0, 80))));
+      }
+
+      function senderIsStudent(conversation) {
+        return conversation.studentId == request.auth.uid
+          && request.resource.data.senderRole == 'student';
+      }
+
+      function senderIsTutor(conversation) {
+        return (conversation.tutorAuthUserId == request.auth.uid ||
+          conversation.tutorId == request.auth.uid ||
+          (exists(/databases/$(database)/documents/tutor_profiles/$(conversation.tutorId)) &&
+            get(/databases/$(database)/documents/tutor_profiles/$(conversation.tutorId)).data.authUserId == request.auth.uid))
+          && request.resource.data.senderRole == 'tutor';
+      }
+
+      allow read: if isAdmin()
+        || (exists(conversationPath()) && isConversationParticipant(get(conversationPath()).data));
+      allow create: if !isAdmin()
+        && exists(messageConversationPath())
+        && isConversationParticipant(get(messageConversationPath()).data)
+        && request.resource.data.keys().hasAll([
+          'conversationId', 'senderId', 'senderRole', 'body', 'fileIds',
+          'fileNames', 'isRead', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'conversationId', 'senderId', 'senderRole', 'body', 'fileIds',
+          'fileNames', 'isRead', 'createdAt'
+        ])
+        && request.resource.data.senderId == request.auth.uid
+        && (senderIsStudent(get(messageConversationPath()).data)
+          || senderIsTutor(get(messageConversationPath()).data))
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 2000
+        && request.resource.data.fileIds is list
+        && request.resource.data.fileNames is list
+        && request.resource.data.fileIds.size() <= 1
+        && request.resource.data.fileNames.size() == request.resource.data.fileIds.size()
+        && (request.resource.data.body.size() > 0 || request.resource.data.fileIds.size() == 1)
+        && (request.resource.data.fileIds.size() == 0 || validAttachmentPath(request.resource.data.fileIds[0]))
+        && (request.resource.data.fileNames.size() == 0 || (request.resource.data.fileNames[0] is string && request.resource.data.fileNames[0].size() <= 150))
+        && request.resource.data.isRead == false
+        && request.resource.data.createdAt == request.time
+        && isValidMessageSummaryAfterCreate(get(messageConversationPath()).data);
+      allow update: if !isAdmin()
+        && exists(conversationPath())
+        && isConversationParticipant(get(conversationPath()).data)
+        && resource.data.senderId != request.auth.uid
+        && resource.data.isRead == false
+        && request.resource.data.isRead == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+        && getAfter(conversationPath()).data.lastReadMessageId == messageId
+        && ((get(conversationPath()).data.studentId == request.auth.uid
+            && getAfter(conversationPath()).data.studentUnreadCount == get(conversationPath()).data.get('studentUnreadCount', 0) - 1)
+          || (isTutorParticipant(get(conversationPath()).data)
+            && getAfter(conversationPath()).data.tutorUnreadCount == get(conversationPath()).data.get('tutorUnreadCount', 0) - 1));
+      allow delete: if false;
     }
 
     // -------------------------------------------------------------------------

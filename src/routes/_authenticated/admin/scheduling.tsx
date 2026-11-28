@@ -37,6 +37,7 @@ export const Route = createFileRoute("/_authenticated/admin/scheduling")({
 interface Lesson {
   id: string;
   tutor_id: string;
+  tutor_auth_user_id?: string;
   student_id: string;
   subject?: string;
   academic_level?: string;
@@ -144,6 +145,7 @@ function AdminScheduling() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
   const [students, setStudents] = useState<UserRecord[]>([]);
   const [tutors, setTutors] = useState<Tutor[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -239,26 +241,48 @@ function AdminScheduling() {
       return;
     }
 
-    const conflicts = checkConflicts(form.tutor_id, startsAt, endsAt);
+    const conflicts = checkConflicts(form.tutor_id, startsAt, endsAt, editingLessonId || undefined);
     if (conflicts.length > 0) {
       setConflict(`This tutor has a scheduling conflict with another lesson at this time.`);
       return;
     }
 
+    const selectedTutor = tutors.find((tutor) => tutor.id === form.tutor_id);
+    if (!selectedTutor?.authUserId) {
+      toast.error("This tutor profile is not linked to a Firebase account yet.");
+      return;
+    }
+
     const { data: userData } = await firebase.auth.getUser();
-    const result = await DataStore.createLesson({
-      tutor_id: form.tutor_id,
-      student_id: form.student_id,
-      starts_at: startsAt,
-      ends_at: endsAt,
-      subject: form.subject,
-      academic_level: form.academic_level,
-      notes: form.notes,
-      created_by: userData.user?.id,
-    });
+    let result;
+    try {
+      if (editingLessonId) {
+        await DataStore.rescheduleLesson(editingLessonId, startsAt, endsAt);
+        toast.success("Lesson rescheduled and participants notified.");
+        setShowCreate(false);
+        setEditingLessonId(null);
+        setConflict(null);
+        await loadData();
+        return;
+      }
+      result = await DataStore.createLesson({
+        tutor_id: form.tutor_id,
+        tutor_auth_user_id: selectedTutor.authUserId,
+        student_id: form.student_id,
+        starts_at: startsAt,
+        ends_at: endsAt,
+        subject: form.subject,
+        academic_level: form.academic_level,
+        notes: form.notes,
+        created_by: userData.user?.id,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to create lesson.");
+      return;
+    }
 
     if (result) {
-      toast.success("Lesson created and notifications sent");
+      toast.success("Lesson created. Participant notifications were sent or queued.");
       setShowCreate(false);
       setForm({
         student_id: "",
@@ -278,9 +302,21 @@ function AdminScheduling() {
   };
 
   const handleCancel = async (id: string) => {
-    await DataStore.cancelLesson(id);
-    toast.success("Lesson cancelled");
-    loadData();
+    try {
+      await DataStore.cancelLesson(id);
+      toast.success("Lesson cancelled. Participant notifications were sent or queued.");
+      await loadData();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not cancel lesson."); }
+  };
+
+  const openReschedule = (lesson: Lesson) => {
+    const start = new Date(lesson.starts_at);
+    const end = new Date(lesson.ends_at);
+    const localDate = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+    const localTime = (value: Date) => `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`;
+    setEditingLessonId(lesson.id);
+    setForm({ student_id: lesson.student_id, tutor_id: lesson.tutor_id, date: localDate(start), start_time: localTime(start), end_time: localTime(end), subject: lesson.subject || "", academic_level: lesson.academic_level || "", notes: lesson.notes || "" });
+    setShowCreate(true);
   };
 
   const handleStatusChange = async (id: string, status: string) => {
@@ -446,6 +482,7 @@ function AdminScheduling() {
                         <StatusBadge status={l.status} />
                         {l.status === "scheduled" && (
                           <>
+                            <Button variant="outline" size="sm" onClick={() => openReschedule(l)}>Reschedule</Button>
                             <Button
                               variant="outline"
                               size="sm"
@@ -808,18 +845,19 @@ function AdminScheduling() {
         open={showCreate}
         onOpenChange={(open) => {
           setShowCreate(open);
-          if (!open) setConflict(null);
+          if (!open) { setConflict(null); setEditingLessonId(null); }
         }}
       >
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Schedule New Lesson</DialogTitle>
+          <DialogTitle>{editingLessonId ? "Reschedule Lesson" : "Schedule New Lesson"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Student</Label>
               <Select
                 value={form.student_id}
+                disabled={!!editingLessonId}
                 onValueChange={(v) => setForm({ ...form, student_id: v })}
               >
                 <SelectTrigger>
@@ -838,6 +876,7 @@ function AdminScheduling() {
               <Label>Tutor</Label>
               <Select
                 value={form.tutor_id}
+                disabled={!!editingLessonId}
                 onValueChange={(v) => setForm({ ...form, tutor_id: v })}
               >
                 <SelectTrigger>
@@ -934,7 +973,7 @@ function AdminScheduling() {
             <Button variant="outline" onClick={() => setShowCreate(false)}>
               Cancel
             </Button>
-            <Button onClick={handleCreateTime}>Create Lesson</Button>
+            <Button onClick={handleCreateTime}>{editingLessonId ? "Save New Time" : "Create Lesson"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

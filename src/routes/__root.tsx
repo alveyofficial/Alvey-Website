@@ -33,8 +33,9 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+  const normalizedError =
+    error instanceof Error ? error : new Error(String(error)); console.error(error);
   const router = useRouter();
   useEffect(() => {
     console.error("Root route error boundary:", error);

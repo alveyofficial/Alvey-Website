@@ -14,7 +14,8 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 
-const VALID_ROLES = ["student", "tutor", "staff", "admin"] as const;
+const VALID_ROLES = ["student", "tutor", "staff", "admin", "recruitment", "staff_recruitment",
+] as const;
 type ValidRole = (typeof VALID_ROLES)[number];
 
 export const Route = createFileRoute("/api/admin/set-admin-claim")({
@@ -95,13 +96,36 @@ export const Route = createFileRoute("/api/admin/set-admin-claim")({
           //    Passing null removes the claim entirely when revoking,
           //    which keeps the token payload clean.
           // ------------------------------------------------------------------
+          // Preserve existing custom claims when granting another role.
           let claims: Record<string, unknown> | null;
+
           if (!grant) {
             claims = null;
-          } else if (role === "admin") {
-            claims = { admin: true, role: "admin" };
           } else {
-            claims = { role };
+            const existingUser = await adminAuth.getUser(uid);
+            const existingClaims = existingUser.customClaims ?? {};
+
+            const existingRoles = Array.isArray(existingClaims.roles)
+              ? existingClaims.roles.filter(
+                (value): value is string => typeof value === "string"
+              )
+              : [];
+
+            const previousRole =
+              typeof existingClaims.role === "string"
+                ? [existingClaims.role]
+                : [];
+
+            const roles = [
+              ...new Set([...existingRoles, ...previousRole, role]),
+            ];
+
+            claims = {
+              ...existingClaims,
+              role,
+              roles,
+              ...(role === "admin" ? { admin: true } : {}),
+            };
           }
 
           await adminAuth.setCustomUserClaims(uid, claims);

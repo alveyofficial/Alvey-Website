@@ -21,16 +21,21 @@ function TutorSchedule() {
   const [lessons, setLessons] = useState<LessonRecord[]>([]);
   const [endedSessions, setEndedSessions] = useState<Array<{ id: string; lessonId?: string }>>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [currentDate, setCurrentDate] = useState(new Date());
 
   useEffect(() => {
     (async () => {
+      try {
       const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id;
       if (uid) {
         const data = await DataStore.getLessonsForTutor(uid);
         setLessons(data);
+      }
+      } catch (error) {
+        setLoadError(error instanceof Error ? error.message : "Could not load your schedule.");
       }
       setLoading(false);
     })();
@@ -130,6 +135,7 @@ function TutorSchedule() {
         title="Schedule"
         description={`All times in your timezone: ${userTimezone}`}
       />
+      {loadError && <p role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">Could not load your schedule. Please refresh and try again.</p>}
 
       {/* Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
@@ -146,7 +152,7 @@ function TutorSchedule() {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {loadError ? null : filtered.length === 0 ? (
         <EmptyState icon={Calendar} title="No lessons" description={`No lessons scheduled for this ${viewMode}.`} />
       ) : (
         <div className="space-y-6">

@@ -524,7 +524,7 @@ function TutorProfilePage() {
                 </p>
 
                 <div className="mt-1 text-3xl font-black tracking-tight">
-                  ${tutor.oneOnOneRateUsd ?? tutor.hourly_rate}
+                  ${tutor.oneOnOneRateUsd && tutor.oneOnOneRateUsd > 0 ? tutor.oneOnOneRateUsd : tutor.hourly_rate}
                   <span className="text-sm font-normal text-muted-foreground">
                     {" "}/ hour
                   </span>

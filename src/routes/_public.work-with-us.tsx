@@ -67,6 +67,12 @@ function WorkWithUs() {
         currentEducationLevel === "Other"
           ? otherEducation
           : currentEducationLevel;
+      const currentUser = await getCurrentUser();
+
+      if (!currentUser?.id) {
+        toast.error("Please sign in before submitting a recruitment application.");
+        return;
+      }
       const now = new Date().toISOString();
       const { doc: _wDoc, setDoc: _wSetDoc } = await import("firebase/firestore");
       const { db: _wDb } = await import("@/integrations/firebase/client");
@@ -89,6 +95,7 @@ function WorkWithUs() {
         createdAt: now,
         updatedAt: now,
         _createdAt: now,
+        applicantUserId: currentUser.id,
       });
 
       // TODO: trigger website-notifications Cloud Function when deployed

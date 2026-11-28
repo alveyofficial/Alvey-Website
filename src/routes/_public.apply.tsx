@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { firebase, getCurrentUser } from "@/integrations/firebase/client";
+import { auth } from "@/integrations/firebase/client";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
@@ -29,6 +29,58 @@ export const Route = createFileRoute("/_public/apply")({
 function Apply() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [pendingAccountLink, setPendingAccountLink] = useState<{ applicationId: string; linkToken: string } | null>(null);
+  const [linkingAccount, setLinkingAccount] = useState(false);
+
+  useEffect(() => {
+    const pending = localStorage.getItem("alvey_pending_tutor_application_link");
+    if (!pending) return;
+    try {
+      const parsed = JSON.parse(pending);
+      if (typeof parsed.applicationId === "string" && typeof parsed.linkToken === "string") {
+        setPendingAccountLink(parsed);
+      }
+    } catch {
+      localStorage.removeItem("alvey_pending_tutor_application_link");
+    }
+  }, []);
+
+  const completeAccountLink = async () => {
+    if (!pendingAccountLink) return;
+    const user = auth.currentUser;
+    if (!user) {
+      toast.error("Sign in or create an account first, then return here to link your application.");
+      window.location.assign("/auth");
+      return;
+    }
+
+    setLinkingAccount(true);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("/api/public/tutor-application", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          action: "link",
+          applicationId: pendingAccountLink.applicationId,
+          linkToken: pendingAccountLink.linkToken,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not link the application.");
+
+      localStorage.removeItem("alvey_pending_tutor_application_link");
+      setPendingAccountLink(null);
+      toast.success("Your application is now linked to your signed-in account.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not link the application.");
+    } finally {
+      setLinkingAccount(false);
+    }
+  };
 
   // Section 1
   const [email, setEmail] = useState("");
@@ -77,10 +129,7 @@ function Apply() {
     setLoading(true);
     try {
       const languages = languagesSpoken.split(",").map(l => l.trim()).filter(Boolean);
-      const currentUser = await getCurrentUser();
-
       const payload = {
-        applicantUserId: currentUser?.id ?? null,
         email,
         fullName,
         dateOfBirth,
@@ -108,27 +157,29 @@ function Apply() {
         videoLink: videoLink || undefined,
         bio: bio || undefined,
         agreedToTerms,
-        status: "pending",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        isDeleted: false
       };
 
-      const { doc: _doc, setDoc: _setDoc } = await import("firebase/firestore");
-      const { db: _db } = await import("@/integrations/firebase/client");
-      await _setDoc(_doc(_db, "tutor_applications", crypto.randomUUID()), { ...payload, _createdAt: new Date().toISOString() });
+      const idToken = await auth.currentUser?.getIdToken();
+      const response = await fetch("/api/public/tutor-application", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({ action: "submit", application: payload }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Failed to submit application.");
+
+      if (result.linkToken && result.applicationId) {
+        const pending = { applicationId: result.applicationId, linkToken: result.linkToken };
+        localStorage.setItem("alvey_pending_tutor_application_link", JSON.stringify(pending));
+        setPendingAccountLink(pending);
+      }
 
       // TODO: trigger website-notifications Cloud Function when deployed to Firebase
       // For now, the submission is stored in Firestore above — notification is a best-effort fire-and-forget.
       try {
-        const notifyUrl = (import.meta as any).env?.VITE_NOTIFICATIONS_FUNCTION_URL;
-        if (notifyUrl) {
-          await fetch(notifyUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ type: "tutor_application", fullName, email, discordUsername, countryOfResidence, subjectName, teachingLevel, teachingFormat, highestQualification }),
-          });
-        }
       } catch { /* non-fatal */ }
 
       setSuccess(true);
@@ -149,6 +200,18 @@ function Apply() {
           <p className="text-xl text-muted-foreground mb-8">
             Thank you for your interest in joining Alvey. We will review your application and get back to you soon.
           </p>
+          {pendingAccountLink && (
+            <div className="mx-auto max-w-xl rounded-xl border border-amber-300 bg-amber-50 p-5 text-left text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+              <p className="font-semibold">Link your account before approval</p>
+              <p className="mt-1 text-sm">This application was submitted while signed out. It cannot be approved until you sign in and link it to your Firebase account.</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Button type="button" variant="outline" onClick={() => window.location.assign("/auth")}>Sign in or create account</Button>
+                <Button type="button" onClick={completeAccountLink} disabled={linkingAccount}>
+                  {linkingAccount ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Linking…</> : "Complete account link"}
+                </Button>
+              </div>
+            </div>
+          )}
         </motion.div>
       </div>
     );
@@ -156,6 +219,16 @@ function Apply() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-24">
+      {pendingAccountLink && (
+        <div className="mb-8 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          <p className="font-semibold">A tutor application is waiting to be linked to your account.</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Button type="button" onClick={completeAccountLink} disabled={linkingAccount}>
+              {linkingAccount ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Linking…</> : "Complete account link"}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="text-center mb-12">
         <h1 className="text-4xl font-extrabold mb-4 tracking-tight">Tutor Application Form</h1>
         <p className="text-lg text-muted-foreground">

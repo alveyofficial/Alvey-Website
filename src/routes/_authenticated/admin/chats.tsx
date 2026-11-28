@@ -1,14 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MessageSquare, Download } from "lucide-react";
-import { EmptyState, LoadingSpinner, Avatar } from "@/components/portal-shared";
+import { toast } from "sonner";
+import { EmptyState, LoadingSpinner, Avatar, ErrorState } from "@/components/portal-shared";
 import { DataStore } from "@/lib/data-store";
 
 export const Route = createFileRoute("/_authenticated/admin/chats")({
   component: AdminChats,
 });
 
-const BUCKET = "homework-chat-files";
+function messageDate(value: any): Date | null {
+  try {
+    const date = value?.toDate instanceof Function ? value.toDate() : value instanceof Date ? value : (typeof value === "string" || typeof value === "number" ? new Date(value) : null);
+    return date instanceof Date && Number.isFinite(date.getTime()) ? date : null;
+  } catch { return null; }
+}
 
 function AdminChats() {
   const [loading, setLoading] = useState(true);
@@ -16,6 +22,20 @@ function AdminChats() {
   const [activeConv, setActiveConv] = useState<any | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [msgLoading, setMsgLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [messageError, setMessageError] = useState(false);
+
+  const downloadAttachment = async (fileId: string, fileName: string) => {
+    try {
+      const blob = await DataStore.getChatAttachmentBlob(fileId);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = fileName || "attachment";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { toast.error("Could not download this attachment."); }
+  };
 
   useEffect(() => {
     loadConversations();
@@ -23,20 +43,33 @@ function AdminChats() {
 
   const loadConversations = async () => {
     setLoading(true);
-    const data = await DataStore.getAllChatConversations();
-    setConversations(data);
-    setLoading(false);
+    setLoadError(false);
+    try {
+      const data = await DataStore.getAllChatConversations();
+      setConversations(data);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const openConversation = async (conv: any) => {
     setActiveConv(conv);
     setMsgLoading(true);
-    const msgs = await DataStore.getAdminChatMessages(conv.id);
-    setMessages(msgs);
-    setMsgLoading(false);
+    setMessageError(false);
+    try {
+      const msgs = await DataStore.getAdminChatMessages(conv.id);
+      setMessages(msgs);
+    } catch {
+      setMessageError(true);
+    } finally {
+      setMsgLoading(false);
+    }
   };
 
   if (loading) return <LoadingSpinner />;
+  if (loadError) return <ErrorState message="Could not load conversations." onRetry={loadConversations} />;
 
   return (
     <div className="space-y-6">
@@ -91,7 +124,7 @@ function AdminChats() {
 
                         {c.lastMessageAt && (
                           <span className="text-[10px] text-muted-foreground shrink-0">
-                            {new Date(c.lastMessageAt).toLocaleDateString()}
+                            {messageDate(c.lastMessageAt)?.toLocaleDateString() || "Time unavailable"}
                           </span>
                         )}
                       </div>
@@ -147,6 +180,8 @@ function AdminChats() {
               <div className="flex-1 overflow-y-auto p-5 space-y-3">
                 {msgLoading ? (
                   <LoadingSpinner />
+                ) : messageError ? (
+                  <ErrorState message="Could not load this conversation." onRetry={() => openConversation(activeConv)} />
                 ) : messages.length === 0 ? (
                   <div className="text-center text-sm text-muted-foreground py-8">
                     No messages yet.
@@ -188,18 +223,17 @@ function AdminChats() {
                           {Array.isArray(m.fileIds) &&
                             m.fileIds.length > 0 &&
                             m.fileIds.map((fid: string, i: number) => (
-                              <a
+                              <button
                                 key={fid}
-                                href={DataStore.getFileDownloadUrl(BUCKET, fid)}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                type="button"
+                                onClick={() => downloadAttachment(fid, m.fileNames?.[i] || "attachment")}
                                 className={`flex items-center gap-1.5 text-xs underline ${
                                   isStudent ? "text-blue-600" : "text-blue-100"
                                 }`}
                               >
                                 <Download className="h-3 w-3" />
                                 {m.fileNames?.[i] || "Attachment"}
-                              </a>
+                              </button>
                             ))}
 
                           <p
@@ -209,7 +243,7 @@ function AdminChats() {
                                 : "text-blue-200"
                             }`}
                           >
-                            {new Date(m.createdAt).toLocaleString()}
+                            {messageDate(m.createdAt)?.toLocaleString() || "Time unavailable"}
                           </p>
                         </div>
                       </div>
