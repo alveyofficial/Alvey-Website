@@ -1,5 +1,6 @@
-﻿import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+﻿import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { BookingModal } from "@/components/booking-modal";
 import {
   Star,
   CheckCircle,
@@ -16,6 +17,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataStore, Tutor, Review } from "@/lib/data-store";
+import { getCurrentUser } from "@/integrations/firebase/client";
+import { toast } from "sonner";
 import {
   seoMeta,
   seoLinks,
@@ -71,12 +74,33 @@ function TutorProfilePage() {
     from: "/_public/tutors/$tutorSlug",
   });
 
+  const navigate = useNavigate();
   const { tutor: initialTutor } = Route.useLoaderData();
 
   const [tutor, setTutor] = useState<Tutor | null>(initialTutor ?? null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [allTutors, setAllTutors] = useState<Tutor[]>([]);
   const [loading, setLoading] = useState(!initialTutor);
+  const [messagingTutor, setMessagingTutor] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
+
+  const handleMessage = async () => {
+    if (!tutor) return;
+    const user = await getCurrentUser();
+    if (!user) {
+      navigate({ to: "/auth" });
+      return;
+    }
+    setMessagingTutor(true);
+    try {
+      await DataStore.getOrCreateConversation(user.id, tutor.id);
+      navigate({ to: "/student/chat", search: { tutorId: tutor.id } });
+    } catch {
+      toast.error("Failed to open conversation. Please try again.");
+    } finally {
+      setMessagingTutor(false);
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -180,7 +204,7 @@ function TutorProfilePage() {
           asChild
           className="rounded-xl bg-emerald-600 hover:bg-emerald-700"
         >
-          <Link to="/find-a-tutor">Back to Marketplace</Link>
+          <Link to="/find-a-tutor" search={{ level: undefined, subject: undefined }}>Back to Marketplace</Link>
         </Button>
       </div>
     );
@@ -193,6 +217,7 @@ function TutorProfilePage() {
         {/* Back */}
         <Link
           to="/find-a-tutor"
+          search={{ level: undefined, subject: undefined }}
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -499,7 +524,7 @@ function TutorProfilePage() {
                 </p>
 
                 <div className="mt-1 text-3xl font-black tracking-tight">
-                  ${tutor.oneOnOneRateUsd ?? tutor.hourly_rate}
+                  ${tutor.oneOnOneRateUsd && tutor.oneOnOneRateUsd > 0 ? tutor.oneOnOneRateUsd : tutor.hourly_rate}
                   <span className="text-sm font-normal text-muted-foreground">
                     {" "}/ hour
                   </span>
@@ -542,30 +567,31 @@ function TutorProfilePage() {
 
               <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
                 <Button
-                  asChild
                   className="bg-[#164E5E] hover:bg-[#3D7F8F] text-white font-semibold rounded-xl h-11"
+                  onClick={() => setBookingOpen(true)}
                 >
-                  <Link
-                    to="/contact"
-                    search={{ tutorId: tutor.id }}
-                  >
-                    <Calendar className="h-4 w-4 mr-2" />
-                    Book Demo
-                  </Link>
+                  <Calendar className="h-4 w-4 mr-2" />
+                  Book Demo
                 </Button>
+                <BookingModal
+                  tutor={tutor}
+                  open={bookingOpen}
+                  onOpenChange={setBookingOpen}
+                />
 
                 <Button
                   asChild
                   variant="outline"
                   className="rounded-xl h-11"
                 >
-                  <Link
-                    to="/student/chat"
-                    search={{ tutorId: tutor.id }}
+                  <button
+                    onClick={handleMessage}
+                    disabled={messagingTutor}
+                    className="flex items-center"
                   >
                     <MessageSquare className="h-4 w-4 mr-2" />
-                    Message
-                  </Link>
+                    {messagingTutor ? "Opening…" : "Message"}
+                  </button>
                 </Button>
               </div>
 

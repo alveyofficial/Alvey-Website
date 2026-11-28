@@ -6,7 +6,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataStore } from "@/lib/data-store";
-import { appwrite } from "@/integrations/appwrite/client";
+import type { LessonRecord } from "@/lib/data-store";
+import { firebase, db } from "@/integrations/firebase/client";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { PostClassSummary } from "@/features/classroom/components/PostClassSummary";
 
 export const Route = createFileRoute("/_authenticated/tutor/schedule")({
   component: TutorSchedule,
@@ -15,21 +18,59 @@ export const Route = createFileRoute("/_authenticated/tutor/schedule")({
 type ViewMode = "day" | "week" | "month";
 
 function TutorSchedule() {
-  const [lessons, setLessons] = useState<any[]>([]);
+  const [lessons, setLessons] = useState<LessonRecord[]>([]);
+  const [endedSessions, setEndedSessions] = useState<Array<{ id: string; lessonId?: string }>>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [currentDate, setCurrentDate] = useState(new Date());
 
   useEffect(() => {
     (async () => {
-      const { data: userData } = await appwrite.auth.getUser();
+      try {
+      const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id;
       if (uid) {
         const data = await DataStore.getLessonsForTutor(uid);
         setLessons(data);
       }
+      } catch (error) {
+        setLoadError(error instanceof Error ? error.message : "Could not load your schedule.");
+      }
       setLoading(false);
     })();
+  }, []);
+
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+
+    void (async () => {
+      const { data: userData } = await firebase.auth.getUser();
+      const uid = userData.user?.id;
+      if (!uid || cancelled) {
+        setEndedSessions([]);
+        return;
+      }
+
+      const sessionsQuery = query(
+        collection(db, "sessions"),
+        where("tutorId", "==", uid),
+        where("status", "==", "ended"),
+      );
+
+      unsubscribe = onSnapshot(sessionsQuery, (snapshot) => {
+        setEndedSessions(snapshot.docs.map((doc) => ({
+          id: doc.id,
+          lessonId: doc.data().lessonId as string | undefined,
+        })));
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -44,7 +85,7 @@ function TutorSchedule() {
 
   const filtered = useMemo(() => {
     return lessons.filter((l) => {
-      const d = new Date(l.starts_at);
+      const d = new Date(l.starts_at ?? "");
       if (viewMode === "day") return d.toDateString() === currentDate.toDateString();
       if (viewMode === "week") {
         const ws = new Date(currentDate);
@@ -82,7 +123,7 @@ function TutorSchedule() {
   // Group by date for week/month view
   const grouped: Record<string, any[]> = {};
   filtered.forEach((l) => {
-    const key = new Date(l.starts_at).toDateString();
+    const key = new Date(l.starts_at ?? "").toDateString();
     if (!grouped[key]) grouped[key] = [];
     grouped[key].push(l);
   });
@@ -94,6 +135,7 @@ function TutorSchedule() {
         title="Schedule"
         description={`All times in your timezone: ${userTimezone}`}
       />
+      {loadError && <p role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">Could not load your schedule. Please refresh and try again.</p>}
 
       {/* Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
@@ -110,7 +152,7 @@ function TutorSchedule() {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {loadError ? null : filtered.length === 0 ? (
         <EmptyState icon={Calendar} title="No lessons" description={`No lessons scheduled for this ${viewMode}.`} />
       ) : (
         <div className="space-y-6">
@@ -152,6 +194,21 @@ function TutorSchedule() {
             </div>
           ))}
         </div>
+      )}
+
+      {endedSessions.length > 0 && (
+        <section className="mt-8 space-y-4">
+          <h2 className="text-lg font-semibold">Past Sessions</h2>
+          <div className="space-y-3">
+            {endedSessions.map((session) => (
+              <PostClassSummary
+                key={session.id}
+                sessionId={session.id}
+                subject={lessons.find((lesson) => lesson.id === session.lessonId)?.subject}
+              />
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

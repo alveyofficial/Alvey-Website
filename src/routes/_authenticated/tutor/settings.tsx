@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { DataStore } from "@/lib/data-store";
-import { appwrite } from "@/integrations/appwrite/client";
+import { firebase, getCurrentUser } from "@/integrations/firebase/client";
 
 export const Route = createFileRoute("/_authenticated/tutor/settings")({
   component: TutorSettings,
@@ -22,6 +22,7 @@ function TutorSettings() {
     lesson_reminders: true,
     announcements: true,
     marketing: false,
+    booking_emails: true,
   });
   const [saving, setSaving] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -30,7 +31,7 @@ function TutorSettings() {
 
   useEffect(() => {
     (async () => {
-      const { data: userData } = await appwrite.auth.getUser();
+      const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id || null;
       setUserId(uid);
       if (uid) {
@@ -42,6 +43,7 @@ function TutorSettings() {
             lesson_reminders: saved.lessonReminders ?? true,
             announcements: saved.announcements ?? true,
             marketing: saved.marketing ?? false,
+            booking_emails: saved.bookingEmails ?? true,
           });
         }
       }
@@ -67,7 +69,7 @@ function TutorSettings() {
     if (passwords.new.length < 8) { toast.error("Password must be at least 8 characters."); return; }
     setSavingPassword(true);
     try {
-      const result = await appwrite.auth.updatePassword(passwords.new, passwords.current);
+      const result = await firebase.auth.updatePassword(passwords.new, passwords.current);
       if (result.error) throw result.error;
       setPasswords({ current: "", new: "", confirm: "" });
       toast.success("Password updated.");
@@ -96,6 +98,7 @@ function TutorSettings() {
               { key: "lesson_reminders",    label: "Lesson Reminders",       desc: "Reminders before scheduled lessons" },
               { key: "announcements",       label: "Platform Announcements", desc: "Important platform-wide updates" },
               { key: "marketing",           label: "Marketing Emails",       desc: "Tips, newsletters, and promotional content" },
+              { key: "booking_emails",      label: "Booking Emails",         desc: "Email notifications for new demo requests and booking confirmations" },
             ].map(({ key, label, desc }) => (
               <div key={key} className="flex items-center justify-between gap-4">
                 <div>

@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { DataStore } from "@/lib/data-store";
-import { appwrite } from "@/integrations/appwrite/client";
+import { firebase, getCurrentUser } from "@/integrations/firebase/client";
 
 export const Route = createFileRoute("/_authenticated/tutor/account")({
   component: TutorAccount,
@@ -43,7 +43,7 @@ function TutorAccount() {
 
   useEffect(() => {
     (async () => {
-      const { data: userData } = await appwrite.auth.getUser();
+      const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id;
       if (!uid) { setLoading(false); return; }
       setUserId(uid);
@@ -51,7 +51,7 @@ function TutorAccount() {
       const [authUser, userRecord, tutorProfile] = await Promise.all([
         Promise.resolve(userData.user),
         DataStore.getUserRecord(uid),
-        DataStore.getTutorByUserId(uid)
+        DataStore.getTutorByUserId(uid),
       ]);
 
       setProfile({
@@ -76,7 +76,7 @@ function TutorAccount() {
       const { fileId, url } = await DataStore.uploadProfilePicture(file, userId);
       setAvatarUrl(url);
       // Save avatar URL to tutor profile
-      const existing = await DataStore.getTutorById(userId);
+      const existing = await DataStore.getTutorByUserId(userId);
       if (existing) {
         await DataStore.saveTutor({ ...existing, avatar_url: url });
       }
@@ -93,7 +93,7 @@ function TutorAccount() {
     setSaving(true);
     try {
       // Update display name in auth
-      await appwrite.auth.updateName(profile.fullName);
+      await firebase.auth.updateName(profile.fullName);
       // Update user record
       await DataStore.saveUserRecord({
         id: userId,
@@ -101,7 +101,7 @@ function TutorAccount() {
         displayName: profile.fullName,
       });
       // Update tutor profile fields
-      const existing = await DataStore.getTutorById(userId);
+      const existing = await DataStore.getTutorByUserId(userId);
       if (existing) {
         await DataStore.saveTutor({
           ...existing,
@@ -164,7 +164,7 @@ function TutorAccount() {
                 {uploadingPhoto ? "Uploading…" : "Upload Photo"}
               </Button>
               <p className="text-xs text-muted-foreground mt-2">
-                JPG, PNG or WebP. Max 5 MB. Stored securely in Appwrite Storage.
+                JPG, PNG or WebP. Max 5 MB. Stored securely in Firebase Storage.
               </p>
             </div>
           </div>

@@ -1,0 +1,87 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "apphosting": {
+    "backendId": "alvey",
+    "rootDir": "/",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "firebase-debug.log",
+      "firebase-debug.*.log",
+      "functions",
+      "legacy"
+    ],
+    "alwaysDeployFromSource": true
+  },
+  "emulators": {
+    "apphosting": {
+      "host": "localhost",
+      "port": 5004
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "classroom",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log"
+      ]
+    },
+    {
+      "source": "functions/website-notifications",
+      "codebase": "website-notifications",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        ".prettierrc.json"
+      ]
+    },
+    {
+      "source": "functions/alvey-ai-brain",
+      "codebase": "alvey-ai-brain",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        ".prettierrc.json"
+      ]
+    },
+    {
+      "source": "functions/discord-notifications",
+      "codebase": "discord-notifications",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        ".prettierrc.json"
+      ]
+    },
+    {
+      "source": "functions/alvey-whatsapp-webhook",
+      "codebase": "alvey-whatsapp-webhook",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log"
+      ]
+    }
+  ]
+}

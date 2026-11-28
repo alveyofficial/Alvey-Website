@@ -7,13 +7,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { DataStore } from "@/lib/data-store";
+import type { TutorApplication } from "@/lib/data-store";
 
 export const Route = createFileRoute("/_authenticated/admin/tutor-applications-archived")({
   component: ArchivedTutorApplications,
 });
 
+function getVerifiedApplicantUid(app: Record<string, unknown>): string | null {
+  return app.identityVerified === true &&
+    typeof app.applicantUserId === "string" &&
+    app.applicantUserId.trim()
+    ? app.applicantUserId.trim()
+    : null;
+}
+
 function ArchivedTutorApplications() {
-  const [applications, setApplications] = useState<Record<string, unknown>[]>([]);
+  const [applications, setApplications] = useState<TutorApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
@@ -42,7 +51,11 @@ function ArchivedTutorApplications() {
     const id = (app.$id || app.id) as string;
     const name = (app.full_name || app.fullName || "Applicant") as string;
     const email = (app.email || "") as string;
-    const userId = (app.applicantUserId || app.applicant_user_id) as string | undefined;
+    const userId = getVerifiedApplicantUid(app);
+    if (!userId) {
+      toast.error("This applicant has not completed verified account linking. Ask them to sign in and link the application before approval.");
+      return;
+    }
 
     const subjects = Array.isArray(app.subjects)
       ? (app.subjects as string[])
@@ -58,11 +71,13 @@ function ArchivedTutorApplications() {
       ? (app.languagesSpoken as string[])
       : ["English"];
 
-    const tutorId = userId || `tutor_${id}`;
-
-    await DataStore.updateTutorApplicationStatus(id, "approved");
+    const existingTutor = await DataStore.getTutorProfileByUserId(userId);
+    const tutorId = existingTutor?.id ?? userId;
+    // 1. Assign tutor role and Firebase custom claim
+    await DataStore.assignUserRole(userId, "tutor");
     await DataStore.saveTutor({
       id: tutorId,
+      authUserId: userId || undefined,
       slug: name
         .trim()
         .toLowerCase()
@@ -83,13 +98,8 @@ function ArchivedTutorApplications() {
       is_verified: true,
       availability: "Contact for availability",
     });
-    if (!userId) {
-      throw new Error("Cannot approve tutor: application has no Appwrite user ID.");
-    }
-
-    await DataStore.assignUserRole(userId, "tutor");
-    await DataStore.addToTeam("tutors", email, userId);
-
+    if (email) await DataStore.addToTeam("tutors", email, userId);
+    await DataStore.updateTutorApplicationStatus(id, "approved");
     toast.success(`${name} approved — tutor profile created and added to Tutors team`);
     loadApplications();
   };

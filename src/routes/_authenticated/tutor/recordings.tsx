@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { DataStore } from "@/lib/data-store";
-import { appwrite, ID } from "@/integrations/appwrite/client";
+import { firebase } from "@/integrations/firebase/client";
 
 export const Route = createFileRoute("/_authenticated/tutor/recordings")({
   component: TutorRecordings,
@@ -23,16 +23,22 @@ export const Route = createFileRoute("/_authenticated/tutor/recordings")({
 
 const BUCKET = "6a161d75000df19d01fb"; // Tutors Link bucket
 
-// Returns the best URL to use for playback
-function getPlaybackUrl(rec: any): string {
-  if (rec.externalUrl) return rec.externalUrl;
-  if (rec.fileId) return DataStore.getFileDownloadUrl(BUCKET, rec.fileId);
-  return "";
-}
-
-// Whether the recording can be played inline (Appwrite-hosted file, not external)
+// Whether the recording can be played inline (Firebase Storage file, not external)
 function isInlineVideo(rec: any): boolean {
   return !rec.externalUrl && !!rec.fileId;
+}
+
+// Resolve Firebase Storage file IDs to HTTPS download URLs
+async function resolveRecordingUrls(recordings: any[]): Promise<Record<string, string>> {
+  const entries = await Promise.all(
+    recordings
+      .filter((rec) => rec.fileId && !rec.externalUrl)
+      .map(async (rec) => {
+        const url = await DataStore.getFileDownloadUrl(BUCKET, rec.fileId);
+        return [rec.fileId, url] as [string, string];
+      })
+  );
+  return Object.fromEntries(entries);
 }
 
 function TutorRecordings() {
@@ -49,6 +55,8 @@ function TutorRecordings() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Map of fileId -> resolved HTTPS URL for playback
+  const [fileUrls, setFileUrls] = useState<Record<string, string>>({});
 
   const load = async (uid: string) => {
     const [recs, sts] = await Promise.all([
@@ -57,11 +65,13 @@ function TutorRecordings() {
     ]);
     setRecordings(recs);
     setStudents(sts);
+    const resolved = await resolveRecordingUrls(recs);
+    setFileUrls((prev) => ({ ...prev, ...resolved }));
   };
 
   useEffect(() => {
     (async () => {
-      const { data: userData } = await appwrite.auth.getUser();
+      const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id;
       if (!uid) { setLoading(false); return; }
       setTutorId(uid);
@@ -91,12 +101,11 @@ function TutorRecordings() {
       let fileId: string | undefined;
       let fileName: string | undefined;
       if (videoFile) {
-        const result = await appwrite.storage.createFile({
-          bucketId: BUCKET,
-          fileId: ID.unique(),
-          file: videoFile,
-        });
-        fileId = result.$id;
+        const { ref: _sRef, uploadBytes: _sUpload, getDownloadURL: _sDL } = await import("firebase/storage");
+        const { storage: _stor } = await import("@/integrations/firebase/client");
+        const fileRef = _sRef(_stor, `${BUCKET}/${tutorId}/${crypto.randomUUID()}-${videoFile.name}`);
+        await _sUpload(fileRef, videoFile);
+        fileId = fileRef.fullPath;
         fileName = videoFile.name;
       }
       await DataStore.createRecording({
@@ -108,7 +117,7 @@ function TutorRecordings() {
         fileId,
         fileName,
         externalUrl: form.externalUrl.trim() || undefined,
-        storageProvider: videoFile ? "appwrite" : "external",
+        storageProvider: videoFile ? "firebase" : "external",
         recordedAt: form.recordedAt || new Date().toISOString(),
       });
       toast.success("Recording saved.");
@@ -162,7 +171,7 @@ function TutorRecordings() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {recordings.map((rec: any) => {
-            const viewUrl = getPlaybackUrl(rec);
+            const viewUrl = rec.externalUrl || fileUrls[rec.fileId] || "";
             const inline = isInlineVideo(rec);
             return (
               <Card key={rec.id} className="overflow-hidden">

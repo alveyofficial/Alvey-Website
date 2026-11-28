@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { DataStore } from "@/lib/data-store";
-import { appwrite } from "@/integrations/appwrite/client";
+import { firebase, getCurrentUser } from "@/integrations/firebase/client";
 
 export const Route = createFileRoute("/_authenticated/tutor/availability")({
   component: TutorAvailability,
@@ -24,7 +24,7 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 const TIMEZONES = [
   "UTC", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Amsterdam",
   "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
-  "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo",
+  "Asia/Dubai", "Asia/Karachi", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo",
   "Australia/Sydney", "Pacific/Auckland",
 ];
 
@@ -46,7 +46,11 @@ function TutorAvailability() {
   const [addingException, setAddingException] = useState(false);
   const [exceptionDate, setExceptionDate] = useState("");
   const [exceptionReason, setExceptionReason] = useState("");
+  const [exceptionKind, setExceptionKind] = useState<"unavailable" | "limited">("unavailable");
+  const [exceptionStart, setExceptionStart] = useState("09:00");
+  const [exceptionEnd, setExceptionEnd] = useState("13:00");
   const [savingException, setSavingException] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadExceptions = async (uid: string) => {
     const data = await DataStore.getScheduleExceptions(uid);
@@ -55,7 +59,8 @@ function TutorAvailability() {
 
   useEffect(() => {
     (async () => {
-      const { data: userData } = await appwrite.auth.getUser();
+      try {
+      const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id;
       setTutorId(uid || null);
       if (uid) {
@@ -71,6 +76,9 @@ function TutorAvailability() {
           }))
         );
         if (schedules[0]?.timezone) setTimezone(schedules[0].timezone);
+      }
+      } catch (error) {
+        setLoadError(error instanceof Error ? error.message : "Could not load availability.");
       }
       setLoading(false);
     })();
@@ -109,11 +117,12 @@ function TutorAvailability() {
     }
     setSavingException(true);
     try {
-      await DataStore.addScheduleException(tutorId, exceptionDate, exceptionReason.trim());
-      toast.success("Date marked as unavailable.");
+      await DataStore.addScheduleException(tutorId, exceptionDate, exceptionReason.trim(), exceptionKind, exceptionStart, exceptionEnd, timezone);
+      toast.success(exceptionKind === "limited" ? "Limited availability saved." : "Date marked as unavailable.");
       setAddingException(false);
       setExceptionDate("");
       setExceptionReason("");
+      setExceptionKind("unavailable");
       await loadExceptions(tutorId);
     } catch {
       toast.error("Failed to save exception.");
@@ -156,6 +165,7 @@ function TutorAvailability() {
           </Button>
         }
       />
+      {loadError && <p role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{loadError}</p>}
 
       {/* Timezone */}
       <Card className="mb-6">
@@ -262,6 +272,7 @@ function TutorAvailability() {
                 >
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium">{formatExceptionDate(ex.date)}</p>
+                    {ex.kind === "limited" && ex.startTime && ex.endTime && <p className="text-xs text-muted-foreground">Available {ex.startTime}–{ex.endTime} ({ex.timezone || timezone})</p>}
                     {ex.reason && (
                       <p className="text-xs text-muted-foreground mt-0.5">{ex.reason}</p>
                     )}
@@ -297,6 +308,20 @@ function TutorAvailability() {
                 onChange={(e) => setExceptionDate(e.target.value)}
               />
             </div>
+            <div className="space-y-1.5">
+              <Label>Availability for this date</Label>
+              <Select value={exceptionKind} onValueChange={(v) => setExceptionKind(v as "unavailable" | "limited")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unavailable">Unavailable all day</SelectItem>
+                  <SelectItem value="limited">Limited hours</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {exceptionKind === "limited" && <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5"><Label>Available from</Label><Input type="time" value={exceptionStart} onChange={(e) => setExceptionStart(e.target.value)} /></div>
+              <div className="space-y-1.5"><Label>Available until</Label><Input type="time" value={exceptionEnd} onChange={(e) => setExceptionEnd(e.target.value)} /></div>
+            </div>}
             <div className="space-y-1.5">
               <Label>Reason <span className="text-muted-foreground font-normal">(optional)</span></Label>
               <Input

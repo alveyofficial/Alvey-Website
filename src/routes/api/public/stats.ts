@@ -1,64 +1,57 @@
+/**
+ * GET /api/public/stats
+ *
+ * Returns live platform stats (tutor count, member count, subject count, average rating).
+ * Runs server-side only — uses the Firebase Admin SDK throughout so SSR context works.
+ */
+
 import { createFileRoute } from "@tanstack/react-router";
-import { Client as AppwriteServerClient, Databases, Users, Query } from "node-appwrite";
-
-const APPWRITE_ENDPOINT = process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
-const APPWRITE_PROJECT_ID =
-  process.env.VITE_APPWRITE_PROJECT_ID || process.env.APPWRITE_PROJECT_ID || "tutorslink";
-const APPWRITE_API_KEY = process.env.APPWRITE_API_KEY || "";
-const APPWRITE_DATABASE_ID =
-  process.env.APPWRITE_DATABASE_ID || process.env.VITE_APPWRITE_DATABASE_ID || "Database";
-const COLLECTIONS = {
-  TUTOR_PROFILES: "tutor_profiles",
-} as const;
-
-function buildServerClient() {
-  const client = new AppwriteServerClient()
-    .setEndpoint(APPWRITE_ENDPOINT)
-    .setProject(APPWRITE_PROJECT_ID)
-    .setKey(APPWRITE_API_KEY);
-
-  return {
-    databases: new Databases(client),
-    users: new Users(client),
-  };
-}
-
-async function listActiveTutors(databases: Databases) {
-  try {
-    const result = await databases.listDocuments(APPWRITE_DATABASE_ID, COLLECTIONS.TUTOR_PROFILES, [
-      Query.equal("active", true),
-    ]);
-    return result.documents as Record<string, unknown>[];
-  } catch {
-    return [];
-  }
-}
 
 export const Route = createFileRoute("/api/public/stats")({
   server: {
     handlers: {
       GET: async () => {
         try {
-          const { databases, users } = buildServerClient();
-          const [tutors, usersResult] = await Promise.all([
-            listActiveTutors(databases),
-            users.list([]),
+          // All Firestore/Auth access via Admin SDK — client SDK doesn't work in SSR context.
+          const { adminAuth, adminDb } = await import("@/lib/firebase-admin");
+
+          const [tutorsSnap, subjectsSnap, authUsers] = await Promise.all([
+            adminDb.collection("tutor_profiles").where("active", "==", true).get(),
+            adminDb.collection("subjects").where("active", "==", true).get(),
+            adminAuth.listUsers(1000),
           ]);
 
-          const subjectSet = new Set<string>();
+          const tutors = tutorsSnap.docs.map((d) => d.data()) as Record<string, unknown>[];
+          const memberCount = authUsers.users.length;
+
+          // Count active platform subjects; fall back to distinct tutor subjects
+          // only when no active platform subjects are configured.
+          let subjectCount: number;
+          if (subjectsSnap.size > 0) {
+            subjectCount = subjectsSnap.size;
+          } else {
+            const subjectSet = new Set<string>();
+            for (const tutor of tutors) {
+              const subjects = Array.isArray(tutor.subjects) ? tutor.subjects : [];
+              subjects.forEach((s) => {
+                if (typeof s === "string" && s.trim()) subjectSet.add(s.trim());
+              });
+            }
+            subjectCount = subjectSet.size;
+          }
+
+          // Platform-wide average: only approved, non-deleted platform reviews.
+          const platformReviewsSnap = await adminDb
+            .collection("Platform_reviews")
+            .where("isPublic", "==", true)
+            .where("isDeleted", "==", false)
+            .get();
+
           let ratingSum = 0;
           let ratingCount = 0;
-
-          for (const tutor of tutors) {
-            const subjects = Array.isArray(tutor.subjects) ? tutor.subjects : [];
-            subjects.forEach((subject) => {
-              if (typeof subject === "string" && subject.trim()) {
-                subjectSet.add(subject);
-              }
-            });
-
-            const rating = Number(tutor.rating ?? tutor.rating_avg ?? 0);
-            if (Number.isFinite(rating) && rating > 0) {
+          for (const doc of platformReviewsSnap.docs) {
+            const rating = Number(doc.data().rating);
+            if (Number.isFinite(rating) && rating >= 1 && rating <= 5) {
               ratingSum += rating;
               ratingCount += 1;
             }
@@ -66,8 +59,8 @@ export const Route = createFileRoute("/api/public/stats")({
 
           const payload = {
             tutors: tutors.length,
-            members: usersResult.total,
-            subjects: subjectSet.size,
+            members: memberCount,
+            subjects: subjectCount,
             rating: ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(1)) : 0,
           };
 
@@ -79,16 +72,15 @@ export const Route = createFileRoute("/api/public/stats")({
             },
           });
         } catch (error) {
-          console.error("Public stats route error:", error);
+          console.error(
+            "Public stats route error:",
+            error instanceof Error ? error.stack : String(error),
+          );
+
           return new Response(
-            JSON.stringify({
-              tutors: 0,
-              members: 0,
-              subjects: 0,
-              rating: 0,
-            }),
+            JSON.stringify({ error: "Failed to load public stats" }),
             {
-              status: 200,
+              status: 500,
               headers: {
                 "content-type": "application/json",
                 "cache-control": "no-store",
@@ -96,7 +88,7 @@ export const Route = createFileRoute("/api/public/stats")({
             },
           );
         }
-      },
+      }
     },
   },
 });

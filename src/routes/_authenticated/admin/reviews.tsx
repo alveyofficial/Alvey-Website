@@ -21,29 +21,25 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { DataStore, type PlatformReview } from "@/lib/data-store";
-import { appwrite } from "@/integrations/appwrite/client";
+import { DataStore } from "@/lib/data-store";
+import type { Review, PlatformReview } from "@/lib/data-store";
+import { firebase, getCurrentUser } from "@/integrations/firebase/client";
 
 export const Route = createFileRoute("/_authenticated/admin/reviews")({
   component: AdminReviews,
 });
 
 type ReviewSection = "tutor" | "platform";
-type ReviewFilter = "all" | "pending" | "approved" | "deleted";
-type PlatformReviewWithStatus = PlatformReview & {
-  status: "pending" | "approved" | "deleted";
-};
+type ReviewFilter = "all" | "pending" | "approved" | "rejected";
+
 function AdminReviews() {
   const [section, setSection] = useState<ReviewSection>("platform");
   const [filter, setFilter] = useState<ReviewFilter>("all");
 
-
-  const [tutorReviews, setTutorReviews] = useState<Record<string, unknown>[]>(
+  const [tutorReviews, setTutorReviews] = useState<Review[]>(
     [],
   );
-  const [platformReviews, setPlatformReviews] = useState<
-    PlatformReviewWithStatus[]
-  >([]);
+  const [platformReviews, setPlatformReviews] = useState<PlatformReview[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [showAddPlatformReview, setShowAddPlatformReview] = useState(false);
@@ -73,7 +69,7 @@ function AdminReviews() {
 
   const handleTutorModerate = async (
     id: string,
-    status: "pending" | "approved",
+    status: "approved" | "rejected",
   ) => {
     try {
       await DataStore.moderateReview(id, status);
@@ -163,7 +159,7 @@ function AdminReviews() {
       )}
 
       <div className="flex gap-2 mb-4">
-        {["all", "pending", "approved", "deleted"].map((value) => {
+        {["all", "pending", "approved", "rejected"].map((value) => {
           const f = value as ReviewFilter;
 
           return (
@@ -216,7 +212,15 @@ function AdminReviews() {
               key={String(review.id)}
               review={review}
               onModerate={handleTutorModerate}
-              onUpdated={loadReviews}
+              onPermanentlyDelete={async (id) => {
+                try {
+                  await DataStore.permanentlyDeleteReview(id);
+                  toast.success("Review permanently deleted");
+                  await loadReviews();
+                } catch {
+                  toast.error("Failed to delete review");
+                }
+              }}
             />
           ))}
         </div>
@@ -253,7 +257,7 @@ function AddPlatformReviewForm({
     setSaving(true);
 
     try {
-      const { data: userData } = await appwrite.auth.getUser();
+      const { data: userData } = await firebase.auth.getUser();
 
       if (!userData.user?.id) {
         throw new Error("Unable to identify the current admin");
@@ -333,8 +337,9 @@ function AddPlatformReviewForm({
                   aria-label={`Set rating to ${star}`}
                 >
                   <Star
-                    className={`h-6 w-6 ${star <= rating ? "fill-current" : ""
-                      }`}
+                    className={`h-6 w-6 ${
+                      star <= rating ? "fill-current" : ""
+                    }`}
                   />
                 </button>
               ))}
@@ -387,7 +392,7 @@ function PlatformReviewCard({
   onModerate,
   onUpdated,
 }: {
-  review: PlatformReviewWithStatus;
+  review: PlatformReview;
   onModerate: (
     id: string,
     status: "pending" | "approved",
@@ -475,8 +480,9 @@ function PlatformReviewCard({
                         aria-label={`Set rating to ${star}`}
                       >
                         <Star
-                          className={`h-5 w-5 ${star <= rating ? "fill-current" : ""
-                            }`}
+                          className={`h-5 w-5 ${
+                            star <= rating ? "fill-current" : ""
+                          }`}
                         />
                       </button>
                     ))}
@@ -535,10 +541,11 @@ function PlatformReviewCard({
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Star
                       key={star}
-                      className={`h-3.5 w-3.5 ${star <= Number(review.rating ?? 0)
-                        ? "fill-current"
-                        : "text-muted-foreground"
-                        }`}
+                      className={`h-3.5 w-3.5 ${
+                        star <= Number(review.rating ?? 0)
+                          ? "fill-current"
+                          : "text-muted-foreground"
+                      }`}
                     />
                   ))}
 
@@ -566,102 +573,102 @@ function PlatformReviewCard({
         {!editing && (
           <div className="flex gap-2 mt-4 pt-3 border-t">
             {status === "pending" && (
-              <Button
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
-                onClick={() => onModerate(id, "approved")}
-              >
-                <Check className="h-4 w-4" />
-                Approve
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
+                  onClick={() => onModerate(id, "approved")}
+                >
+                  <Check className="h-4 w-4" />
+                  Approve
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-red-600 gap-1.5"
+                  onClick={async () => {
+                    await DataStore.deletePlatformReview(id);
+                    toast.success("Review rejected");
+                    await onUpdated();
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                  Reject
+                </Button>
+              </>
             )}
 
             {status === "approved" && (
               <Button
                 variant="outline"
                 size="sm"
-                className="gap-1.5"
-                onClick={() => onModerate(id, "pending")}
+                className="text-red-600 gap-1.5"
+                onClick={async () => {
+                  await DataStore.deletePlatformReview(id);
+                  toast.success("Review unpublished");
+                  await onUpdated();
+                }}
               >
                 <X className="h-4 w-4" />
                 Unpublish
               </Button>
             )}
 
-            {status === "deleted" && (
-              <Button
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
-                onClick={async () => {
-                  await DataStore.restorePlatformReview(id);
-                  await onUpdated();
-                }}
-              >
-                <RotateCcw className="h-4 w-4" />
-                Restore
-              </Button>
+            {status === "rejected" && (
+              <>
+                <Button
+                  size="sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
+                  onClick={() => onModerate(id, "approved")}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Restore
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-red-600 gap-1.5"
+                  onClick={async () => {
+                    await DataStore.permanentlyDeletePlatformReview(id);
+                    toast.success("Review permanently deleted");
+                    await onUpdated();
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete Permanently
+                </Button>
+              </>
             )}
 
-            {status !== "deleted" && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5 ml-auto text-red-600"
-                onClick={async () => {
-                  await DataStore.deletePlatformReview(id);
-                  await onUpdated();
-                  toast.success("Platform review moved to Deleted");
-                }}
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </Button>
-            )}
-
-            {status === "deleted" && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5 ml-auto text-red-600"
-                onClick={async () => {
-                  if (
-                    !window.confirm(
-                      "Permanently delete this review? This cannot be undone.",
-                    )
-                  ) {
-                    return;
-                  }
-
-                  await DataStore.permanentlyDeletePlatformReview(id);
-                  await onUpdated();
-                  toast.success("Platform review permanently deleted");
-                }}
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete Permanently
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 ml-auto"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil className="h-4 w-4" />
+              Edit
+            </Button>
 
             <Button
               variant="ghost"
               size="sm"
-              className="gap-1.5"
+              className="gap-1.5 text-muted-foreground"
+              onClick={async () => {
+                await DataStore.deletePlatformReview(id);
+                toast.success("Review soft-deleted");
+                await onUpdated();
+              }}
             >
+              <Trash2 className="h-4 w-4" />
+              Delete
+            </Button>
+
+            <Button variant="ghost" size="sm" className="gap-1.5">
               <Flag className="h-4 w-4" />
               Flag
             </Button>
-
-            {status !== "deleted" && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => setEditing(true)}
-              >
-                <Pencil className="h-4 w-4" />
-                Edit
-              </Button>
-            )}
           </div>
         )}
       </CardContent>
@@ -672,17 +679,16 @@ function PlatformReviewCard({
 function TutorReviewCard({
   review,
   onModerate,
-  onUpdated,
+  onPermanentlyDelete,
 }: {
-  review: Record<string, unknown>;
+  review: Review;
   onModerate: (
     id: string,
-    status: "pending" | "approved",
+    status: "approved" | "rejected",
   ) => Promise<void>;
-  onUpdated: () => Promise<void>;
+  onPermanentlyDelete: (id: string) => Promise<void>;
 }) {
   const status = String(review.status);
-  const id = String(review.id);
 
   return (
     <Card>
@@ -690,25 +696,18 @@ function TutorReviewCard({
         <div className="flex justify-between items-start mb-2">
           <div>
             <p className="font-semibold text-sm">
-              {String(
-                (review.student as Record<string, unknown> | undefined)
-                  ?.display_name || "Student",
-              )}{" "}
-              →{" "}
-              {String(
-                (review.tutor as Record<string, unknown> | undefined)
-                  ?.display_name || "Tutor",
-              )}
+              {review.student_name || "Student"}
             </p>
 
             <div className="flex items-center gap-1 text-amber-500 mt-1">
               {[...Array(5)].map((_, i) => (
                 <Star
                   key={i}
-                  className={`h-3.5 w-3.5 ${i < Number(review.rating ?? 0)
+                  className={`h-3.5 w-3.5 ${
+                    i < Number(review.rating ?? 0)
                       ? "fill-amber-500"
                       : "text-muted-foreground"
-                    }`}
+                  }`}
                 />
               ))}
 
@@ -739,94 +738,68 @@ function TutorReviewCard({
         ) : null}
 
         <div className="flex gap-2 mt-3 pt-3 border-t">
-          {/* Pending */}
           {status === "pending" && (
-            <Button
-              size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
-              onClick={() => onModerate(id, "approved")}
-            >
-              <Check className="h-4 w-4" />
-              Approve
-            </Button>
+            <>
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
+                onClick={() => onModerate(String(review.id), "approved")}
+              >
+                <Check className="h-4 w-4" />
+                Approve
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-red-600 gap-1.5"
+                onClick={() => onModerate(String(review.id), "rejected")}
+              >
+                <X className="h-4 w-4" />
+                Reject
+              </Button>
+            </>
           )}
 
-          {/* Approved */}
           {status === "approved" && (
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5"
-              onClick={() => onModerate(id, "pending")}
+              className="text-red-600 gap-1.5"
+              onClick={() => onModerate(String(review.id), "rejected")}
             >
               <X className="h-4 w-4" />
               Unpublish
             </Button>
           )}
 
-          {/* Deleted */}
-          {status === "deleted" && (
+          {status === "rejected" && (
             <Button
               size="sm"
               className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
-              onClick={async () => {
-                await DataStore.restoreReview(id);
-                await onUpdated();
-                toast.success("Tutor review restored to pending");
-              }}
+              onClick={() => onModerate(String(review.id), "approved")}
             >
-              <RotateCcw className="h-4 w-4" />
+              <Check className="h-4 w-4" />
               Restore
             </Button>
           )}
 
-          {/* Soft Delete */}
-          {status !== "deleted" && (
+          {status === "rejected" && (
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="gap-1.5 ml-auto text-red-600"
-              onClick={async () => {
-                await DataStore.deleteReview(id);
-                await onUpdated();
-                toast.success("Tutor review moved to Deleted");
-              }}
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </Button>
-          )}
-
-          {/* Permanent Delete */}
-          {status === "deleted" && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 ml-auto text-red-600"
-              onClick={async () => {
-                if (
-                  !window.confirm(
-                    "Permanently delete this review? This cannot be undone.",
-                  )
-                ) {
-                  return;
-                }
-
-                await DataStore.permanentlyDeleteReview(id);
-                await onUpdated();
-                toast.success("Tutor review permanently deleted");
-              }}
+              className="text-red-600 gap-1.5"
+              onClick={() => onPermanentlyDelete(String(review.id))}
             >
               <Trash2 className="h-4 w-4" />
               Delete Permanently
             </Button>
           )}
 
-          {/* Flag */}
           <Button
             variant="ghost"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 ml-auto"
           >
             <Flag className="h-4 w-4" />
             Flag

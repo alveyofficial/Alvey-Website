@@ -1,5 +1,12 @@
-import { useState, useEffect, type ReactNode } from "react";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
   LogOut,
@@ -9,6 +16,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Sun,
+  Moon,
 } from "lucide-react";
 
 export interface NavItem {
@@ -27,6 +36,27 @@ export interface PortalLayoutProps {
 
 const SIDEBAR_STATE_KEY = "alvey-sidebar-collapsed";
 
+function subscribeToTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  return () => observer.disconnect();
+}
+
+function getIsDarkTheme() {
+  return document.documentElement.classList.contains("dark");
+}
+
+function getSavedTheme() {
+  try {
+    return localStorage.getItem("theme");
+  } catch {
+    return null;
+  }
+}
+
 export function PortalLayout({
   email,
   roleLabel,
@@ -35,6 +65,14 @@ export function PortalLayout({
   children,
 }: PortalLayoutProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const isDark = useSyncExternalStore(
+    subscribeToTheme,
+    getIsDarkTheme,
+    () => false,
+  );
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const drawerWasOpen = useRef(false);
   const [isCollapsed, setIsCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -47,19 +85,86 @@ export function PortalLayout({
   const router = useRouterState();
   const currentPath = router.location.pathname;
 
-  // Persist collapsed state
   useEffect(() => {
     try {
       localStorage.setItem(SIDEBAR_STATE_KEY, String(isCollapsed));
     } catch {
-      // ignore
+      // Storage can be unavailable in private browsing contexts.
     }
   }, [isCollapsed]);
 
-  // Close mobile menu on route change
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [currentPath]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const applySavedOrSystemTheme = () => {
+      const preference = getSavedTheme();
+      const dark = preference === "dark" || (preference !== "light" && media.matches);
+      root.classList.toggle("dark", dark);
+    };
+    const updateFromSystem = () => {
+      if (getSavedTheme() == null) {
+        root.classList.toggle("dark", media.matches);
+      }
+    };
+    const updateFromStorage = (event: StorageEvent) => {
+      if (event.key === "theme") applySavedOrSystemTheme();
+    };
+
+    applySavedOrSystemTheme();
+    media.addEventListener("change", updateFromSystem);
+    window.addEventListener("storage", updateFromStorage);
+    return () => {
+      media.removeEventListener("change", updateFromSystem);
+      window.removeEventListener("storage", updateFromStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) {
+      if (drawerWasOpen.current) menuButtonRef.current?.focus();
+      drawerWasOpen.current = false;
+      return;
+    }
+
+    drawerWasOpen.current = true;
+    const firstFocusable = drawerRef.current?.querySelector<HTMLElement>(
+      'a[href], button:not([disabled])',
+    );
+    (firstFocusable ?? drawerRef.current)?.focus();
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isMobileMenuOpen]);
+
+  const keepFocusInDrawer = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab") return;
+
+    const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled])',
+    );
+    if (!focusable?.length) {
+      event.preventDefault();
+      drawerRef.current?.focus();
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   const isActive = (href: string) => {
     if (href === "/student/dashboard" || href === "/tutor/") {
@@ -68,214 +173,240 @@ export function PortalLayout({
     return currentPath === href || currentPath.startsWith(href + "/");
   };
 
+  const toggleTheme = () => {
+    const nextIsDark = !getIsDarkTheme();
+    try {
+      localStorage.setItem("theme", nextIsDark ? "dark" : "light");
+    } catch {
+      // Keep the current page responsive when storage is unavailable.
+    }
+    document.documentElement.classList.toggle("dark", nextIsDark);
+  };
+
   const displayName = email?.split("@")[0] ?? "";
+  const navLinkClass = (active: boolean, compact: boolean) =>
+    `flex items-center gap-3 rounded-md text-sm font-medium transition-colors duration-150 ${
+      compact
+        ? "mx-auto h-10 w-10 justify-center"
+        : "px-3 py-2.5 md:mx-auto md:h-10 md:w-10 md:justify-center md:px-0 md:py-0 lg:mx-0 lg:h-auto lg:w-auto lg:justify-start lg:px-3 lg:py-2.5"
+    } ${
+      active
+        ? "bg-sidebar-primary text-sidebar-primary-foreground"
+        : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+    }`;
 
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* ── Desktop Sidebar ─────────────────────────────────────── */}
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      {/* Sidebar: compact icons on tablet, expandable on desktop. */}
       <aside
-        className={`hidden md:flex flex-col border-r bg-card min-h-screen shrink-0 transition-all duration-200 ${
-          isCollapsed ? "w-[60px]" : "w-64"
+        aria-label="Portal navigation"
+        className={`hidden h-screen shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex ${
+          isCollapsed ? "w-[72px]" : "w-[72px] lg:w-64"
         }`}
       >
-        {/* Logo + collapse toggle */}
-        <div
-          className={`h-16 flex items-center border-b shrink-0 ${
-            isCollapsed ? "justify-center px-0" : "justify-between px-4"
-          }`}
-        >
-          {!isCollapsed && (
-            <Link to="/" className="flex items-center gap-2.5 min-w-0">
-              <div className="bg-blue-600 h-8 w-8 rounded-lg flex items-center justify-center shrink-0">
-                <GraduationCap className="h-4 w-4 text-white" />
-              </div>
-              <span className="font-bold text-lg text-primary truncate">Alvey</span>
-            </Link>
-          )}
-          {isCollapsed && (
-            <Link to="/" title="Alvey">
-              <div className="bg-blue-600 h-8 w-8 rounded-lg flex items-center justify-center">
-                <GraduationCap className="h-4 w-4 text-white" />
-              </div>
-            </Link>
-          )}
+        <div className="flex h-16 shrink-0 items-center justify-center border-b border-sidebar-border px-3 lg:justify-between lg:px-4">
+          <Link to="/" aria-label="Alvey home" className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+              <GraduationCap className="h-[18px] w-[18px]" />
+            </span>
+            <span className={`hidden truncate text-lg font-semibold tracking-tight text-sidebar-foreground ${isCollapsed ? "" : "lg:block"}`}>
+              Alvey
+            </span>
+          </Link>
           <Button
             variant="ghost"
             size="icon"
-            className={`h-7 w-7 shrink-0 text-muted-foreground ${isCollapsed ? "absolute left-[46px] top-4 z-10 bg-card border shadow-sm rounded-full" : ""}`}
-            onClick={() => setIsCollapsed((v) => !v)}
+            className={`hidden h-8 w-8 shrink-0 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground lg:inline-flex ${isCollapsed ? "absolute left-[54px] top-4 z-10 border border-sidebar-border bg-sidebar shadow-sm" : ""}`}
+            onClick={() => setIsCollapsed((value) => !value)}
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!isCollapsed}
           >
-            {isCollapsed ? (
-              <ChevronRight className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronLeft className="h-3.5 w-3.5" />
-            )}
+            {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
         </div>
 
-        {/* Role label */}
-        {!isCollapsed && (
-          <div className="px-4 py-2 border-b">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              {roleLabel}
-            </span>
-          </div>
-        )}
+        <div className="border-b border-sidebar-border px-3 py-3 text-center lg:px-5 lg:text-left">
+          <span className="hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground lg:block">
+            {roleLabel}
+          </span>
+          <span className="sr-only lg:hidden">{roleLabel}</span>
+        </div>
 
-        {/* Nav items */}
-        <div className="flex-1 flex flex-col py-3 overflow-y-auto">
-          <nav className={`space-y-0.5 flex-1 ${isCollapsed ? "px-1.5" : "px-2"}`}>
+        <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto py-4">
+          <div className="space-y-1 px-2">
             {navItems.map((item) => {
               const active = isActive(item.href);
+              const compact = isCollapsed;
               return (
                 <Link
                   key={item.name}
                   to={item.href}
-                  title={isCollapsed ? item.name : undefined}
-                  className={`flex items-center gap-3 rounded-lg transition-colors text-sm font-medium
-                    ${isCollapsed ? "justify-center h-10 w-10 mx-auto" : "px-3 py-2"}
-                    ${
-                      active
-                        ? "bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                    }`}
+                  title={item.name}
+                  aria-current={active ? "page" : undefined}
+                  className={navLinkClass(active, compact)}
                 >
-                  <item.icon className="h-4 w-4 shrink-0" />
-                  {!isCollapsed && <span className="truncate">{item.name}</span>}
+                  <item.icon className="h-[18px] w-[18px] shrink-0" />
+                  <span className={`hidden min-w-0 truncate ${compact ? "" : "lg:block"}`}>
+                    {item.name}
+                  </span>
                 </Link>
               );
             })}
-          </nav>
-
-          {/* Back to website */}
-          <div className={`mt-3 pt-3 border-t ${isCollapsed ? "px-1.5" : "px-2"}`}>
-            <Link
-              to="/"
-              title={isCollapsed ? "Back to Alvey Website" : undefined}
-              className={`flex items-center gap-3 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors
-                ${isCollapsed ? "justify-center h-10 w-10 mx-auto" : "px-3 py-2"}`}
-            >
-              <ExternalLink className="h-4 w-4 shrink-0" />
-              {!isCollapsed && <span>Back to Alvey</span>}
-            </Link>
           </div>
-        </div>
+        </nav>
 
-        {/* Footer: email + sign out */}
-        <div className={`border-t ${isCollapsed ? "p-2" : "p-3"}`}>
-          {!isCollapsed && (
-            <div className="text-xs text-muted-foreground truncate mb-2 px-1" title={email ?? ""}>
-              {email}
-            </div>
-          )}
+        <footer className="shrink-0 space-y-1 border-t border-sidebar-border p-3">
+          <div className={`mb-2 hidden truncate px-1 text-xs text-muted-foreground ${isCollapsed ? "" : "lg:block"}`} title={email ?? ""}>
+            {email}
+          </div>
+          <Link
+            to="/"
+            title="Back to Alvey"
+            className={`flex items-center gap-3 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${
+              isCollapsed
+                ? "mx-auto h-10 w-10 justify-center"
+                : "px-3 py-2.5 md:mx-auto md:h-10 md:w-10 md:justify-center md:px-0 md:py-0 lg:mx-0 lg:h-auto lg:w-auto lg:justify-start lg:px-3 lg:py-2.5"
+            }`}
+          >
+            <ExternalLink className="h-[18px] w-[18px] shrink-0" />
+            <span className={`hidden truncate ${isCollapsed ? "" : "lg:block"}`}>Back to Alvey</span>
+          </Link>
           <Button
             variant="outline"
-            className={`text-destructive hover:bg-destructive/5 border-destructive/30 ${
-              isCollapsed
-                ? "w-10 h-10 p-0 flex items-center justify-center"
-                : "w-full justify-start"
+            className={`h-10 border-border text-foreground hover:bg-muted hover:text-foreground ${
+              isCollapsed ? "mx-auto w-10 p-0" : "w-10 justify-center px-0 lg:w-full lg:justify-start lg:px-3"
             }`}
             onClick={onSignOut}
-            title={isCollapsed ? "Sign Out" : undefined}
+            title={isCollapsed ? "Sign out" : undefined}
+            aria-label={isCollapsed ? "Sign out" : undefined}
           >
-            <LogOut className={`h-4 w-4 ${isCollapsed ? "" : "mr-2"}`} />
-            {!isCollapsed && "Sign Out"}
+            <LogOut className={`h-4 w-4 shrink-0 ${isCollapsed ? "" : "lg:mr-2"}`} />
+            <span className={`hidden ${isCollapsed ? "" : "lg:inline"}`}>Sign out</span>
           </Button>
-        </div>
+        </footer>
       </aside>
 
-      {/* ── Main Content ─────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
-        {/* Mobile Header */}
-        <header className="md:hidden h-14 border-b flex items-center justify-between px-4 bg-card shrink-0 z-30">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="bg-blue-600 h-7 w-7 rounded-md flex items-center justify-center">
-              <GraduationCap className="h-3.5 w-3.5 text-white" />
-            </div>
-            <span className="font-bold text-base text-primary">Alvey</span>
+      <div className="flex h-screen min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4 md:hidden">
+          <Link to="/" aria-label="Alvey home" className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+              <GraduationCap className="h-4 w-4" />
+            </span>
+            <span className="text-base font-semibold tracking-tight text-foreground">Alvey</span>
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground hidden sm:block">{displayName}</span>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="max-w-32 truncate text-xs text-muted-foreground sm:max-w-48">{displayName}</span>
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              aria-label="Toggle navigation"
+              ref={menuButtonRef}
+              className="h-9 w-9 text-foreground hover:bg-muted"
+              onClick={() => setIsMobileMenuOpen((open) => !open)}
+              aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-portal-drawer"
             >
               {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
           </div>
         </header>
 
-        {/* Mobile Drawer Overlay */}
         {isMobileMenuOpen && (
-          <div
-            className="md:hidden fixed inset-0 z-40 bg-black/40"
+          <button
+            type="button"
+            className="fixed inset-0 z-40 cursor-default bg-black/40 md:hidden"
             onClick={() => setIsMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
           />
         )}
 
-        {/* Mobile Drawer */}
-        <div
-          className={`md:hidden fixed top-14 left-0 bottom-0 z-50 w-72 bg-card border-r shadow-xl flex flex-col transition-transform duration-200 ${
+        <aside
+          ref={drawerRef}
+          id="mobile-portal-drawer"
+          aria-label="Mobile portal navigation"
+          aria-modal={isMobileMenuOpen ? true : undefined}
+          role={isMobileMenuOpen ? "dialog" : undefined}
+          aria-hidden={!isMobileMenuOpen}
+          inert={!isMobileMenuOpen}
+          tabIndex={-1}
+          onKeyDown={keepFocusInDrawer}
+          className={`fixed bottom-0 left-0 top-14 z-50 flex w-[min(20rem,85vw)] flex-col border-r border-border bg-card text-card-foreground shadow-xl transition-transform duration-200 md:hidden ${
             isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-          <div className="px-4 py-3 border-b">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              {roleLabel}
-            </span>
+          <div className="border-b border-border px-5 py-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{roleLabel}</p>
+            <p className="mt-1 truncate text-sm font-medium text-card-foreground">{email}</p>
           </div>
-          <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
+          <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4">
             {navItems.map((item) => {
               const active = isActive(item.href);
               return (
                 <Link
                   key={item.name}
                   to={item.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                    active
-                      ? "bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                  }`}
+                  aria-current={active ? "page" : undefined}
+                  className={navLinkClass(active, false)}
                   onClick={() => setIsMobileMenuOpen(false)}
                 >
-                  <item.icon className="h-4 w-4 shrink-0" />
-                  {item.name}
+                  <item.icon className="h-[18px] w-[18px] shrink-0" />
+                  <span className="truncate">{item.name}</span>
                 </Link>
               );
             })}
           </nav>
-          <div className="border-t px-2 py-3 space-y-1">
+          <div className="space-y-1 border-t border-border px-3 py-3">
             <Link
               to="/"
-              className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               onClick={() => setIsMobileMenuOpen(false)}
             >
-              <ExternalLink className="h-4 w-4 shrink-0" />
-              Back to Alvey Website
+              <ExternalLink className="h-[18px] w-[18px] shrink-0" />
+              Back to Alvey
             </Link>
-            <div className="px-1 pb-1">
-              <p className="text-xs text-muted-foreground truncate px-2 py-1">{email}</p>
-              <Button
-                variant="outline"
-                className="w-full justify-start text-destructive hover:bg-destructive/5 border-destructive/30"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  onSignOut();
-                }}
-              >
-                <LogOut className="mr-2 h-4 w-4" /> Sign Out
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              className="h-10 w-full justify-start border-border text-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                onSignOut();
+              }}
+            >
+              <LogOut className="mr-3 h-4 w-4" /> Sign out
+            </Button>
           </div>
-        </div>
+        </aside>
 
-        {/* Page Content */}
-        <main className="flex-1 overflow-auto bg-muted/10 p-4 md:p-6">
-          <div className="max-w-6xl mx-auto">{children}</div>
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-background p-4 md:p-6 lg:p-8">
+          <div className="mx-auto w-full max-w-6xl">
+            <div className="mb-3 flex justify-end">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isDark}
+                aria-label="Dark mode"
+                title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+                onClick={toggleTheme}
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                {isDark ? <Moon className="h-4 w-4" aria-hidden="true" /> : <Sun className="h-4 w-4" aria-hidden="true" />}
+                <span
+                  aria-hidden="true"
+                  className={`relative h-5 w-9 rounded-full transition-colors ${
+                    isDark ? "bg-primary" : "bg-muted-foreground/30"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-background shadow-sm transition-transform ${
+                      isDark ? "translate-x-[18px]" : "translate-x-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+            {children}
+          </div>
         </main>
       </div>
     </div>

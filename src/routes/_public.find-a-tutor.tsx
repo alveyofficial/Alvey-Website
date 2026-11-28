@@ -1,5 +1,7 @@
+import { Slider } from "@/components/ui/slider";
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookingModal } from "@/components/booking-modal";
 import {
   Search,
   SlidersHorizontal,
@@ -10,8 +12,16 @@ import {
   ChevronDown,
   Award,
   Check,
+  ArrowUpDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,7 +93,11 @@ function FindATutorPage() {
   );
 
   const [selectedLevels, setSelectedLevels] = useState<string[]>(
-    searchParams.level ? [searchParams.level] : []
+    searchParams.level
+      ? [searchParams.level.toLowerCase() === "university"
+        ? "Effat College"
+        : searchParams.level]
+      : []
   );
   const [selectedLanguage, setSelectedLanguage] = useState("All");
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -91,23 +105,45 @@ function FindATutorPage() {
   const [maxPrice, setMaxPrice] = useState(0);
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [sortBy, setSortBy] = useState("featured");
+  const [bookingTutor, setBookingTutor] = useState<Tutor | null>(null);
+  const normalizeLevel = (level: string) => {
+    const normalized = level.trim().toLowerCase().replace(/[^a-z]/g, "");
+
+    if (["alevel", "alevels", "asalevel", "asalevels", "aslevel"].includes(normalized)) return "alevel";
+    if (["igcse", "gcse"].includes(normalized)) return "igcse";
+    if (["university", "effatcollege"].includes(normalized)) return "university";
+
+    return null;
+  };
   const visibleSubjects = useMemo(() => {
     if (selectedLevels.length === 0) {
       return subjects;
     }
 
-    return Array.from(
-      new Set(
-        tutors
-          .filter((tutor) =>
-            selectedLevels.some((level) =>
-              tutor.levels.includes(level)
-            )
-          )
-          .flatMap((tutor) => tutor.subjects)
+    const matchesLevel = (subject: string, level: string) => {
+      const normalizedSubject = subject.toLowerCase();
+
+      switch (normalizeLevel(level)) {
+        case "alevel":
+          return normalizedSubject.startsWith("as/al ");
+
+        case "igcse":
+          return normalizedSubject.startsWith("igcse/gcse ");
+
+        case "university":
+          return normalizedSubject.startsWith("university ");
+
+        default:
+          return false;
+      }
+    };
+
+    return subjects
+      .filter((subject) =>
+        selectedLevels.some((level) => matchesLevel(subject, level))
       )
-    ).sort((a, b) => a.localeCompare(b));
-  }, [subjects, tutors, selectedLevels]);
+      .sort((a, b) => a.localeCompare(b));
+  }, [subjects, selectedLevels]);
 
   useEffect(() => {
     if (selectedLevels.length === 0) return;
@@ -122,7 +158,7 @@ function FindATutorPage() {
 
       try {
         const [tList, sList] = await Promise.all([
-          // Re-use loader data when available; only hit Appwrite when missing.
+          // Re-use loader data when available; only hit Firestore when missing.
           loaderTutors?.length ? Promise.resolve(loaderTutors) : DataStore.getTutors(),
           DataStore.getSubjects(),
         ]);
@@ -132,11 +168,7 @@ function FindATutorPage() {
         setTutors(tList);
         setSubjects(sList);
 
-        const availableLevels = Array.from(
-          new Set(tList.flatMap((tutor) => tutor.levels))
-        ).sort((a, b) => a.localeCompare(b));
-
-        setLevels(availableLevels);
+        setLevels(["IGCSE", "A-Level", "Effat College"]);
 
         const availableLanguages = Array.from(
           new Set(tList.flatMap((tutor) => tutor.languages))
@@ -189,7 +221,10 @@ function FindATutorPage() {
     if (selectedLevels.length > 0) {
       result = result.filter((t) =>
         selectedLevels.some((level) =>
-          t.levels.includes(level)
+          t.levels.some(
+            (tutorLevel) =>
+              normalizeLevel(tutorLevel) === normalizeLevel(level)
+          )
         )
       );
     }
@@ -259,6 +294,7 @@ function FindATutorPage() {
     sortBy,
   ]);
 
+
   const handleResetFilters = () => {
     setSearchQuery("");
     setSelectedSubjects([]);
@@ -282,30 +318,33 @@ function FindATutorPage() {
               and curriculum specialists.
             </p>
           </div>
-          <div className="flex gap-2 justify-center pt-3 md:pt-0">
-            <Button
-              variant="outline"
-              onClick={handleResetFilters}
-              className="text-xs h-9 rounded-xl border-border"
-            >
-              Reset Filters
-            </Button>
-          </div>
         </div>
       </section>
 
       {/* Main Grid content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1">
+      <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-5 py-8 grid grid-cols-1 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] gap-8 flex-1">
         {/* Filters Panel Left */}
-        <aside className="lg:col-span-3 space-y-6">
-          <div className="bg-slate-50/50 dark:bg-slate-900/10 p-5 rounded-2xl border border-border/80 space-y-6">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-              <SlidersHorizontal className="h-4 w-4 text-primary" />Filters
-            </h3>
+        <aside className="lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto space-y-6">
+          <div className="bg-transparent p-0 rounded-none border-0 shadow-none space-y-7">
+            <div className="flex items-center justify-between border-b border-border/50 pb-5">
+              <h3 className="font-bold text-lg tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-primary" />
+                Filters
+              </h3>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleResetFilters}
+                className="h-8 px-2 text-xs text-muted-foreground hover:text-[#164E5E]"
+              >
+                Reset
+              </Button>
+            </div>
 
             {/* Academic Level Selector */}
-            <div className="space-y-3">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <div className="space-y-3.5">
+              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-[0.12em]">
                 Academic Level
               </label>
 
@@ -325,7 +364,7 @@ function FindATutorPage() {
                         );
                       }}
                       className={cn(
-                        "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                        "rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all duration-200",
                         selected
                           ? "border-[#164E5E] bg-[#164E5E] text-white dark:border-[#6FD4D8] dark:bg-[#6FD4D8] dark:text-[#0D2330]"
                           : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
@@ -341,43 +380,110 @@ function FindATutorPage() {
 
 
             {/* Subject Selector */}
-            <div className="space-y-3">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            {/* Subject Selector */}
+            <div className="space-y-3.5 border-t border-border/50 pt-6">
+              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-[0.12em]">
                 Subjects
               </label>
 
-              <div className="flex flex-wrap gap-2">
-                {visibleSubjects.map((subject) => {
-                  const selected = selectedSubjects.includes(subject);
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full h-11 justify-between rounded-lg border-border/70 bg-white/70 text-sm shadow-sm transition-colors hover:border-[#164E5E]/50 dark:bg-[#102630]/40"
+                  >
+                    <span className="truncate">
+                      {selectedSubjects.length === 0
+                        ? "All Subjects"
+                        : `${selectedSubjects.length} subject${selectedSubjects.length === 1 ? "" : "s"} selected`}
+                    </span>
+                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
 
-                  return (
-                    <button
+                <PopoverContent
+                  className="w-[--radix-popover-trigger-width] p-0"
+                  align="start"
+                >
+                  <Command>
+                    <CommandInput placeholder="Search subjects..." />
+                    <CommandList>
+                      <CommandEmpty>No subjects found.</CommandEmpty>
+
+                      <CommandGroup>
+                        {visibleSubjects.map((subject) => {
+                          const selected = selectedSubjects.includes(subject);
+
+                          return (
+                            <CommandItem
+                              key={subject}
+                              value={subject}
+                              onSelect={() => {
+                                setSelectedSubjects((current) =>
+                                  selected
+                                    ? current.filter((item) => item !== subject)
+                                    : [...current, subject]
+                                );
+                              }}
+                            >
+                              <Check
+                                className={cn(
+                                  "mr-2 h-4 w-4",
+                                  selected ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                              {subject}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+
+                  {selectedSubjects.length > 0 && (
+                    <div className="border-t border-border p-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSubjects([])}
+                        className="w-full rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        Clear selected subjects
+                      </button>
+                    </div>
+                  )}
+                </PopoverContent>
+              </Popover>
+
+              {selectedSubjects.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedSubjects.map((subject) => (
+                    <Badge
                       key={subject}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSubjects((current) =>
-                          selected
-                            ? current.filter((item) => item !== subject)
-                            : [...current, subject]
-                        );
-                      }}
-                      className={cn(
-                        "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
-                        selected
-                          ? "border-[#164E5E] bg-[#164E5E] text-white dark:border-[#6FD4D8] dark:bg-[#6FD4D8] dark:text-[#0D2330]"
-                          : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
-                      )}
+                      variant="secondary"
+                      className="gap-1 rounded-md"
                     >
                       {subject}
-                    </button>
-                  );
-                })}
-              </div>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${subject}`}
+                        onClick={() =>
+                          setSelectedSubjects((current) =>
+                            current.filter((item) => item !== subject)
+                          )
+                        }
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Language Selector */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <div className="space-y-3.5 border-t border-border/50 pt-6">
+              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-[0.12em]">
                 Tutor Language
               </label>
               <Popover open={languageOpen} onOpenChange={setLanguageOpen}>
@@ -387,7 +493,7 @@ function FindATutorPage() {
                     variant="outline"
                     role="combobox"
                     aria-expanded={languageOpen}
-                    className="w-full justify-between rounded-xl font-normal"
+                    className="w-full h-11 justify-between rounded-lg border-border/70 bg-white/70 text-sm shadow-sm transition-colors hover:border-[#164E5E]/50 dark:bg-[#102630]/40"
                   >
                     {selectedLanguage === "All" ? "All Languages" : selectedLanguage}
                     <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -439,84 +545,45 @@ function FindATutorPage() {
               </Popover>
             </div>
 
-            {/* Pricing Slider */}
-            <div className="space-y-3">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-muted-foreground uppercase tracking-wider">
+            {/* Hourly Rate */}
+            <div className="space-y-4 border-t border-border/50 pt-6">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-[0.12em]">
                   Hourly Rate
-                </span>
-
-                <span className="text-primary">
-                  ${minPrice} - ${maxPrice}/hr
+                </label>
+                <span className="text-xs font-semibold text-[#164E5E] dark:text-[#6FD4D8]">
+                  ${minPrice} – ${maxPrice}
                 </span>
               </div>
 
-              <div className="relative h-6">
-                {/* Track */}
-                <div className="absolute top-1/2 left-0 right-0 h-2 -translate-y-1/2 rounded-full bg-muted" />
+              <Slider
+                min={priceBounds.min}
+                max={Math.max(priceBounds.max, priceBounds.min + 1)}
+                step={1}
+                value={[minPrice, maxPrice]}
+                disabled={priceBounds.max <= 0}
+                onValueChange={([min, max]) => {
+                  setMinPrice(min);
+                  setMaxPrice(max);
+                }}
+                className="py-2 [&>span>span]:bg-[#164E5E] [&>span>span]:dark:bg-[#6FD4D8] [&>span[role=slider]]:h-5 [&>span[role=slider]]:w-5 [&>span[role=slider]]:rounded-full [&>span[role=slider]]:border-2 [&>span[role=slider]]:border-[#164E5E] [&>span[role=slider]]:bg-white [&>span[role=slider]]:shadow-md [&>span[role=slider]]:dark:border-[#6FD4D8] [&>span[role=slider]]:dark:bg-white"
+              />
 
-                {/* Selected range */}
-                <div
-                  className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-[#164E5E]"
-                  style={{
-                    left: `${priceBounds.max > priceBounds.min
-                      ? ((minPrice - priceBounds.min) /
-                        (priceBounds.max - priceBounds.min)) *
-                      100
-                      : 0}%`,
-                    right: `${priceBounds.max > priceBounds.min
-                      ? 100 -
-                      ((maxPrice - priceBounds.min) /
-                        (priceBounds.max - priceBounds.min)) *
-                      100
-                      : 0}%`,
-                  }}
-                />
-
-                {/* Minimum handle */}
-                <input
-                  type="range"
-                  min={priceBounds.min || 0}
-                  max={priceBounds.max || 100}
-                  step="1"
-                  value={minPrice}
-                  disabled={priceBounds.max <= 0}
-                  onChange={(e) => {
-                    const value = Number(e.target.value);
-                    setMinPrice(Math.min(value, maxPrice));
-                  }}
-                  className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#164E5E] [&::-webkit-slider-thumb]:cursor-pointer"
-                />
-
-                {/* Maximum handle */}
-                <input
-                  type="range"
-                  min={priceBounds.min || 0}
-                  max={priceBounds.max || 100}
-                  step="1"
-                  value={maxPrice}
-                  disabled={priceBounds.max <= 0}
-                  onChange={(e) => {
-                    const value = Number(e.target.value);
-                    setMaxPrice(Math.max(value, minPrice));
-                  }}
-                  className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#164E5E] [&::-webkit-slider-thumb]:cursor-pointer"
-                />
-              </div>
-
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>${priceBounds.min}</span>
-                <span>${priceBounds.max}</span>
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>${priceBounds.min}/hr</span>
+                <span>${priceBounds.max}/hr</span>
               </div>
             </div>
 
             {/* Checkbox verification status */}
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-3 border-t border-border/60 pt-5">
               <input
                 type="checkbox"
                 id="onlyVerifiedCheck"
                 checked={onlyVerified}
-                onChange={(e) => setOnlyVerified(e.target.checked)}
+                onChange={(e) => {
+                  setOnlyVerified(e.target.checked);
+                }}
                 className="h-4.5 w-4.5 text-[#164E5E] rounded-md border-border cursor-pointer focus:ring-blue-500/20"
               />
               <label
@@ -530,44 +597,71 @@ function FindATutorPage() {
         </aside>
 
         {/* Search Results Right */}
-        <main className="lg:col-span-9 space-y-6">
+        <main
+          className="min-w-0 space-y-6 scroll-mt-24"
+        >
           {/* Search Inputs & Sort */}
-          <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-            <div className="relative w-full sm:max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">
+                Showing <span className="font-semibold text-foreground">{filteredTutors.length}</span>
+                {" "}of <span className="font-semibold text-foreground">{tutors.length}</span> tutors
+              </p>
+            </div>
 
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search tutors..."
-                className="pl-10 pr-4 h-10 rounded-xl
+            <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+              <div className="relative w-full sm:max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
+
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search tutors..."
+                  className="pl-10 pr-4 h-10 rounded-xl
       bg-white dark:bg-[#0D2330]
       border-slate-200 dark:border-[#264653]
       text-slate-900 dark:text-white
       placeholder:text-slate-400 dark:placeholder:text-slate-500
       focus-visible:ring-[#6FD4D8]"
-              />
-            </div>
+                />
+              </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-              <span className="text-xs text-muted-foreground uppercase font-semibold whitespace-nowrap">
-                Sort by
-              </span>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="bg-background border border-border rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 w-full sm:w-auto"
-              >
-                <option value="featured">Featured First</option>
-                <option value="highest_rated">Highest Rated</option>
-                <option value="lowest_price">Lowest Price</option>
-                <option value="highest_price">Highest Price</option>
-                <option value="experience">Years Experience</option>
-                <option value="alphabetical">Alphabetical (A-Z)</option>
-              </select>
+              <div className="flex w-full sm:w-auto shrink-0 flex-col gap-1.5">
+                <label
+                  htmlFor="tutor-sort"
+                  className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500 dark:text-slate-400"
+                >
+                  Sort results by
+                </label>
+
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger
+                    id="tutor-sort"
+                    className="h-12 w-full rounded-xl border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm transition-all hover:border-[#164E5E]/50 hover:shadow-md focus:ring-4 focus:ring-[#164E5E]/10 sm:w-[230px] dark:border-[#294653] dark:bg-[#102630] dark:text-slate-100"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <ArrowUpDown className="h-4 w-4 shrink-0 text-[#164E5E] dark:text-[#6FD4D8]" />
+                      <SelectValue placeholder="Choose sorting" />
+                    </div>
+                  </SelectTrigger>
+
+                  <SelectContent
+                    position="popper"
+                    align="end"
+                    sideOffset={6}
+                    className="z-[100] w-[230px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-[#294653] dark:bg-[#102630]"
+                  >
+                    <SelectItem value="featured" className="rounded-lg py-2.5 text-sm font-medium focus:bg-[#EAF3F5] focus:text-[#164E5E] dark:focus:bg-[#193846] dark:focus:text-[#6FD4D8]">Featured First</SelectItem>
+                    <SelectItem value="highest_rated" className="rounded-lg py-2.5 text-sm font-medium focus:bg-[#EAF3F5] focus:text-[#164E5E] dark:focus:bg-[#193846] dark:focus:text-[#6FD4D8]">Highest Rated</SelectItem>
+                    <SelectItem value="lowest_price" className="rounded-lg py-2.5 text-sm font-medium focus:bg-[#EAF3F5] focus:text-[#164E5E] dark:focus:bg-[#193846] dark:focus:text-[#6FD4D8]">Lowest Price</SelectItem>
+                    <SelectItem value="highest_price" className="rounded-lg py-2.5 text-sm font-medium focus:bg-[#EAF3F5] focus:text-[#164E5E] dark:focus:bg-[#193846] dark:focus:text-[#6FD4D8]">Highest Price</SelectItem>
+                    <SelectItem value="experience" className="rounded-lg py-2.5 text-sm font-medium focus:bg-[#EAF3F5] focus:text-[#164E5E] dark:focus:bg-[#193846] dark:focus:text-[#6FD4D8]">Years Experience</SelectItem>
+                    <SelectItem value="alphabetical" className="rounded-lg py-2.5 text-sm font-medium focus:bg-[#EAF3F5] focus:text-[#164E5E] dark:focus:bg-[#193846] dark:focus:text-[#6FD4D8]">Alphabetical (A–Z)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
-
           {/* Active Applied Filters Badges row */}
           {(selectedSubjects.length > 0 ||
             selectedLevels.length > 0 ||
@@ -596,11 +690,11 @@ function FindATutorPage() {
                     Subject: {subject}
                     <X
                       className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() =>
+                      onClick={() => {
                         setSelectedSubjects((current) =>
                           current.filter((item) => item !== subject)
-                        )
-                      }
+                        );
+                      }}
                     />
                   </Badge>
                 ))}
@@ -614,11 +708,11 @@ function FindATutorPage() {
                     Level: {level}
                     <X
                       className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() =>
+                      onClick={() => {
                         setSelectedLevels((current) =>
                           current.filter((item) => item !== level)
-                        )
-                      }
+                        );
+                      }}
                     />
                   </Badge>
                 ))}
@@ -627,7 +721,9 @@ function FindATutorPage() {
                     Language: {selectedLanguage}
                     <X
                       className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() => setSelectedLanguage("All")}
+                      onClick={() => {
+                        setSelectedLanguage("All");
+                      }}
                     />
                   </Badge>
                 )}
@@ -636,7 +732,9 @@ function FindATutorPage() {
                     Verified Only
                     <X
                       className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() => setOnlyVerified(false)}
+                      onClick={() => {
+                        setOnlyVerified(false);
+                      }}
                     />
                   </Badge>
                 )}
@@ -794,16 +892,11 @@ function FindATutorPage() {
                     </Button>
 
                     <Button
-                      asChild
                       size="sm"
                       className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
+                      onClick={() => setBookingTutor(tutor)}
                     >
-                      <Link
-                        to="/contact"
-                        search={{ tutorId: tutor.id }}
-                      >
-                        Contact & Book
-                      </Link>
+                      Contact & Book
                     </Button>
                   </CardFooter>
                 </Card>
@@ -813,6 +906,14 @@ function FindATutorPage() {
           }
         </main>
       </div>
+
+      {bookingTutor && (
+        <BookingModal
+          tutor={bookingTutor}
+          open={!!bookingTutor}
+          onOpenChange={(open) => !open && setBookingTutor(null)}
+        />
+      )}
 
       {/*
         Crawler-accessible tutor directory.

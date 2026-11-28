@@ -1,26 +1,41 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { MessageSquare, Send, Paperclip, X, Download } from "lucide-react";
-import { EmptyState, LoadingSpinner, Avatar } from "@/components/portal-shared";
+import { EmptyState, LoadingSpinner, Avatar, ErrorState } from "@/components/portal-shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { DataStore } from "@/lib/data-store";
-import { appwrite } from "@/integrations/appwrite/client";
+import { firebase, getCurrentUser, db } from "@/integrations/firebase/client";
+import { maskSensitiveContent } from "@/lib/safety-mask";
+import {
+  collection,
+  query,
+  where,
+  orderBy,
+  onSnapshot,
+} from "firebase/firestore";
 
 export const Route = createFileRoute("/_authenticated/student/chat")({
-  validateSearch: (search) => ({
+  validateSearch: (search: Record<string, unknown>) => ({
     tutorId: typeof search.tutorId === "string" ? search.tutorId : undefined,
   }),
   component: StudentChat,
 });
 
-const BUCKET = "homework-chat-files";
+function messageDate(value: any): Date | null {
+  try {
+    const date = value?.toDate instanceof Function ? value.toDate() : value instanceof Date ? value : (typeof value === "string" || typeof value === "number" ? new Date(value) : null);
+    return date instanceof Date && Number.isFinite(date.getTime()) ? date : null;
+  } catch { return null; }
+}
 
 function StudentChat() {
-  const { tutorId } = Route.useSearch();
+  const { tutorId: deepLinkTutorId } = useSearch({ from: "/_authenticated/student/chat" });
   const [studentId, setStudentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [messageError, setMessageError] = useState(false);
   const [conversations, setConversations] = useState<any[]>([]);
   const [activeConv, setActiveConv] = useState<any | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
@@ -32,87 +47,123 @@ function StudentChat() {
   const fileRef = useRef<HTMLInputElement>(null);
   const activeConvRef = useRef<any>(null);
   const unsubRef = useRef<(() => void) | null>(null);
+  const convUnsubRef = useRef<(() => void) | null>(null);
+
+  const downloadAttachment = async (fileId: string, fileName: string) => {
+    try {
+      const blob = await DataStore.getChatAttachmentBlob(fileId);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = fileName || "attachment";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { toast.error("Could not download this attachment."); }
+  };
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
-      const { data: userData } = await appwrite.auth.getUser();
-      const uid = userData.user?.id;
-      if (!uid) { setLoading(false); return; }
-      setStudentId(uid);
-      const convs = await DataStore.getConversationsForStudent(uid);
-      setConversations(convs);
-      setLoading(false);
+      try {
+        const { data: userData } = await firebase.auth.getUser();
+        const uid = userData.user?.id;
+        if (cancelled) return;
+        if (!uid) { setLoading(false); return; }
+        setStudentId(uid);
+        const unsubscribe = await DataStore.watchConversationsForStudent(uid, (convs) => {
+          if (cancelled) return;
+          setConversations(convs);
+          setActiveConv((current: any) => current ? convs.find((item) => item.id === current.id) || current : current);
+          setLoading(false);
+        }, () => { setLoadError(true); setLoading(false); });
+        if (cancelled) unsubscribe();
+        else convUnsubRef.current = unsubscribe;
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     })();
 
-    return () => { unsubRef.current?.(); };
+    return () => { cancelled = true; unsubRef.current?.(); convUnsubRef.current?.(); };
   }, []);
+
+  // Deep-link: auto-open a conversation with a specific tutor when ?tutorId= is present
+  useEffect(() => {
+    if (!deepLinkTutorId || !studentId) return;
+    (async () => {
+      try {
+        await DataStore.getOrCreateConversation(studentId, deepLinkTutorId);
+        const convs = await DataStore.getConversationsForStudent(studentId);
+        setConversations(convs);
+        const target = convs.find((c: any) => c.tutorId === deepLinkTutorId || c.tutorAuthUserId === deepLinkTutorId);
+        if (target) openConversation(target);
+      } catch (e) {
+        console.warn("Deep-link conversation failed:", e);
+        setLoadError(true);
+      }
+    })();
+  }, [deepLinkTutorId, studentId]); // openConversation is defined below via useCallback
 
   const subscribeToConversation = useCallback((convId: string) => {
     unsubRef.current?.();
     try {
-      const channel = `databases.Database.collections.chat_messages.documents`;
-      const unsub = appwrite.client.subscribe(channel, (response: any) => {
-        const events: string[] = response.events || [];
-        const isCreate = events.some((e) => e.includes(".create"));
-        if (!isCreate) return;
-        const doc = response.payload;
-        if (!doc || doc.conversationId !== activeConvRef.current?.id) return;
-        setMessages((prev) => {
-          const exists = prev.some((m) => m.$id === doc.$id || m.id === doc.$id);
-          if (exists) return prev;
-          return [...prev, { ...doc, id: doc.$id }];
+      const q = query(
+        collection(db, "chat_messages"),
+        where("conversationId", "==", convId),
+        orderBy("createdAt", "asc")
+      );
+      unsubRef.current = onSnapshot(q, (snapshot) => {
+        let receivedMessage = false;
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === "added") {
+            const msg = { id: change.doc.id, ...change.doc.data() } as any;
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === msg.id)) return prev;
+              return [...prev, msg];
+            });
+            if (msg.senderId !== studentId) receivedMessage = true;
+          }
         });
-        setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
-      });
-      unsubRef.current = unsub;
+        if (receivedMessage) {
+          DataStore.markMessagesRead(convId, "student").then(() => {
+            setConversations((prev) => prev.map((c) => c.id === convId ? { ...c, studentUnreadCount: 0 } : c));
+          }).catch(() => setMessageError(true));
+        }
+      }, () => setMessageError(true));
     } catch (e) {
       console.warn("Realtime subscribe failed:", e);
     }
-  }, []);
+  }, [studentId]);
 
   const openConversation = useCallback(async (conv: any) => {
     activeConvRef.current = conv;
     setActiveConv(conv);
     setMsgLoading(true);
-    const msgs = await DataStore.getMessages(conv.id);
-    setMessages(msgs);
-    setMsgLoading(false);
-    subscribeToConversation(conv.id);
-    const uid = (await appwrite.auth.getUser()).data.user?.id;
-    if (uid) {
+    setMessageError(false);
+    try {
+      const msgs = await DataStore.getMessages(conv.id);
+      setMessages(msgs);
+      subscribeToConversation(conv.id);
       await DataStore.markMessagesRead(conv.id, "student");
-      setConversations((prev) =>
-        prev.map((c) => c.id === conv.id ? { ...c, studentUnreadCount: 0 } : c)
-      );
+      setConversations((prev) => prev.map((c) => c.id === conv.id ? { ...c, studentUnreadCount: 0 } : c));
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+    } catch {
+      setMessageError(true);
+    } finally {
+      setMsgLoading(false);
     }
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
   }, [subscribeToConversation]);
-  useEffect(() => {
-    if (!tutorId || !studentId || loading) return;
-
-    (async () => {
-      const conv = await DataStore.getOrCreateConversation(studentId, tutorId);
-
-      // Reload the enriched conversation so tutorName/tutorAvatar exist
-      const convs = await DataStore.getConversationsForStudent(studentId);
-      setConversations(convs);
-
-      const enrichedConv =
-        convs.find((c) => c.id === conv.id) ?? conv;
-
-      await openConversation(enrichedConv);
-    })();
-  }, [tutorId, studentId, loading, openConversation]);
 
   const send = async () => {
     if (!studentId || !activeConv || (!text.trim() && !attachFile)) return;
     setSending(true);
-    const body = text.trim();
+    const body = maskSensitiveContent(text.trim());
     try {
       let fileIds: string[] = [];
       let fileNames: string[] = [];
       if (attachFile) {
-        const { fileId, fileName } = await DataStore.uploadFile(attachFile, BUCKET, studentId);
+        const { fileId, fileName } = await DataStore.uploadChatAttachment(attachFile, activeConv.id, studentId);
         fileIds = [fileId]; fileNames = [fileName];
       }
       const msg = await DataStore.sendMessage({
@@ -123,7 +174,11 @@ function StudentChat() {
         fileIds, fileNames,
         otherUserId: activeConv.tutorId,
       });
-      setMessages((prev) => [...prev, msg]);
+      // Optimistically add (onSnapshot will deduplicate)
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === msg.id)) return prev;
+        return [...prev, msg];
+      });
       setText("");
       setAttachFile(null);
       setConversations((prev) =>
@@ -142,6 +197,7 @@ function StudentChat() {
   };
 
   if (loading) return <LoadingSpinner />;
+  if (loadError) return <ErrorState message="Could not load conversations." onRetry={() => window.location.reload()} />;
 
   return (
     <div className="flex h-[calc(100vh-8rem)] gap-0 border rounded-xl overflow-hidden">
@@ -215,6 +271,8 @@ function StudentChat() {
               </div>
               {msgLoading ? (
                 <LoadingSpinner />
+              ) : messageError ? (
+                <ErrorState message="Could not load this conversation." onRetry={() => openConversation(activeConv)} />
               ) : messages.length === 0 ? (
                 <div className="text-center text-sm text-muted-foreground py-8">No messages yet. Say hello!</div>
               ) : (
@@ -223,15 +281,15 @@ function StudentChat() {
                   return (
                     <div key={m.id || m.$id} className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
                       <div className={`max-w-[70%] rounded-2xl px-4 py-2.5 text-sm space-y-1 ${isMe ? "bg-blue-600 text-white rounded-br-sm" : "bg-muted text-foreground rounded-bl-sm"}`}>
-                        {m.body && <p className="leading-relaxed">{m.body}</p>}
+                        {m.body && <p className="leading-relaxed">{maskSensitiveContent(m.body)}</p>}
                         {Array.isArray(m.fileIds) && m.fileIds.length > 0 && m.fileIds.map((fid: string, i: number) => (
-                          <a key={fid} href={DataStore.getFileDownloadUrl(BUCKET, fid)} target="_blank" rel="noopener noreferrer"
+                          <button type="button" key={fid} onClick={() => downloadAttachment(fid, m.fileNames?.[i] || "attachment")}
                             className={`flex items-center gap-1.5 text-xs underline ${isMe ? "text-blue-100" : "text-blue-600"}`}>
                             <Download className="h-3 w-3" />{m.fileNames?.[i] || "Attachment"}
-                          </a>
+                          </button>
                         ))}
                         <p className={`text-xs ${isMe ? "text-blue-200" : "text-muted-foreground"}`}>
-                          {new Date(m.createdAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                          {messageDate(m.createdAt)?.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) || "Time unavailable"}
                         </p>
                       </div>
                     </div>
@@ -250,7 +308,7 @@ function StudentChat() {
                 </div>
               )}
               <div className="flex gap-2">
-                <input ref={fileRef} type="file" className="hidden" onChange={(e) => setAttachFile(e.target.files?.[0] || null)} />
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,application/pdf,text/plain" className="hidden" onChange={(e) => setAttachFile(e.target.files?.[0] || null)} />
                 <Button variant="ghost" size="icon" className="shrink-0" onClick={() => fileRef.current?.click()} title="Attach file">
                   <Paperclip className="h-4 w-4" />
                 </Button>

@@ -33,3 +33,21 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Firebase App Hosting local emulator overrides (may contain secrets)
+apphosting.emulator.yaml
+
+# Archived Appwrite-era files (reference only)
+legacy/
+
+# Temporary agent/workflow output files
+tsc-*.txt
+*.log
+build-out.log
+run-tsc.ps1
+
+# Kiro/Claude agent skill reference files (auto-downloaded, not project code)
+.agents/skills/
+.claude/skills/
+.agents/tasks/
+service-account.json

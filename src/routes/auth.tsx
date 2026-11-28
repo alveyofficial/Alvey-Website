@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getCurrentUser, appwrite } from "@/integrations/appwrite/client";
+import { getCurrentUser, firebase } from "@/integrations/firebase/client";
+import type { NormalizedUser } from "@/integrations/firebase/client";
 import { DataStore } from "@/lib/data-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,11 +23,11 @@ export const Route = createFileRoute("/auth")({
 });
 
 async function ensureUserRecord(displayNameHint = "") {
-  const user = await getCurrentUser() as any;
+  const user: NormalizedUser | null = await getCurrentUser();
   if (!user) return;
-  const uid: string = user.$id || user.id;
+  const uid: string = user.id;
   const email: string = user.email ?? "";
-  const name: string = user.name || displayNameHint || email.split("@")[0];
+  const name: string = user.displayName || user.name || displayNameHint || email.split("@")[0];
   const existing = await DataStore.getUserRecord(uid);
 
   await DataStore.saveUserRecord({
@@ -88,7 +89,7 @@ function AuthPage() {
       const user = await getCurrentUser();
       if (user) {
         await ensureUserRecord();
-        const uid = (user as any).$id || (user as any).id;
+        const uid = user.id;
         const roles = await DataStore.getUserRoles(uid);
         redirectByRole(roles, navigate);
       }
@@ -99,14 +100,14 @@ function AuthPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await appwrite.auth.signInWithPassword({ email, password });
+      const { error } = await firebase.auth.signInWithPassword({ email, password });
       if (error) throw error;
 
       const user = await getCurrentUser();
       if (!user) throw new Error("Failed to load user.. this isnt supposed to happen..");
       await ensureUserRecord();
 
-      const uid = (user as any).$id || (user as any).id;
+      const uid = user.id;
       const roles = await DataStore.getUserRoles(uid);
       redirectByRole(roles, navigate);
       toast.success("Yippiee Welcome backk!!");
@@ -125,7 +126,7 @@ function AuthPage() {
   try {
     const name = displayName.trim() || email.split("@")[0];
 
-    const { error } = await appwrite.auth.signUp({
+    const { error } = await firebase.auth.signUp({
       email,
       password,
       options: {
@@ -150,17 +151,17 @@ function AuthPage() {
 
   const handleGoogle = () => {
     const origin = window.location.origin;
-    appwrite.auth.signInWithOAuth("google", { redirect_uri: `${origin}/auth` });
+    firebase.auth.signInWithOAuth("google", { redirect_uri: `${origin}/auth` });
   };
 
   const handleLinkedIn = () => {
     const origin = window.location.origin;
-    appwrite.auth.signInWithOAuth("linkedin", { redirect_uri: `${origin}/auth` });
+    firebase.auth.signInWithOAuth("linkedin", { redirect_uri: `${origin}/auth` });
   };
 
   const handleDiscord = () => {
     const origin = window.location.origin;
-    appwrite.auth.signInWithOAuth("discord", { redirect_uri: `${origin}/auth` });
+    firebase.auth.signInWithOAuth("discord", { redirect_uri: `${origin}/auth` });
   };
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -395,7 +396,7 @@ function ForgotPasswordForm({
     setLoading(true);
     try {
       const redirectUrl = `${window.location.origin}/reset-password`;
-      const { error } = await appwrite.auth.createRecovery(email, redirectUrl);
+      const { error } = await firebase.auth.createRecovery(email, redirectUrl);
       if (error) throw error;
       onSent();
     } catch (err: any) {
@@ -488,12 +489,13 @@ function redirectByRole(roles: string[], navigate: ReturnType<typeof useNavigate
   if (roles.includes("admin") || roles.includes("website")) {
     navigate({ to: "/admin" });
   } else if (roles.includes("tutor") || roles.includes("tutors")) {
-    navigate({ to: "/tutor/" });
+    navigate({ to: "/tutor" });
   } else if (roles.includes("recruitment") || roles.includes("staff_recruitment")) {
     navigate({ to: "/recruitment" });
-  } else if (roles.includes("Students") || roles.length > 0) {
+  } else if (roles.includes("student") || roles.includes("Students")) {
     navigate({ to: "/student/dashboard" });
   } else {
+    // guest, unrecognized role, or no role → public homepage
     navigate({ to: "/" });
   }
 }

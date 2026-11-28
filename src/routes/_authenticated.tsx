@@ -1,8 +1,9 @@
 import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { appwrite } from "@/integrations/appwrite/client";
+import { firebase, getCurrentUser } from "@/integrations/firebase/client";
 import { DataStore } from "@/lib/data-store";
 import { PortalLayout, type NavItem } from "@/components/portal-layout";
+import { PushNotificationPrompt } from "@/components/push-notification-prompt";
 
 import {
   LayoutDashboard,
@@ -28,13 +29,16 @@ import {
   Newspaper,
   BookMarked,
   Video,
+  CreditCard,
 } from "lucide-react";
 
 type Role =
   | "guest"
   | "student"
   | "tutor"
+  | "tutors"
   | "recruitment"
+  | "staff_recruitment"
   | "website"
   | "admin";
 
@@ -42,7 +46,7 @@ export const Route = createFileRoute("/_authenticated")({
   ssr: false,
 
   beforeLoad: async () => {
-    const { data } = await appwrite.auth.getSession();
+    const { data } = await firebase.auth.getSession();
 
     if (!data.session) {
       throw redirect({ to: "/auth" });
@@ -82,6 +86,7 @@ const studentNav: NavItem[] = [
   { name: "Dashboard",    href: "/student/dashboard",   icon: LayoutDashboard },
   { name: "My Tutors",    href: "/student/my-tutors",   icon: Users },
   { name: "Schedule",     href: "/student/schedule",    icon: Calendar },
+  { name: "Bookings",     href: "/student/bookings",    icon: CreditCard },
   { name: "Homework",     href: "/student/homework",    icon: BookMarked },
   { name: "Chat",         href: "/student/chat",        icon: MessageSquare },
   { name: "Recordings",   href: "/student/recordings",  icon: Video },
@@ -97,6 +102,7 @@ const tutorNav: NavItem[] = [
   { name: "Dashboard",    href: "/tutor/",              icon: LayoutDashboard },
   { name: "My Students",  href: "/tutor/students",      icon: Users },
   { name: "Schedule",     href: "/tutor/schedule",      icon: Calendar },
+  { name: "Bookings",     href: "/tutor/bookings",      icon: CreditCard },
   { name: "Homework",     href: "/tutor/homework",      icon: BookMarked },
   { name: "Chat",         href: "/tutor/chat",          icon: MessageSquare },
   { name: "Recordings",   href: "/tutor/recordings",    icon: Video },
@@ -182,7 +188,7 @@ function AuthLayout() {
 
     (async () => {
       try {
-        const { data: userData } = await appwrite.auth.getUser();
+        const { data: userData } = await firebase.auth.getUser();
 
         const uid = userData.user?.id;
 
@@ -211,7 +217,7 @@ function AuthLayout() {
       }
     })();
 
-    const { data: sub } = appwrite.auth.onAuthStateChange(
+    const { data: sub } = firebase.auth.onAuthStateChange(
       (_event, session) => {
         if (!session) {
           navigate({
@@ -234,7 +240,7 @@ function AuthLayout() {
 
   const signOut = async () => {
     try {
-      await appwrite.auth.signOut();
+      await firebase.auth.signOut();
 
       navigate({
         to: "/auth",
@@ -290,6 +296,7 @@ function AuthLayout() {
       onSignOut={signOut}
     >
       <Outlet />
+      <PushNotificationPrompt />
     </PortalLayout>
   );
 }

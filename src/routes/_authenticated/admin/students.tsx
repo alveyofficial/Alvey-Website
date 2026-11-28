@@ -45,6 +45,8 @@
   } from "@/components/ui/alert-dialog";
   import { toast } from "sonner";
   import { DataStore, type Tutor } from "@/lib/data-store";
+  import type { UserRecord } from "@/lib/data-store";
+  import type { UserRole } from "@/lib/user-role";
 
   export const Route = createFileRoute("/_authenticated/admin/students")({
     component: AdminStudents,
@@ -64,7 +66,7 @@
     const [loading, setLoading] = useState(false);
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
-    const [role, setRole] = useState("student");
+    const [role, setRole] = useState<UserRole>("student");
     const [tutors, setTutors] = useState<Tutor[]>([]);
     const [tutorId, setTutorId] = useState("");
     useEffect(() => {
@@ -90,24 +92,28 @@
         toast.error("Please select a tutor.");
         return;
       }
+      const selectedTutor = tutors.find((tutor) => tutor.id === tutorId);
+      if (role === "student" && !selectedTutor?.authUserId) {
+        toast.error("Select a tutor linked to a Firebase account.");
+        return;
+      }
 
       setLoading(true);
 
       try {
         if (role === "student") {
-          // Resolve the EXISTING Appwrite Auth user through their email.
-          const { data: jwtData, error: jwtError } =
-            await appwrite.auth.createJWT();
-
-          if (jwtError || !jwtData.jwt) {
-            throw jwtError || new Error("Failed to authenticate admin.");
-          }
+          // Get Firebase ID token for the currently signed-in admin user
+          const { getAuth } = await import("firebase/auth");
+          const _fbAuth = getAuth();
+          const _fbUser = _fbAuth.currentUser;
+          if (!_fbUser) throw new Error("Not authenticated.");
+          const idToken = await _fbUser.getIdToken();
 
           const response = await fetch("/api/admin/resolve-student", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${jwtData.jwt}`,
+              Authorization: `Bearer ${idToken}`,
             },
             body: JSON.stringify({
               email: email.trim(),
@@ -132,7 +138,8 @@
 
           await DataStore.createStudentAssignment(
             studentId,
-            tutorId
+            tutorId,
+            selectedTutor!.authUserId!,
           );
         } else {
           throw new Error("Only students can be added from this form.");
@@ -181,7 +188,7 @@
             </div>
             <div>
               <Label>Role</Label>
-              <Select value={role} onValueChange={setRole}>
+              <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="student">Student</SelectItem>
@@ -203,7 +210,7 @@
                   </SelectTrigger>
 
                   <SelectContent>
-                    {tutors.map((tutor) => (
+                    {tutors.filter((tutor) => tutor.authUserId).map((tutor) => (
                       <SelectItem key={tutor.id} value={tutor.id}>
                         {tutor.name}
                       </SelectItem>
@@ -242,7 +249,7 @@
       (student.displayName || student.name || "") as string
     );
     const [email] = useState((student.email || "") as string);
-    const [role, setRole] = useState((student.role || "student") as string);
+    const [role, setRole] = useState((student.role || "student") as UserRole);
     const [saving, setSaving] = useState(false);
     const [confirmArchive, setConfirmArchive] = useState(false);
     const [tutors, setTutors] = useState<Tutor[]>([]);
@@ -272,7 +279,18 @@
 
           if (assignment) {
             setAssignmentId(assignment.$id || "");
-            setTutorId(assignment.tutorId || "");
+            const assignmentTutorId = assignment.tutorId || assignment.tutor_id || "";
+            const assignmentTutorAuthUserId = assignment.tutorAuthUserId || "";
+            const assignedTutor = assignmentTutorAuthUserId
+              ? loadedTutors.find((tutor) =>
+                tutor.id === assignmentTutorId && tutor.authUserId === assignmentTutorAuthUserId,
+              ) || (assignmentTutorId === assignmentTutorAuthUserId
+                ? loadedTutors.find((tutor) => tutor.authUserId === assignmentTutorAuthUserId)
+                : undefined)
+              : loadedTutors.find((tutor) =>
+                tutor.id === assignmentTutorId || tutor.authUserId === assignmentTutorId,
+              );
+            setTutorId(assignedTutor?.id || assignmentTutorId);
           }
         } catch (error) {
           console.error("Failed to load student assignment:", error);
@@ -290,6 +308,11 @@
         toast.error("Please select a tutor.");
         return;
       }
+      const selectedTutor = tutors.find((tutor) => tutor.id === tutorId);
+      if (role === "student" && !selectedTutor?.authUserId) {
+        toast.error("Select a tutor linked to a Firebase account.");
+        return;
+      }
 
       setSaving(true);
 
@@ -305,12 +328,14 @@
           if (assignmentId) {
             await DataStore.updateStudentAssignment(
               assignmentId,
-              tutorId
+              tutorId,
+              selectedTutor!.authUserId!,
             );
           } else {
             await DataStore.createStudentAssignment(
               id,
-              tutorId
+              tutorId,
+              selectedTutor!.authUserId!,
             );
           }
         }
@@ -383,7 +408,7 @@
                 </div>
                 <div>
                   <Label>Role</Label>
-                  <Select value={role} onValueChange={setRole}>
+                  <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
                     <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="student">Student</SelectItem>
@@ -412,7 +437,7 @@
                         </SelectTrigger>
 
                         <SelectContent>
-                          {tutors.map((tutor) => (
+                          {tutors.filter((tutor) => tutor.authUserId).map((tutor) => (
                             <SelectItem key={tutor.id} value={tutor.id}>
                               {tutor.name}
                             </SelectItem>
@@ -471,10 +496,10 @@
   // ─── Main Page ────────────────────────────────────────────────────────────────
 
   function AdminStudents() {
-    const [students, setStudents] = useState<Record<string, unknown>[]>([]);
+    const [students, setStudents] = useState<UserRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [createOpen, setCreateOpen] = useState(false);
-    const [viewing, setViewing] = useState<Record<string, unknown> | null>(null);
+    const [viewing, setViewing] = useState<UserRecord | null>(null);
     const [search, setSearch] = useState("");
 
     const loadStudents = async () => {

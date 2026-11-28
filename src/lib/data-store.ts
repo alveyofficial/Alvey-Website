@@ -1,17 +1,40 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, no-empty */
-import { ID, Permission, Query, Role } from "appwrite";
 import {
-  appwrite,
-  APPWRITE_DATABASE_ID,
-  APPWRITE_ENDPOINT,
-  APPWRITE_PROJECT_ID,
-  getCurrentUser,
-} from "@/integrations/appwrite/client";
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  addDoc,
+  query,
+  where,
+  orderBy,
+  limit,
+  runTransaction,
+  writeBatch,
+  serverTimestamp,
+  increment,
+  onSnapshot,
+  QueryConstraint,
+  DocumentData,
+} from "firebase/firestore";
+import {
+  ref as storageRef,
+  uploadBytes,
+  getDownloadURL,
+  getBlob,
+  deleteObject,
+} from "firebase/storage";
+import { db, storage, auth, getCurrentUser } from "@/integrations/firebase/client";
+import type { UserRole } from "@/lib/user-role";
+
 
 export interface Tutor {
   id: string;
+  authUserId?: string;
   slug: string;
-  authUserId?: string | null;
 
   // Basic information
   name: string;
@@ -66,7 +89,7 @@ export interface Tutor {
   testimonial?: string | null;
   responseTime?: string;
 
-  // Optional Appwrite profile links
+  // Optional profile contact links
   contactUrl?: string | null;
   inquiryUrl?: string | null;
 
@@ -106,6 +129,7 @@ export interface Review {
   created_at: string;
   tutor_id: string;
   status: "pending" | "approved" | "rejected";
+  tutor_response?: string;
 }
 
 export interface PlatformReview {
@@ -120,6 +144,7 @@ export interface PlatformReview {
   isDeleted: boolean;
   helpfulCount: number;
   createdAt: string;
+  status?: string;
 }
 
 export interface Testimonial {
@@ -155,6 +180,7 @@ export interface CMSContent {
   faqs: { question: string; answer: string; category: string }[];
 }
 
+
 const defaultTutors: Tutor[] = [
   {
     id: "tutor_1",
@@ -163,7 +189,8 @@ const defaultTutors: Tutor[] = [
     avatar_url:
       "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
     headline: "A test tutor, the headline shows here.",
-    about: "I am not a tutor, this profile is fake. and this section is my about.",
+    about:
+      "I am not a tutor, this profile is fake. and this section is my about.",
     hourly_rate: 67,
     rating_avg: 6.7,
     rating_count: 69,
@@ -182,7 +209,8 @@ const defaultTestimonials: Testimonial[] = [
     id: "test_1",
     name: "Fake testimonial (Name shows here)",
     rating: 5,
-    comment: "Dr ghost helped me alot... the message shows here",
+    comment:
+      "Dr ghost helped me alot... the message shows here",
     role: "role of the person that wrote this review shows here. usually the student or thier parent",
     is_featured: true,
   },
@@ -251,7 +279,6 @@ const defaultCMS: CMSContent = {
 };
 
 const defaultSubjects = [
-  "Middle School Maths",
   "IGCSE/GCSE Accounting",
   "IGCSE/GCSE Physics",
   "IGCSE/GCSE Maths",
@@ -306,7 +333,11 @@ const defaultSubjects = [
   "Arabic",
   "Quran",
 ];
-const defaultLevels = ["Secondary", "GCSE", "IGCSE", "A-Level", "University"];
+const defaultLevels = [
+  "IGCSE",
+  "A-Level",
+  "University",
+];
 
 const KEYS = {
   TUTORS: "tl_tutors",
@@ -338,12 +369,49 @@ const COLLECTIONS = {
   AUDIT_LOGS: "audit_logs",
   PLATFORM_SETTINGS: "platform_settings",
   NOTIFICATION_PREFERENCES: "notification_preferences",
-  NEWSLETTER_SUBSCRIBERS: "newsletter_subscribers",
   DISCORD_LINKS: "discord_links",
   SCHEDULES: "schedules",
   ASSIGNMENTS: "student_tutor_assignments",
   BLOG_POSTS: "blog_posts",
+  BOOKINGS: "bookings",
+  PAYMENTS: "payments",
 };
+
+export async function grantUserRoleClaim(
+  uid: string,
+  role: "tutor" | "recruitment" | "staff_recruitment"
+) {
+  const adminUser = auth.currentUser;
+  if (!adminUser) throw new Error("No authenticated user");
+
+  const idToken = await adminUser.getIdToken();
+
+  const response = await fetch("/api/admin/set-admin-claim", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ uid, grant: true, role }),
+  });
+
+  const result = await response.json();
+  if (!response.ok) throw new Error(JSON.stringify(result));
+
+  return result;
+}
+
+export async function checkTutorClaim() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("No authenticated user");
+
+  const token = await user.getIdTokenResult(true);
+
+  return {
+    uid: user.uid,
+    role: token.claims.role,
+  };
+}
 
 function getLocal<T>(key: string, defaultValue: T): T {
   if (typeof window === "undefined") return defaultValue;
@@ -384,10 +452,10 @@ function safeNumber(value: unknown, fallback = 0): number {
 function nameToSlug(name: string): string {
   return name
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "") // strip punctuation / special chars
+    .replace(/[^a-z0-9\s-]/g, "")   // strip punctuation / special chars
     .trim()
-    .replace(/\s+/g, "-") // spaces → hyphens
-    .replace(/-+/g, "-"); // collapse repeated hyphens
+    .replace(/\s+/g, "-")            // spaces → hyphens
+    .replace(/-+/g, "-");            // collapse repeated hyphens
 }
 
 function initials(name: string): string {
@@ -401,119 +469,213 @@ function initials(name: string): string {
   );
 }
 
+
 function avatarFor(name: string): string {
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=0f172a&color=ffffff&size=256`;
 }
 
-async function listDocuments(collectionId: string, queries: string[] = []) {
+// ---------------------------------------------------------------------------
+// Query shim — produces the same string format that parseQueryConstraints()
+// understands, preserving all call-sites in this file unchanged.
+// ---------------------------------------------------------------------------
+const Query = {
+  equal: (field: string, value: unknown) => `equal("${field}",${JSON.stringify(value)})`,
+  orderDesc: (field: string) => `orderDesc("${field}")`,
+  orderAsc: (field: string) => `orderAsc("${field}")`,
+  limit: (n: number) => `limit(${n})`,
+};
+
+// ID shim — Firestore auto-generates IDs, but some call-sites pass ID.unique()
+// explicitly. We fall back to a UUID so those paths still work.
+const ID = {
+  unique: () => crypto.randomUUID(),
+};
+
+// ---------------------------------------------------------------------------
+// Firestore query helper — converts the Query shim strings into Firestore
+// QueryConstraints.
+function parseQueryConstraints(queries: string[]): QueryConstraint[] {
+  const constraints: QueryConstraint[] = [];
+  for (const q of queries) {
+    try {
+      // equal("field",value)
+      const equalMatch = q.match(/^equal\("([^"]+)",(.+)\)$/);
+      if (equalMatch) {
+        const field = equalMatch[1];
+        let val: any;
+        try { val = JSON.parse(equalMatch[2]); } catch { val = equalMatch[2]; }
+        if (Array.isArray(val)) {
+          constraints.push(where(field, "in", val));
+        } else {
+          constraints.push(where(field, "==", val));
+        }
+        continue;
+      }
+      // orderDesc("field")
+      const orderDescMatch = q.match(/^orderDesc\("([^"]+)"\)$/);
+      if (orderDescMatch) {
+        constraints.push(orderBy(orderDescMatch[1], "desc"));
+        continue;
+      }
+      // orderAsc("field")
+      const orderAscMatch = q.match(/^orderAsc\("([^"]+)"\)$/);
+      if (orderAscMatch) {
+        constraints.push(orderBy(orderAscMatch[1], "asc"));
+        continue;
+      }
+      // limit(n)
+      const limitMatch = q.match(/^limit\((\d+)\)$/);
+      if (limitMatch) {
+        constraints.push(limit(Number(limitMatch[1])));
+        continue;
+      }
+    } catch {
+      // Ignore unparseable queries
+    }
+  }
+  return constraints;
+}
+
+// ---------------------------------------------------------------------------
+// Core Firestore CRUD helpers
+// ---------------------------------------------------------------------------
+
+async function listDocuments(collectionId: string, queries: string[] = []): Promise<any[]> {
   try {
-    const result = await appwrite.databases.listDocuments({
-      databaseId: APPWRITE_DATABASE_ID,
-      collectionId,
-      queries,
+    const constraints = parseQueryConstraints(queries);
+    const colRef = collection(db, collectionId);
+    const q = constraints.length > 0 ? query(colRef, ...constraints) : query(colRef);
+    const snap = await getDocs(q);
+
+    return snap.docs.map((d) => ({
+      $id: d.id,
+      id: d.id,
+      $createdAt: d.data()._createdAt ?? null,
+      ...d.data(),
+    }));
+  } catch (error) {
+    const user = auth.currentUser;
+    let adminClaim: boolean | null = null;
+
+    if (user) {
+      try {
+        const token = await user.getIdTokenResult(true);
+        adminClaim = token.claims.admin === true;
+      } catch (tokenError) {
+        console.error("Auth claim diagnostic failed:", tokenError);
+      }
+    }
+
+    console.error("[DataStore] Firestore read diagnostic:", {
+      collection: collectionId,
+      projectId: db.app.options.projectId,
+      signedIn: !!user,
+      adminClaim,
+      errorCode: (error as { code?: string })?.code,
+      errorMessage: (error as Error)?.message,
+      fullError: error,
     });
-    return result.documents as any[];
-  } catch {
+
     return [];
   }
 }
 
-async function getDocument(collectionId: string, documentId: string) {
+async function getDocument(collectionId: string, documentId: string): Promise<any | null> {
   try {
-    return await appwrite.databases.getDocument({
-      databaseId: APPWRITE_DATABASE_ID,
-      collectionId,
-      documentId,
-    });
+    const snap = await getDoc(doc(db, collectionId, documentId));
+    if (!snap.exists()) return null;
+    return { $id: snap.id, id: snap.id, $createdAt: snap.data()._createdAt ?? null, ...snap.data() };
   } catch {
     return null;
   }
 }
 
-async function upsertDocument(collectionId: string, documentId: string, data: Record<string, any>) {
-  try {
-    await appwrite.databases.getDocument({
-      databaseId: APPWRITE_DATABASE_ID,
-      collectionId,
-      documentId,
-    });
-    return await appwrite.databases.updateDocument({
-      databaseId: APPWRITE_DATABASE_ID,
-      collectionId,
-      documentId,
-      data,
-    });
-  } catch (e: any) {
-    if (e.code === 404) {
-      return await appwrite.databases.createDocument({
-        databaseId: APPWRITE_DATABASE_ID,
-        collectionId,
-        documentId,
-        data,
-      });
-    }
-    throw e;
+async function upsertDocument(collectionId: string, documentId: string, data: Record<string, any>): Promise<any> {
+  const docRef = doc(db, collectionId, documentId);
+  const snap = await getDoc(docRef);
+  if (snap.exists()) {
+    await updateDoc(docRef, data);
+  } else {
+    await setDoc(docRef, { _createdAt: new Date().toISOString(), ...data });
   }
+  const updated = await getDoc(docRef);
+  return { $id: updated.id, id: updated.id, ...updated.data() };
 }
 
-async function deleteDocument(collectionId: string, documentId: string) {
-  await appwrite.databases.deleteDocument({
-    databaseId: APPWRITE_DATABASE_ID,
-    collectionId,
-    documentId,
-  });
+async function deleteDocument(collectionId: string, documentId: string): Promise<void> {
+  await deleteDoc(doc(db, collectionId, documentId));
 }
 
 async function createDocument(
   collectionId: string,
   data: Record<string, any>,
-  documentId = ID.unique(),
-) {
-  console.log("Creating in:", collectionId);
-  console.log("Database:", APPWRITE_DATABASE_ID);
-
-  return await appwrite.databases.createDocument({
-    databaseId: APPWRITE_DATABASE_ID,
-    collectionId,
-    documentId,
-    data,
-  });
+  documentId?: string,
+): Promise<any> {
+  const payload = { _createdAt: new Date().toISOString(), ...data };
+  if (documentId) {
+    const docRef = doc(db, collectionId, documentId);
+    await setDoc(docRef, payload);
+    return { $id: documentId, id: documentId, ...payload };
+  }
+  const docRef = await addDoc(collection(db, collectionId), payload);
+  return { $id: docRef.id, id: docRef.id, ...payload };
 }
 
 function mapTutorDoc(doc: any): Tutor {
-  const name = safeString(doc.displayName || doc.name || doc.fullName, "Certified Tutor");
+  const name = safeString(
+    doc.displayName || doc.name || doc.fullName,
+    "Certified Tutor",
+  );
 
-  // Prefer an explicit slug stored in Appwrite, then fall back to
+  // Prefer an explicit slug stored in Firestore, then fall back to
   // generating one from the tutor's display name so the URL is always
   // human-readable and stable.
-  const slug = safeString(doc.slug, "") || nameToSlug(name) || (doc.$id as string);
+  const slug =
+    safeString(doc.slug, "") ||
+    nameToSlug(name) ||
+    (doc.$id as string);
 
   return {
     id: doc.$id || doc.id,
+    authUserId: safeString(doc.authUserId) || undefined,
     slug,
-    authUserId: safeString(doc.authUserId) || null,
 
     name,
 
-    avatar_url: doc.avatarUrl || avatarFor(doc.displayName || doc.name || "Tutor"),
+    avatar_url:
+      doc.avatarUrl ||
+      avatarFor(doc.displayName || doc.name || "Tutor"),
 
     headline: safeString(doc.headline),
 
-    about: safeString(doc.fullBio || doc.shortBio),
+    about: safeString(
+      doc.fullBio || doc.shortBio,
+    ),
 
-    hourly_rate: safeNumber(doc.hourlyRate ?? doc.hourly_rate),
+    hourly_rate: safeNumber(
+      doc.hourlyRate ?? doc.hourly_rate,
+    ),
 
-    rating_avg: safeNumber(doc.rating ?? doc.rating_avg),
+    rating_avg: safeNumber(
+      doc.rating ?? doc.rating_avg,
+    ),
 
-    rating_count: safeNumber(doc.reviewCount ?? doc.rating_count),
+    rating_count: safeNumber(
+      doc.reviewCount ?? doc.rating_count,
+    ),
 
-    years_experience: safeNumber(doc.experienceYears ?? doc.years_experience),
+    years_experience: safeNumber(
+      doc.experienceYears ?? doc.years_experience,
+    ),
 
     languages: asArray(doc.languages || doc.languagesSpoken),
     subjects: asArray(doc.subjects),
-    levels: asArray(doc.levels || doc.teachingLevel),
+    levels: supportedAcademicLevels(doc.levels || doc.teachingLevel),
 
-    availability: safeString(doc.availability, "Contact tutor"),
+    availability: safeString(
+      doc.availability,
+      "Contact tutor",
+    ),
 
     is_featured: safeBool(doc.featured),
     is_verified: safeBool(doc.verified),
@@ -535,7 +697,7 @@ function mapTutorDoc(doc: any): Tutor {
     teachingExperience: safeString(doc.teachingExperience),
     teachingFormat: safeString(doc.teachingFormat),
 
-    oneOnOneRateUsd: safeNumber(doc.oneOnOneRateUsd),
+    oneOnOneRateUsd: doc.oneOnOneRateUsd == null ? null : safeNumber(doc.oneOnOneRateUsd),
     groupRateUsd: safeNumber(doc.groupRateUsd),
     maxGroupStudents: safeNumber(doc.maxGroupStudents),
     weeklyClassesPerStudent: safeNumber(doc.weeklyClassesPerStudent),
@@ -544,91 +706,6 @@ function mapTutorDoc(doc: any): Tutor {
   };
 }
 
-async function getCurrentAuthIdentity(): Promise<{ id: string; email: string } | null> {
-  try {
-    const user = await getCurrentUser();
-    const id = safeString(user?.id ?? user?.$id);
-    if (!id) return null;
-    return {
-      id,
-      email: safeString(user?.email),
-    };
-  } catch {
-    return null;
-  }
-}
-
-function uniqueIds(ids: Array<string | null | undefined>): string[] {
-  return [
-    ...new Set(
-      ids.filter((value): value is string => typeof value === "string" && value.length > 0),
-    ),
-  ];
-}
-
-async function resolveTutorIdCandidates(tutorId: string): Promise<string[]> {
-  const ids = new Set<string>([tutorId]);
-
-  try {
-    const directDoc = await getDocument(COLLECTIONS.TUTOR_PROFILES, tutorId);
-    const linkedAuthUserId = safeString(directDoc?.authUserId);
-    if (linkedAuthUserId) ids.add(linkedAuthUserId);
-  } catch { }
-
-  const identity = await getCurrentAuthIdentity();
-  if (!identity || identity.id !== tutorId) return [...ids];
-
-  const [byAuthUserId, byEmail] = await Promise.all([
-    listDocuments(COLLECTIONS.TUTOR_PROFILES, [
-      Query.equal("authUserId", identity.id),
-      Query.limit(20),
-    ]),
-    identity.email
-      ? listDocuments(COLLECTIONS.TUTOR_PROFILES, [
-        Query.equal("contactEmail", identity.email),
-        Query.limit(20),
-      ])
-      : Promise.resolve([] as any[]),
-  ]);
-
-  for (const doc of [...byAuthUserId, ...byEmail]) {
-    const profileId = safeString(doc.$id || doc.id);
-    const linkedAuthUserId = safeString(doc.authUserId);
-    if (profileId) ids.add(profileId);
-    if (linkedAuthUserId) ids.add(linkedAuthUserId);
-  }
-
-  return [...ids];
-}
-
-async function resolveStudentIdCandidates(studentId: string): Promise<string[]> {
-  const ids = new Set<string>([studentId]);
-
-  try {
-    const directDoc = await getDocument(COLLECTIONS.USERS, studentId);
-    const linkedAuthUserId = safeString(directDoc?.authUserId);
-    if (linkedAuthUserId) ids.add(linkedAuthUserId);
-  } catch { }
-
-  const identity = await getCurrentAuthIdentity();
-  if (!identity || identity.id !== studentId) return [...ids];
-
-  const [byAuthUserId, byEmail] = await Promise.all([
-    listDocuments(COLLECTIONS.USERS, [Query.equal("authUserId", identity.id), Query.limit(20)]),
-    identity.email
-      ? listDocuments(COLLECTIONS.USERS, [Query.equal("email", identity.email), Query.limit(20)])
-      : Promise.resolve([] as any[]),
-  ]);
-
-  for (const doc of [...byAuthUserId, ...byEmail]) {
-    const userDocId = safeString(doc.$id || doc.id);
-    const linkedAuthUserId = safeString(doc.authUserId);
-    if (userDocId) ids.add(userDocId);
-    if (linkedAuthUserId) ids.add(linkedAuthUserId);
-  }
-
-  return [...ids];
-}
 
 function mapReviewDoc(doc: any): Review {
   return {
@@ -662,6 +739,7 @@ function mapLessonDoc(doc: any) {
     id: doc.$id || doc.id,
     student_id: doc.studentId || doc.student_id || "",
     tutor_id: doc.tutorId || doc.tutor_id || "",
+    tutor_auth_user_id: doc.tutorAuthUserId || doc.tutor_auth_user_id || "",
     subject: doc.subject || "",
     academic_level: doc.academicLevel || doc.academic_level || "",
     starts_at: doc.startsAt || doc.starts_at || "",
@@ -695,6 +773,18 @@ function asArray(value: unknown): string[] {
   return [];
 }
 
+function supportedAcademicLevels(value: unknown): string[] {
+  const normalized: (string | null)[] = asArray(value).map((level) => {
+    const key = level.trim().toLowerCase().replace(/[^a-z]/g, "");
+    if (["igcse", "gcse"].includes(key)) return "IGCSE";
+    if (["alevel", "alevels", "asalevel", "asalevels", "aslevel"].includes(key)) return "A-Level";
+    if (key === "university") return "University";
+    return null;
+  });
+
+  return Array.from(new Set(normalized.filter((level): level is string => level !== null)));
+}
+
 function asObject<T extends Record<string, any>>(value: unknown, fallback: T): T {
   if (value && typeof value === "object" && !Array.isArray(value)) return value as T;
   if (typeof value === "string" && value.trim()) {
@@ -715,80 +805,473 @@ function parseJson(value: unknown) {
   return value;
 }
 
+// ---------------------------------------------------------------------------
+// Exported typed interfaces — used by route files for useState type annotations
+// ---------------------------------------------------------------------------
+
+export interface AppNotification {
+  id: string;
+  user_id?: string;
+  type?: string;
+  title: string;
+  body: string;
+  link?: string;
+  is_read: boolean;
+  is_deleted?: boolean;
+  created_at: string;
+  [key: string]: unknown;
+}
+
+export interface Advertisement {
+  id: string;
+  $id?: string;
+  title?: string;
+  description?: string;
+  body?: string;
+  monthly_price?: number;
+  monthlyPrice?: number;
+  price?: number;
+  teaching_format?: string;
+  teachingFormat?: string;
+  advertisement_status?: string;
+  status?: string;
+  is_active?: boolean;
+  isActive?: boolean;
+  isDeleted?: boolean;
+  isFeatured?: boolean;
+  tutorId?: string;
+  tutor_id?: string;
+  tutor?: Record<string, unknown>;
+  createdBy?: string;
+  subject?: string;
+  level?: string;
+  [key: string]: unknown;
+}
+
+export interface TutorApplication {
+  id: string;
+  $id?: string;
+  $createdAt?: string;
+  full_name?: string;
+  fullName?: string;
+  email?: string;
+  Email_address?: string;
+  phone?: string;
+  phoneNumber?: string;
+  subjects?: string[];
+  subjectName?: string;
+  subject_name?: string;
+  subjectCode?: string;
+  subject_code?: string;
+  levels?: string[];
+  teachingLevel?: string;
+  teaching_level?: string;
+  teachingFormat?: string;
+  teaching_format?: string;
+  examBoard?: string;
+  exam_board?: string;
+  examResultSummary?: string;
+  exam_result_summary?: string;
+  teachingExperience?: string;
+  cover_letter?: string;
+  headline?: string;
+  highestQualification?: string;
+  highest_qualification?: string;
+  highestQualificationLink?: string;
+  qualification_link?: string;
+  highestQualificationFileId?: string;
+  highest_qualification_file_id?: string;
+  highestQualificationFileName?: string;
+  highest_qualification_file_name?: string;
+  highestQualificationFileUrl?: string;
+  highest_qualification_file_url?: string;
+  resultDocumentLink?: string;
+  result_document_link?: string;
+  resultDocumentFileId?: string;
+  result_document_file_id?: string;
+  resultDocumentFileName?: string;
+  result_document_file_name?: string;
+  resultDocumentFileUrl?: string;
+  result_document_file_url?: string;
+  oneOnOneRateUsd?: number;
+  hourlyRate?: number;
+  groupRateUsd?: number;
+  maxGroupStudents?: number;
+  weeklyClassesPerStudent?: number;
+  classDurationMinutes?: number;
+  yearsExperience?: number;
+  years_experience?: number;
+  languages?: string[];
+  languagesSpoken?: string;
+  languagesFluent?: string;
+  discordUsername?: string;
+  discord_username?: string;
+  instagramHandle?: string;
+  instagram_handle?: string;
+  dateOfBirth?: string;
+  date_of_birth?: string;
+  countryOfResidence?: string;
+  country_of_residence?: string;
+  availability?: string;
+  videoLink?: string;
+  testimonial?: string;
+  internalNotes?: string;
+  internal_notes?: string;
+  applicantUserId?: string;
+  applicant_user_id?: string;
+  identityVerified?: boolean;
+  status?: string;
+  created_at?: string;
+  createdAt?: string;
+  [key: string]: unknown;
+}
+
+export interface RecruitmentApplication {
+  id: string;
+  $id?: string;
+  $createdAt?: string;
+  full_name?: string;
+  Full_name?: string;
+  fullName?: string;
+  email?: string;
+  Email_address?: string;
+  phone?: string;
+  phoneNumber?: string;
+  discord_username?: string;
+  Discord_username?: string;
+  instagram_handle?: string;
+  Instagram_handle?: string;
+  country_of_residence?: string;
+  Country_of_residence?: string;
+  current_education_level?: string;
+  Current_education_level?: string;
+  languages_fluent_in?: string;
+  Languages_fluent_in?: string;
+  languages?: string[];
+  role_applied_for?: string;
+  Role_you_want_to_apply_for?: string;
+  reason_to_apply?: string;
+  Reason_to_apply?: string;
+  experience?: string;
+  Experience?: string;
+  why_good_fit?: string;
+  Why_good_fit?: string;
+  cover_letter?: string;
+  hoursPerWeek?: string | number;
+  projectLinks?: string;
+  internalNotes?: string;
+  internal_notes?: string;
+  applicantUserId?: string;
+  applicant_user_id?: string;
+  status?: string;
+  created_at?: string;
+  createdAt?: string;
+  [key: string]: unknown;
+}
+
+export interface Page {
+  id: string;
+  title?: string;
+  slug?: string;
+  status?: string;
+  content?: string;
+  seo_title?: string;
+  seo_description?: string;
+  updated_at?: string;
+  [key: string]: unknown;
+}
+
+export interface LessonRecord {
+  id: string;
+  starts_at?: string;
+  ends_at?: string;
+  status?: string;
+  subject?: string;
+  academic_level?: string;
+  student_id?: string;
+  tutor_id?: string;
+  notes?: string;
+  is_deleted?: boolean;
+  student?: Record<string, unknown>;
+  tutor?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface ReviewRecord {
+  id: string;
+  rating?: number;
+  comment?: string;
+  status?: string;
+  created_at?: string;
+  student_name?: string;
+  tutor_response?: string;
+  authorName?: string;
+  title?: string;
+  body?: string;
+  tutorId?: string;
+  tutor_id?: string;
+  [key: string]: unknown;
+}
+
+export interface UserRecord {
+  id: string;
+  $id?: string;
+  userId?: string;
+  authUserId?: string;
+  email?: string;
+  displayName?: string;
+  name?: string;
+  role?: UserRole;
+  avatar_url?: string;
+  active?: boolean;
+  discordId?: string | null;
+  [key: string]: unknown;
+}
+
+export type BookingStatus =
+  | 'pending_tutor'
+  | 'awaiting_payment'
+  | 'verifying_receipt'
+  | 'confirmed'
+  | 'declined';
+
+export interface Booking {
+  id: string;
+  studentId: string;
+  tutorId: string;
+  tutorAuthUserId: string;
+  tutorName: string;
+  studentName: string;
+  requestedAt: string;           // ISO string
+  preferredDate: string;         // ISO date string
+  preferredTime: string;         // "HH:MM"
+  coverNote: string;
+  status: BookingStatus;
+  referenceCode: string;         // "ALV-XXXX-XXXX"
+  receiptUrl: string | null;
+  receiptPath: string | null;
+  receiptUploadedAt: string | null;  // ISO string | null
+  adminNote: string | null;
+  confirmedAt: string | null;    // ISO string | null
+  meetingRoomUrl: string | null;
+  isDeleted: boolean;
+  // Payment & tenant fields
+  classQty: number | null;
+  classRateSAR: number | null;
+  platformFeesSAR: number;
+  discountSAR: number;
+  totalAmountSAR: number | null;
+  tenant: "main" | "effat";
+  geminiVerification: {
+    extractedAmount: number;
+    referenceNumber: string;
+    transactionDate: string;
+    recipientMatch: boolean;
+    confidenceStatus: "100% Match" | "Partial Match" | "No Match" | "Unable to Extract";
+    rawJson: string;
+    analyzedAt: string;
+    documentStatus: "receipt" | "not_receipt" | "unreadable";
+  } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Payment
+// ---------------------------------------------------------------------------
+
+export interface Payment {
+  id: string;
+  bookingId: string;
+  studentId: string;
+  studentName: string;
+  tenant: "main" | "effat";
+  source: string;
+  lineItems: Array<{
+    description: string;
+    accountId: string;
+    quantity: number;
+    rateSAR: number;
+    amountSAR: number;
+  }>;
+  subtotalSAR: number;
+  discountSAR: number;
+  platformFeesSAR: number;
+  totalSAR: number;
+  tutorId: string;
+  tutorName: string;
+  commissionRatePct: number;
+  tutorPayoutSAR: number;
+  stcPayReference: string;
+  receiptUrl: string;
+  zohoContactId: string;
+  zohoInvoiceId: string;
+  zohoPaymentId: string;
+  status: "pending" | "approved" | "rejected" | "zoho_synced" | "zoho_error";
+  zohoError: string | null;
+  createdAt: string;
+  approvedAt: string | null;
+  zohoSyncedAt: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Booking helpers
+// ---------------------------------------------------------------------------
+
+function generateBookingRef(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no ambiguous chars
+  const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  return `ALV-${seg()}-${seg()}`;
+}
+
+async function shouldSendBookingEmail(userId: string): Promise<boolean> {
+  try {
+    const prefs = await getDocument(COLLECTIONS.NOTIFICATION_PREFERENCES, userId);
+    return (prefs?.bookingEmails ?? true) && (prefs?.emailNotifications ?? true);
+  } catch {
+    return true;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Identity-mapping helpers — resolve auth-UID mismatches between Firestore
+// document IDs and the Firebase Auth UID stored in the authUserId field.
+// ---------------------------------------------------------------------------
+
+async function getCurrentAuthIdentity(): Promise<{ id: string; email: string } | null> {
+  try {
+    const user = await getCurrentUser();
+    if (!user) return null;
+    return { id: user.id, email: user.email ?? "" };
+  } catch { return null; }
+}
+
+async function resolveTutorIdCandidates(tutorId: string): Promise<string[]> {
+  const ids = new Set<string>([tutorId]);
+  try {
+    const directDoc = await getDocument(COLLECTIONS.TUTOR_PROFILES, tutorId);
+    const linkedAuthUserId = safeString(directDoc?.authUserId);
+    if (linkedAuthUserId) ids.add(linkedAuthUserId);
+  } catch { }
+  const identity = await getCurrentAuthIdentity();
+  if (!identity || identity.id !== tutorId) return [...ids];
+  const [byAuthUserId, byEmail] = await Promise.all([
+    listDocuments(COLLECTIONS.TUTOR_PROFILES, [Query.equal("authUserId", identity.id), Query.limit(20)]),
+    identity.email
+      ? listDocuments(COLLECTIONS.TUTOR_PROFILES, [Query.equal("contactEmail", identity.email), Query.limit(20)])
+      : Promise.resolve([]),
+  ]);
+  for (const doc of [...byAuthUserId, ...byEmail]) {
+    ids.add(safeString(doc.id || doc.$id));
+    const linked = safeString(doc.authUserId);
+    if (linked) ids.add(linked);
+  }
+  return [...ids];
+}
+
+async function assertTutorProfileIdentity(
+  tutorProfileId: string,
+  tutorAuthUserId: string,
+): Promise<void> {
+  if (!tutorProfileId || !tutorAuthUserId) {
+    throw new Error("Select a tutor profile linked to a Firebase account.");
+  }
+
+  const profile = await getDocument(COLLECTIONS.TUTOR_PROFILES, tutorProfileId);
+  if (safeString(profile?.authUserId) !== tutorAuthUserId) {
+    throw new Error("The selected tutor profile is not linked to that account.");
+  }
+}
+
+async function resolveStudentIdCandidates(studentId: string): Promise<string[]> {
+  const ids = new Set<string>([studentId]);
+  try {
+    const directDoc = await getDocument(COLLECTIONS.USERS, studentId);
+    const linkedAuthUserId = safeString(directDoc?.authUserId);
+    if (linkedAuthUserId) ids.add(linkedAuthUserId);
+  } catch { }
+  const identity = await getCurrentAuthIdentity();
+  if (!identity || identity.id !== studentId) return [...ids];
+  const [byAuthUserId, byEmail] = await Promise.all([
+    listDocuments(COLLECTIONS.USERS, [Query.equal("authUserId", identity.id), Query.limit(20)]),
+    identity.email
+      ? listDocuments(COLLECTIONS.USERS, [Query.equal("email", identity.email), Query.limit(20)])
+      : Promise.resolve([]),
+  ]);
+  for (const doc of [...byAuthUserId, ...byEmail]) {
+    ids.add(safeString(doc.id || doc.$id));
+    const linked = safeString(doc.authUserId);
+    if (linked) ids.add(linked);
+  }
+  return [...ids];
+}
+
 export const DataStore = {
   saveUserRecord: async (user: {
     id: string;
     email?: string;
     displayName?: string;
-    role?: string;
+    role?: UserRole;
   }) => {
     const existing = await DataStore.getUserRecord(user.id);
 
     await upsertDocument(COLLECTIONS.USERS, user.id, {
       authUserId: user.id,
-      email: safeString(user.email, existing?.email ?? `${user.id}@tutorslink.local`),
+      email: safeString(
+        user.email,
+        existing?.email ?? `${user.id}@tutorslink.local`
+      ),
       displayName: safeString(
         user.displayName,
-        existing?.displayName ?? user.email?.split("@")[0] ?? "Alvey User",
+        existing?.displayName ??
+        user.email?.split("@")[0] ??
+        "Alvey User"
       ),
 
       // KEEP THE EXISTING ROLE
-      role: existing?.role ?? safeString(user.role, "student"),
+      role: existing?.role ?? safeString(user.role, "guest"),
 
       discordId: existing?.discordId ?? null,
       active: existing?.active ?? true,
+
+      // Email subscription defaults — only set on first create (existing values preserved)
+      emailSubscriptions: existing?.emailSubscriptions ?? {
+        newsletter: false,
+        lessonReminders: true,
+        announcements: true,
+      },
     });
   },
   getUserRecord: async (userId: string): Promise<any | null> => {
-    const candidates = await resolveStudentIdCandidates(userId);
-
-    for (const candidateId of candidates) {
-      try {
-        const doc = await getDocument(COLLECTIONS.USERS, candidateId);
-        if (doc) return doc;
-      } catch { }
+    try {
+      return await getDocument(COLLECTIONS.USERS, userId);
+    } catch {
+      return null;
     }
-
-    return null;
   },
 
   // --- TUTORS ---
   getTutors: async (): Promise<Tutor[]> => {
     try {
-      const docs = await listDocuments(COLLECTIONS.TUTOR_PROFILES, [Query.equal("active", true)]);
+      const docs = await listDocuments(
+        COLLECTIONS.TUTOR_PROFILES,
+        [Query.equal("active", true)]
+      );
 
-      console.log("APPWRITE TUTOR DOCS:", docs);
-      console.log("APPWRITE TUTOR COUNT:", docs.length);
+      console.log("FIRESTORE TUTOR DOCS:", docs);
+      console.log("FIRESTORE TUTOR COUNT:", docs.length);
 
       return docs.map(mapTutorDoc);
     } catch (error) {
-      console.error("FAILED TO LOAD TUTORS FROM APPWRITE:", error);
+      console.error("FAILED TO LOAD TUTORS FROM FIRESTORE:", error);
 
       return getLocal<Tutor[]>(KEYS.TUTORS, defaultTutors);
     }
   },
 
+
+
   getTutorById: async (id: string): Promise<Tutor | null> => {
-    const aliases = await resolveTutorIdCandidates(id);
     const tutors = await DataStore.getTutors();
-    return tutors.find((t) => aliases.includes(t.id)) || null;
-  },
-
-  getTutorByUserId: async (userId: string): Promise<Tutor | null> => {
-    try {
-      const docs = await listDocuments(COLLECTIONS.TUTOR_PROFILES, [
-        Query.equal("authUserId", userId),
-        Query.equal("active", true),
-        Query.limit(1),
-      ]);
-
-      if (!docs.length) return null;
-
-      return mapTutorDoc(docs[0]);
-    } catch (error) {
-      console.error("FAILED TO LOAD TUTOR BY USER ID:", error);
-      return null;
-    }
+    return tutors.find((t) => t.id === id) || null;
   },
 
   /**
@@ -797,18 +1280,87 @@ export const DataStore = {
    */
   getTutorBySlug: async (slug: string): Promise<Tutor | null> => {
     const tutors = await DataStore.getTutors();
-    return tutors.find((t) => t.slug === slug) || tutors.find((t) => t.id === slug) || null;
+    return (
+      tutors.find((t) => t.slug === slug) ||
+      tutors.find((t) => t.id === slug) ||
+      null
+    );
   },
 
+  /**
+   * Look up a tutor by their Firebase Auth UID (stored in authUserId field).
+   * Never treats a profile document ID as an Auth UID. Legacy profiles need an
+   * explicit verified authUserId mapping before they resolve here.
+   */
+  getTutorByUserId: async (uid: string): Promise<Tutor | null> => {
+    if (!uid) return null;
+    try {
+      const docs = await listDocuments(COLLECTIONS.TUTOR_PROFILES, [
+        Query.equal("authUserId", uid),
+        Query.equal("active", true),
+        Query.limit(1),
+      ]);
+      if (docs.length > 0) {
+        const tutor = mapTutorDoc(docs[0]);
+        return tutor.authUserId === uid ? tutor : null;
+      }
+    } catch { /* fall through */ }
+    return null;
+  },
+
+  /** Look up an existing tutor profile by its verified Auth UID, including inactive profiles. */
+  getTutorProfileByUserId: async (uid: string): Promise<Tutor | null> => {
+    if (!uid) return null;
+    let docs: any[] = [];
+    try {
+      docs = await listDocuments(COLLECTIONS.TUTOR_PROFILES, [
+        Query.equal("authUserId", uid),
+        Query.limit(2),
+      ]);
+    } catch { /* no verified profile mapping */ }
+    if (!docs?.length) return null;
+    if (docs.length > 1) {
+      throw new Error("More than one tutor profile is linked to this account. Resolve the duplicate mapping before approval.");
+    }
+    const tutor = mapTutorDoc(docs[0]);
+    return tutor.authUserId === uid ? tutor : null;
+  },
+
+  getTutorProfileById: async (profileId: string): Promise<Tutor | null> => {
+    if (!profileId) return null;
+    const profile = await getDocument(COLLECTIONS.TUTOR_PROFILES, profileId);
+    return profile ? mapTutorDoc(profile) : null;
+  },
+
+
+
   saveTutor: async (tutor: Tutor): Promise<void> => {
+    const existingProfileSnapshot = await getDoc(
+      doc(db, COLLECTIONS.TUTOR_PROFILES, tutor.id),
+    );
+    const existingProfile = existingProfileSnapshot.exists()
+      ? existingProfileSnapshot.data()
+      : null;
+    const existingAuthUserId = safeString(existingProfile?.authUserId);
+    const requestedAuthUserId = safeString(tutor.authUserId);
+
+    if (
+      existingAuthUserId &&
+      requestedAuthUserId &&
+      existingAuthUserId !== requestedAuthUserId
+    ) {
+      throw new Error("A tutor profile cannot be reassigned to another account.");
+    }
+
+    const verifiedAuthUserId = existingAuthUserId || requestedAuthUserId;
     const payload = {
-      slug: nameToSlug(tutor.name) || tutor.id,
+      slug: safeString(existingProfile?.slug) || nameToSlug(tutor.name) || tutor.id,
       displayName: tutor.name,
+      ...(verifiedAuthUserId ? { authUserId: verifiedAuthUserId } : {}),
       phone: tutor.phone ?? null,
       discordUsername: tutor.discordUsername ?? null,
       dateOfBirth: tutor.dateOfBirth ?? null,
       countryOfResidence: tutor.countryOfResidence ?? null,
-      authUserId: tutor.authUserId ?? null,
 
       // Profile
       headline: tutor.headline,
@@ -829,75 +1381,104 @@ export const DataStore = {
       levels: tutor.levels ?? [],
 
       // Qualification
-      highestQualification: tutor.highestQualification ?? null,
+      highestQualification:
+        tutor.highestQualification ?? null,
 
-      highestQualificationLink: tutor.highestQualificationLink ?? null,
+      highestQualificationLink:
+        tutor.highestQualificationLink ?? null,
 
-      highestQualificationFileId: tutor.highestQualificationFileId ?? null,
+      highestQualificationFileId:
+        tutor.highestQualificationFileId ?? null,
 
-      highestQualificationFileName: tutor.highestQualificationFileName ?? null,
+      highestQualificationFileName:
+        tutor.highestQualificationFileName ?? null,
 
-      highestQualificationFileUrl: tutor.highestQualificationFileUrl?.trim()
-        ? tutor.highestQualificationFileUrl.trim()
-        : undefined,
+      highestQualificationFileUrl:
+        tutor.highestQualificationFileUrl?.trim() || null,
 
-      examBoard: tutor.examBoard ?? null,
+      examBoard:
+        tutor.examBoard ?? null,
 
-      examResultSummary: tutor.examResultSummary ?? null,
+      examResultSummary:
+        tutor.examResultSummary ?? null,
 
-      resultDocumentLink: tutor.resultDocumentLink?.trim()
-        ? tutor.resultDocumentLink.trim()
-        : undefined,
+      resultDocumentLink:
+        tutor.resultDocumentLink?.trim() || null,
 
-      resultDocumentFileId: tutor.resultDocumentFileId ?? null,
+      resultDocumentFileId:
+        tutor.resultDocumentFileId ?? null,
 
-      resultDocumentFileName: tutor.resultDocumentFileName ?? null,
+      resultDocumentFileName:
+        tutor.resultDocumentFileName ?? null,
 
-      resultDocumentFileUrl: tutor.resultDocumentFileUrl?.trim()
-        ? tutor.resultDocumentFileUrl.trim()
-        : undefined,
+      resultDocumentFileUrl:
+        tutor.resultDocumentFileUrl?.trim() || null,
 
-      teachingExperience: tutor.teachingExperience ?? null,
+      teachingExperience:
+        tutor.teachingExperience ?? null,
 
-      teachingFormat: tutor.teachingFormat ?? "online",
+      teachingFormat:
+        tutor.teachingFormat ?? "online",
 
       // Pricing
-      oneOnOneRateUsd: tutor.oneOnOneRateUsd ?? tutor.hourly_rate ?? 0,
+      oneOnOneRateUsd:
+        tutor.oneOnOneRateUsd ??
+        tutor.hourly_rate ??
+        0,
 
-      groupRateUsd: tutor.groupRateUsd ?? 0,
+      groupRateUsd:
+        tutor.groupRateUsd ?? 0,
 
-      maxGroupStudents: tutor.maxGroupStudents ?? 1,
+      maxGroupStudents:
+        tutor.maxGroupStudents ?? 1,
 
-      weeklyClassesPerStudent: tutor.weeklyClassesPerStudent ?? 1,
+      weeklyClassesPerStudent:
+        tutor.weeklyClassesPerStudent ?? 1,
 
-      classDurationMinutes: tutor.classDurationMinutes ?? 60,
+      classDurationMinutes:
+        tutor.classDurationMinutes ?? 60,
 
       // Extra profile
-      videoLink: tutor.videoLink?.trim() ? tutor.videoLink.trim() : undefined,
+      videoLink:
+        tutor.videoLink?.trim() || null,
 
-      instagramHandle: tutor.instagramHandle ?? null,
+      instagramHandle:
+        tutor.instagramHandle ?? null,
 
-      testimonial: tutor.testimonial ?? null,
+      testimonial:
+        tutor.testimonial ?? null,
 
-      responseTime: tutor.responseTime ?? "Within 24 hours",
+      responseTime:
+        tutor.responseTime ?? "Within 24 hours",
 
-      availability: tutor.availability ?? "",
+      availability:
+        tutor.availability ?? "",
 
       // Status
-      publicBadges: tutor.is_verified ? ["Verified"] : [],
+      publicBadges:
+        tutor.is_verified ? ["Verified"] : [],
 
-      featured: tutor.is_featured ?? false,
+      featured:
+        tutor.is_featured ?? false,
 
-      verified: tutor.is_verified ?? false,
+      verified:
+        tutor.is_verified ?? false,
 
-      active: tutor.is_active ?? true,
+      active:
+        tutor.is_active ?? true,
     };
 
-    await upsertDocument(COLLECTIONS.TUTOR_PROFILES, tutor.id, payload);
+    await upsertDocument(
+      COLLECTIONS.TUTOR_PROFILES,
+      tutor.id,
+      payload
+    );
 
     const tutors = await DataStore.getTutors();
 
-    const idx = tutors.findIndex((t) => t.id === tutor.id);
+    const idx = tutors.findIndex(
+      (t) => t.id === tutor.id
+    );
 
     if (idx !== -1) {
       tutors[idx] = tutor;
@@ -908,42 +1489,91 @@ export const DataStore = {
     setLocal(KEYS.TUTORS, tutors);
   },
 
-  updateTutorProfile: async (tutor: Partial<Tutor> & { id: string }): Promise<void> => {
-    const existing = (await DataStore.getAllTutors()).find((t) => t.id === tutor.id);
+
+  updateTutorProfile: async (
+    tutor: Partial<Tutor> & { id: string }
+  ): Promise<void> => {
+    const existing = (await DataStore.getAllTutors()).find(
+      (t) => t.id === tutor.id
+    );
 
     const merged: Tutor = {
       id: tutor.id,
 
-      name: tutor.name ?? existing?.name ?? "Certified Tutor",
+      name:
+        tutor.name ??
+        existing?.name ??
+        "Certified Tutor",
 
-      avatar_url: tutor.avatar_url ?? existing?.avatar_url ?? avatarFor(tutor.name || "Tutor"),
+      avatar_url:
+        tutor.avatar_url ??
+        existing?.avatar_url ??
+        avatarFor(tutor.name || "Tutor"),
 
-      headline: tutor.headline ?? existing?.headline ?? "Alvey Educator",
+      headline:
+        tutor.headline ??
+        existing?.headline ??
+        "Alvey Educator",
 
-      about: tutor.about ?? existing?.about ?? "",
+      about:
+        tutor.about ??
+        existing?.about ??
+        "",
 
-      hourly_rate: tutor.hourly_rate ?? existing?.hourly_rate ?? 40,
+      hourly_rate:
+        tutor.hourly_rate ??
+        existing?.hourly_rate ??
+        40,
 
-      rating_avg: tutor.rating_avg ?? existing?.rating_avg ?? 5,
+      rating_avg:
+        tutor.rating_avg ??
+        existing?.rating_avg ??
+        5,
 
-      rating_count: tutor.rating_count ?? existing?.rating_count ?? 0,
+      rating_count:
+        tutor.rating_count ??
+        existing?.rating_count ??
+        0,
 
-      years_experience: tutor.years_experience ?? existing?.years_experience ?? 0,
+      years_experience:
+        tutor.years_experience ??
+        existing?.years_experience ??
+        0,
 
-      languages: tutor.languages ?? existing?.languages ?? ["English"],
+      languages:
+        tutor.languages ??
+        existing?.languages ??
+        ["English"],
 
-      subjects: tutor.subjects ?? existing?.subjects ?? [],
+      subjects:
+        tutor.subjects ??
+        existing?.subjects ??
+        [],
 
-      levels: tutor.levels ?? existing?.levels ?? [],
+      levels:
+        tutor.levels ??
+        existing?.levels ??
+        [],
 
-      is_featured: tutor.is_featured ?? existing?.is_featured ?? false,
+      is_featured:
+        tutor.is_featured ??
+        existing?.is_featured ??
+        false,
 
-      is_verified: tutor.is_verified ?? existing?.is_verified ?? false,
+      is_verified:
+        tutor.is_verified ??
+        existing?.is_verified ??
+        false,
 
-      slug: tutor.slug ?? existing?.slug ?? tutor.id,
+      slug:
+        tutor.slug ??
+        existing?.slug ??
+        tutor.id,
 
       availability:
-        tutor.availability ?? existing?.availability ?? "Flexible schedule (contact us)",
+        tutor.availability ??
+        existing?.availability ??
+        "Flexible schedule (contact us)",
     };
 
     const payload = {
@@ -951,149 +1581,256 @@ export const DataStore = {
       // Public profile
       // ─────────────────────────────────────────────
 
-      slug: tutor.slug ?? existing?.slug ?? merged.id,
+      slug:
+        tutor.slug ??
+        existing?.slug ??
+        merged.id,
 
-      displayName: merged.name,
+      displayName:
+        merged.name,
 
-      headline: merged.headline,
+      headline:
+        merged.headline,
 
-      shortBio: merged.about.slice(0, 240),
+      shortBio:
+        merged.about.slice(0, 240),
 
-      fullBio: merged.about,
+      fullBio:
+        merged.about,
 
-      avatarInitials: initials(merged.name),
+      avatarInitials:
+        initials(merged.name),
 
-      avatarUrl: merged.avatar_url || null,
+      avatarUrl:
+        merged.avatar_url || null,
 
-      education: [],
+      education:
+        [],
 
-      subjects: merged.subjects,
+      subjects:
+        merged.subjects,
 
-      levels: merged.levels,
+      levels:
+        merged.levels,
 
-      languages: merged.languages,
+      languages:
+        merged.languages,
 
-      publicBadges: merged.is_verified ? ["Verified"] : [],
+      publicBadges:
+        merged.is_verified
+          ? ["Verified"]
+          : [],
 
-      responseTime: tutor.responseTime ?? existing?.responseTime ?? "Within 24 hours",
+      responseTime:
+        tutor.responseTime ??
+        existing?.responseTime ??
+        "Within 24 hours",
 
-      availability: merged.availability,
+      availability:
+        merged.availability,
 
       // ─────────────────────────────────────────────
       // Contact
       // ─────────────────────────────────────────────
 
-      contactEmail: tutor.email ?? existing?.email ?? null,
-
-      authUserId:
-        (tutor as Tutor & { authUserId?: string | null }).authUserId ??
-        existing?.authUserId ??
+      contactEmail:
+        tutor.email ??
+        existing?.email ??
         null,
 
-      contactUrl: tutor.contactUrl ?? existing?.contactUrl ?? null,
+      contactUrl:
+        tutor.contactUrl ??
+        existing?.contactUrl ??
+        null,
 
-      inquiryUrl: tutor.inquiryUrl ?? existing?.inquiryUrl ?? null,
+      inquiryUrl:
+        tutor.inquiryUrl ??
+        existing?.inquiryUrl ??
+        null,
 
-      phone: tutor.phone ?? existing?.phone ?? null,
+      phone:
+        tutor.phone ??
+        existing?.phone ??
+        null,
 
-      discordUsername: tutor.discordUsername ?? existing?.discordUsername ?? null,
+      discordUsername:
+        tutor.discordUsername ??
+        existing?.discordUsername ??
+        null,
 
-      countryOfResidence: tutor.countryOfResidence ?? existing?.countryOfResidence ?? null,
+      countryOfResidence:
+        tutor.countryOfResidence ??
+        existing?.countryOfResidence ??
+        null,
 
       // ─────────────────────────────────────────────
       // Personal
       // ─────────────────────────────────────────────
 
-      dateOfBirth: tutor.dateOfBirth ?? existing?.dateOfBirth ?? null,
+      dateOfBirth:
+        tutor.dateOfBirth ??
+        existing?.dateOfBirth ??
+        null,
 
       // ─────────────────────────────────────────────
       // Qualifications
       // ─────────────────────────────────────────────
 
-      highestQualification: tutor.highestQualification ?? existing?.highestQualification ?? null,
+      highestQualification:
+        tutor.highestQualification ??
+        existing?.highestQualification ??
+        null,
 
       highestQualificationLink:
-        tutor.highestQualificationLink ?? existing?.highestQualificationLink ?? null,
+        tutor.highestQualificationLink ??
+        existing?.highestQualificationLink ??
+        null,
 
       highestQualificationFileId:
-        tutor.highestQualificationFileId ?? existing?.highestQualificationFileId ?? null,
+        tutor.highestQualificationFileId ??
+        existing?.highestQualificationFileId ??
+        null,
 
       highestQualificationFileName:
-        tutor.highestQualificationFileName ?? existing?.highestQualificationFileName ?? null,
+        tutor.highestQualificationFileName ??
+        existing?.highestQualificationFileName ??
+        null,
 
       highestQualificationFileUrl:
-        tutor.highestQualificationFileUrl ?? existing?.highestQualificationFileUrl ?? null,
+        tutor.highestQualificationFileUrl ??
+        existing?.highestQualificationFileUrl ??
+        null,
 
-      examBoard: tutor.examBoard ?? existing?.examBoard ?? null,
+      examBoard:
+        tutor.examBoard ??
+        existing?.examBoard ??
+        null,
 
-      examResultSummary: tutor.examResultSummary ?? existing?.examResultSummary ?? null,
+      examResultSummary:
+        tutor.examResultSummary ??
+        existing?.examResultSummary ??
+        null,
 
-      resultDocumentLink: tutor.resultDocumentLink ?? existing?.resultDocumentLink ?? null,
+      resultDocumentLink:
+        tutor.resultDocumentLink ??
+        existing?.resultDocumentLink ??
+        null,
 
-      resultDocumentFileId: tutor.resultDocumentFileId ?? existing?.resultDocumentFileId ?? null,
+      resultDocumentFileId:
+        tutor.resultDocumentFileId ??
+        existing?.resultDocumentFileId ??
+        null,
 
       resultDocumentFileName:
-        tutor.resultDocumentFileName ?? existing?.resultDocumentFileName ?? null,
+        tutor.resultDocumentFileName ??
+        existing?.resultDocumentFileName ??
+        null,
 
-      resultDocumentFileUrl: tutor.resultDocumentFileUrl ?? existing?.resultDocumentFileUrl ?? null,
+      resultDocumentFileUrl:
+        tutor.resultDocumentFileUrl ??
+        existing?.resultDocumentFileUrl ??
+        null,
 
       // ─────────────────────────────────────────────
       // Teaching
       // ─────────────────────────────────────────────
 
-      teachingExperience: tutor.teachingExperience ?? existing?.teachingExperience ?? null,
+      teachingExperience:
+        tutor.teachingExperience ??
+        existing?.teachingExperience ??
+        null,
 
-      teachingFormat: tutor.teachingFormat ?? existing?.teachingFormat ?? null,
+      teachingFormat:
+        tutor.teachingFormat ??
+        existing?.teachingFormat ??
+        null,
 
       // ─────────────────────────────────────────────
       // Pricing / scheduling
       // ─────────────────────────────────────────────
 
-      oneOnOneRateUsd: tutor.oneOnOneRateUsd ?? existing?.oneOnOneRateUsd ?? null,
+      oneOnOneRateUsd:
+        tutor.oneOnOneRateUsd ??
+        existing?.oneOnOneRateUsd ??
+        null,
 
-      groupRateUsd: tutor.groupRateUsd ?? existing?.groupRateUsd ?? null,
+      groupRateUsd:
+        tutor.groupRateUsd ??
+        existing?.groupRateUsd ??
+        null,
 
-      maxGroupStudents: tutor.maxGroupStudents ?? existing?.maxGroupStudents ?? null,
+      maxGroupStudents:
+        tutor.maxGroupStudents ??
+        existing?.maxGroupStudents ??
+        null,
 
       weeklyClassesPerStudent:
-        tutor.weeklyClassesPerStudent ?? existing?.weeklyClassesPerStudent ?? null,
+        tutor.weeklyClassesPerStudent ??
+        existing?.weeklyClassesPerStudent ??
+        null,
 
-      classDurationMinutes: tutor.classDurationMinutes ?? existing?.classDurationMinutes ?? null,
+      classDurationMinutes:
+        tutor.classDurationMinutes ??
+        existing?.classDurationMinutes ??
+        null,
 
       // ─────────────────────────────────────────────
       // Public/social
       // ─────────────────────────────────────────────
 
-      videoLink: tutor.videoLink ?? existing?.videoLink ?? null,
+      videoLink:
+        tutor.videoLink ??
+        existing?.videoLink ??
+        null,
 
-      instagramHandle: tutor.instagramHandle ?? existing?.instagramHandle ?? null,
+      instagramHandle:
+        tutor.instagramHandle ??
+        existing?.instagramHandle ??
+        null,
 
-      testimonial: tutor.testimonial ?? existing?.testimonial ?? null,
+      testimonial:
+        tutor.testimonial ??
+        existing?.testimonial ??
+        null,
 
       // ─────────────────────────────────────────────
       // Stats / admin state
       // ─────────────────────────────────────────────
 
-      rating: merged.rating_avg,
+      rating:
+        merged.rating_avg,
 
-      reviewCount: merged.rating_count,
+      reviewCount:
+        merged.rating_count,
 
-      hourlyRate: Math.round(merged.hourly_rate),
+      hourlyRate:
+        Math.round(merged.hourly_rate),
 
-      experienceYears: merged.years_experience,
+      experienceYears:
+        merged.years_experience,
 
-      featured: merged.is_featured,
+      featured:
+        merged.is_featured,
 
-      verified: merged.is_verified,
+      verified:
+        merged.is_verified,
 
-      active: existing?.is_active ?? true,
+      active:
+        existing?.is_active ??
+        true,
     };
 
-    await upsertDocument(COLLECTIONS.TUTOR_PROFILES, tutor.id, payload);
+    await upsertDocument(
+      COLLECTIONS.TUTOR_PROFILES,
+      tutor.id,
+      payload
+    );
 
     const tutors = await DataStore.getTutors();
 
-    const index = tutors.findIndex((t) => t.id === tutor.id);
+    const index = tutors.findIndex(
+      (t) => t.id === tutor.id
+    );
 
     if (index !== -1) {
       tutors[index] = merged;
@@ -1144,6 +1881,7 @@ export const DataStore = {
       subjects: subjectSet.size,
       rating: Number(rating.toFixed(1)),
     };
+
   },
 
   // --- SUBJECTS & LEVELS ---
@@ -1192,13 +1930,8 @@ export const DataStore = {
 
   getCredits: async (): Promise<Credit[]> => {
     try {
-      const response = await appwrite.databases.listDocuments({
-        databaseId: APPWRITE_DATABASE_ID,
-        collectionId: "credits",
-        queries: [Query.orderAsc("order")],
-      });
-
-      return response.documents.map((doc: any) => ({
+      const docs = await listDocuments("credits", ['orderAsc("order")']);
+      return docs.map((doc: any) => ({
         id: doc.$id,
         name: safeString(doc.name, "Unknown"),
         role: safeString(doc.role, ""),
@@ -1213,18 +1946,14 @@ export const DataStore = {
 
   getCreditById: async (id: string): Promise<Credit | null> => {
     try {
-      const doc = await appwrite.databases.getDocument({
-        databaseId: APPWRITE_DATABASE_ID,
-        collectionId: "credits",
-        documentId: id,
-      });
-
+      const docData = await getDocument("credits", id);
+      if (!docData) return null;
       return {
-        id: doc.$id,
-        name: safeString(doc.name, "Unknown"),
-        role: safeString(doc.role, ""),
-        contribution: safeString(doc.contribution, ""),
-        order: safeNumber(doc.order, 0),
+        id: docData.$id,
+        name: safeString(docData.name, "Unknown"),
+        role: safeString(docData.role, ""),
+        contribution: safeString(docData.contribution, ""),
+        order: safeNumber(docData.order, 0),
       };
     } catch (error) {
       console.error("Failed to load credit:", error);
@@ -1232,26 +1961,23 @@ export const DataStore = {
     }
   },
 
-  createCredit: async (credit: Omit<Credit, "id">): Promise<Credit | null> => {
+  createCredit: async (
+    credit: Omit<Credit, "id">,
+  ): Promise<Credit | null> => {
     try {
-      const doc = await appwrite.databases.createDocument({
-        databaseId: APPWRITE_DATABASE_ID,
-        collectionId: "credits",
-        documentId: ID.unique(),
-        data: {
-          name: credit.name,
-          role: credit.role,
-          contribution: credit.contribution,
-          order: credit.order,
-        },
+      const docData = await createDocument("credits", {
+        name: credit.name,
+        role: credit.role,
+        contribution: credit.contribution,
+        order: credit.order,
       });
 
       return {
-        id: doc.$id,
-        name: safeString(doc.name, "Unknown"),
-        role: safeString(doc.role, ""),
-        contribution: safeString(doc.contribution, ""),
-        order: safeNumber(doc.order, 0),
+        id: docData.$id,
+        name: safeString(docData.name, "Unknown"),
+        role: safeString(docData.role, ""),
+        contribution: safeString(docData.contribution, ""),
+        order: safeNumber(docData.order, 0),
       };
     } catch (error) {
       console.error("Failed to create credit:", error);
@@ -1259,28 +1985,24 @@ export const DataStore = {
     }
   },
 
-  updateCredit: async (id: string, credit: Partial<Omit<Credit, "id">>): Promise<Credit | null> => {
+  updateCredit: async (
+    id: string,
+    credit: Partial<Omit<Credit, "id">>,
+  ): Promise<Credit | null> => {
     try {
-      const doc = await appwrite.databases.updateDocument({
-        databaseId: APPWRITE_DATABASE_ID,
-        collectionId: "credits",
-        documentId: id,
-        data: {
-          ...(credit.name !== undefined && { name: credit.name }),
-          ...(credit.role !== undefined && { role: credit.role }),
-          ...(credit.contribution !== undefined && {
-            contribution: credit.contribution,
-          }),
-          ...(credit.order !== undefined && { order: credit.order }),
-        },
+      const docData = await upsertDocument("credits", id, {
+        ...(credit.name !== undefined && { name: credit.name }),
+        ...(credit.role !== undefined && { role: credit.role }),
+        ...(credit.contribution !== undefined && { contribution: credit.contribution }),
+        ...(credit.order !== undefined && { order: credit.order }),
       });
 
       return {
-        id: doc.$id,
-        name: safeString(doc.name, "Unknown"),
-        role: safeString(doc.role, ""),
-        contribution: safeString(doc.contribution, ""),
-        order: safeNumber(doc.order, 0),
+        id: docData.$id,
+        name: safeString(docData.name, "Unknown"),
+        role: safeString(docData.role, ""),
+        contribution: safeString(docData.contribution, ""),
+        order: safeNumber(docData.order, 0),
       };
     } catch (error) {
       console.error("Failed to update credit:", error);
@@ -1290,11 +2012,7 @@ export const DataStore = {
 
   deleteCredit: async (id: string): Promise<boolean> => {
     try {
-      await appwrite.databases.deleteDocument({
-        databaseId: APPWRITE_DATABASE_ID,
-        collectionId: "credits",
-        documentId: id,
-      });
+      await deleteDocument("credits", id);
 
       return true;
     } catch (error) {
@@ -1508,119 +2226,19 @@ export const DataStore = {
       list[idx].status = status;
       if (notes) list[idx].internal_notes = notes;
       setLocal(KEYS.APPLICATIONS, list);
-
-      if (status === "approved" && list[idx].applicant_user_id) {
-        const application = list[idx];
-        const userId = application.applicant_user_id;
-
-        await DataStore.assignUserRole(userId, "tutor");
-
-        await DataStore.saveTutor({
-          id: userId,
-          authUserId: userId,
-          slug: userId,
-
-          name: application.full_name || "Certified Tutor",
-
-          phone: (application.phoneNumber || application.phone || "") as string,
-
-          discordUsername: (application.discordUsername ||
-            application.discord_username ||
-            "") as string,
-
-          dateOfBirth: (application.dateOfBirth || application.date_of_birth || "") as string,
-
-          countryOfResidence: (application.countryOfResidence ||
-            application.country_of_residence ||
-            "") as string,
-
-          avatar_url: avatarFor(application.full_name || "Certified Tutor"),
-
-          headline: (application.headline as string) || "Professional Educator",
-
-          about: (application.teachingExperience ||
-            application.teaching_experience ||
-            application.cover_letter ||
-            "") as string,
-
-          highestQualification: (application.highestQualification ||
-            application.highest_qualification ||
-            "") as string,
-
-          highestQualificationLink: (application.highestQualificationLink ||
-            application.qualification_link ||
-            "") as string,
-
-          examBoard: (application.examBoard || application.exam_board || "") as string,
-
-          examResultSummary: (application.examResultSummary ||
-            application.exam_result_summary ||
-            "") as string,
-
-          teachingExperience: (application.teachingExperience ||
-            application.teaching_experience ||
-            application.cover_letter ||
-            "") as string,
-
-          teachingFormat: (application.teachingFormat ||
-            application.teaching_format ||
-            "online") as string,
-
-          oneOnOneRateUsd: Number(
-            application.oneOnOneRateUsd ?? application.hourlyRate ?? application.expected_rate ?? 0,
-          ),
-
-          groupRateUsd: Number(application.groupRateUsd ?? 0),
-
-          maxGroupStudents: Number(application.maxGroupStudents ?? 0),
-
-          weeklyClassesPerStudent: Number(application.weeklyClassesPerStudent ?? 0),
-
-          classDurationMinutes: Number(application.classDurationMinutes ?? 0),
-
-          videoLink: (application.videoLink || "") as string,
-
-          instagramHandle: (application.instagramHandle ||
-            application.instagram_handle ||
-            "") as string,
-
-          testimonial: (application.testimonial || "") as string,
-
-          responseTime: "Within 24 hours",
-
-          hourly_rate: Number(
-            application.oneOnOneRateUsd ??
-            application.hourlyRate ??
-            application.expected_rate ??
-            40,
-          ),
-
-          rating_avg: 5,
-          rating_count: 0,
-
-          years_experience: Number(
-            application.yearsExperience ?? application.years_experience ?? 0,
-          ),
-
-          languages: application.languages || application.languagesSpoken || [],
-
-          subjects:
-            application.subjects || (application.subjectName ? [application.subjectName] : []),
-
-          levels:
-            application.levels || (application.teachingLevel ? [application.teachingLevel] : []),
-
-          is_featured: false,
-          is_verified: true,
-          availability: "Available",
-        });
-      }
     }
 
     await upsertDocument(COLLECTIONS.TUTOR_APPLICATIONS, id, {
       status,
       internalNotes: notes || null,
       reviewedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+  },
+
+  updateTutorApplicationNotes: async (id: string, notes: string) => {
+    await updateDoc(doc(db, COLLECTIONS.TUTOR_APPLICATIONS, id), {
+      internalNotes: notes,
       updatedAt: new Date().toISOString(),
     });
   },
@@ -1711,43 +2329,69 @@ export const DataStore = {
   },
 
   // --- USER ROLES & PROFILES ---
-  getUserRoles: async (_userId: string): Promise<string[]> => {
+  getUserRoles: async (userId: string): Promise<string[]> => {
     try {
-      const { teams } = await appwrite.teams.list();
+      // Primary lookup: document ID should equal the Firebase Auth UID.
+      let userDoc = await getDocument(COLLECTIONS.USERS, userId);
 
-      console.log("USER TEAMS FULL:", JSON.stringify(teams, null, 2));
+      // Fallback: if no document found by ID, search by authUserId field.
+      // This handles legacy documents created with a mismatched document ID.
+      if (!userDoc) {
+        const results = await listDocuments(COLLECTIONS.USERS, [
+          Query.equal("authUserId", userId),
+          Query.limit(1),
+        ]);
+        if (results.length > 0) userDoc = results[0];
+      }
 
-      return teams.map((team) => team.$id);
+      if (!userDoc) return [];
+      const role = safeString(userDoc.role, "");
+      return role ? [role] : [];
     } catch (err) {
       console.error(err);
       return [];
     }
   },
 
-  assignUserRole: async (userId: string, role: string): Promise<void> => {
-    try {
-      const user = await getCurrentUser();
-      await upsertDocument(COLLECTIONS.USERS, userId, {
-        authUserId: userId,
-        email: safeString(user?.email, `${userId}@tutorslink.local`),
-        displayName: safeString(user?.displayName, user?.email?.split("@")[0] || userId),
-        role,
-        discordId: null,
-        active: true,
-      });
-    } catch { }
+  assignUserRole: async (userId: string, role: UserRole): Promise<void> => {
+    if (
+      role === "tutor" ||
+      role === "recruitment" ||
+      role === "staff_recruitment"
+    ) {
+      await grantUserRoleClaim(userId, role);
+    }
+    const user = await getCurrentUser();
 
-    const mockRoles = getLocal<Record<string, string[]>>("user_roles_map", {});
-    if (!mockRoles[userId]) mockRoles[userId] = ["student"];
-    if (!mockRoles[userId].includes(role)) mockRoles[userId].push(role);
+    await upsertDocument(COLLECTIONS.USERS, userId, {
+      authUserId: userId,
+      email: safeString(user?.email, `${userId}@tutorslink.local`),
+      displayName: safeString(
+        user?.displayName,
+        user?.email?.split("@")[0] || userId
+      ),
+      role,
+      discordId: null,
+      active: true,
+    });
+    const mockRoles = getLocal<Record<string, string[]>>(
+      "user_roles_map",
+      {}
+    );
+    if (!mockRoles[userId]) mockRoles[userId] = ["guest"];
+
+    if (!mockRoles[userId].includes(role)) {
+      mockRoles[userId].push(role);
+    }
+
     setLocal("user_roles_map", mockRoles);
   },
 
-  removeUserRole: async (userId: string, role: string): Promise<void> => {
+  removeUserRole: async (userId: string, role: UserRole): Promise<void> => {
     try {
       const doc = await getDocument(COLLECTIONS.USERS, userId);
       if (doc?.role === role) {
-        await upsertDocument(COLLECTIONS.USERS, userId, { ...doc, role: "student" });
+        await upsertDocument(COLLECTIONS.USERS, userId, { ...doc, role: "guest" });
       }
     } catch { }
 
@@ -1761,23 +2405,47 @@ export const DataStore = {
     const tutors = await DataStore.getTutors();
 
     try {
-      const studentIds = await resolveStudentIdCandidates(studentId);
-      const docs = await listDocuments(COLLECTIONS.ASSIGNMENTS, [
-        Query.equal("studentId", studentIds),
-        Query.equal("isActive", true),
+      const [canonicalDocs, legacyDocs] = await Promise.all([
+        listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("studentId", studentId),
+          Query.equal("isActive", true),
+        ]),
+        listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("student_id", studentId),
+          Query.equal("isActive", true),
+        ]),
       ]);
+      const docs = [...new Map(
+        [...canonicalDocs, ...legacyDocs].map((item) => [item.$id || item.id, item]),
+      ).values()];
 
       console.log("=== STUDENT ASSIGNMENT DEBUG ===");
       console.log("Student ID:", studentId);
       console.log("Assignments:", docs);
 
-      return docs.map((a) => {
-        const tutorId = a.tutorId || a.tutor_id;
+      return await Promise.all(docs.map(async (a) => {
+        const tutorId = safeString(a.tutorId || a.tutor_id);
+        const tutorAuthUserId = safeString(a.tutorAuthUserId);
 
-        const tutor = tutors.find((t) => String(t.id) === String(tutorId));
+        let tutor = tutorAuthUserId
+          ? tutors.find((t) => t.id === tutorId && t.authUserId === tutorAuthUserId)
+          : tutors.find((t) => t.id === tutorId || t.authUserId === tutorId);
+        if (!tutor && tutorAuthUserId && tutorId === tutorAuthUserId) {
+          tutor = tutors.find((t) => t.authUserId === tutorAuthUserId);
+        }
+        if (!tutor && tutorId) {
+          tutor = await DataStore.getTutorProfileById(tutorId) || undefined;
+        }
+        if (!tutor && tutorAuthUserId) {
+          tutor = await DataStore.getTutorProfileByUserId(tutorAuthUserId) || undefined;
+        }
+        if (tutor && tutorAuthUserId && tutor.authUserId !== tutorAuthUserId) {
+          tutor = undefined;
+        }
 
         return {
           ...a,
+          tutorProfileId: tutor?.id || tutorId,
           tutor: tutor || {
             name: "Unassigned Tutor",
             headline: "Professional Tutor",
@@ -1787,7 +2455,7 @@ export const DataStore = {
             rating_count: 0,
           },
         };
-      });
+      }));
     } catch (error) {
       console.error("Failed to load student assignments:", error);
       return [];
@@ -1797,11 +2465,13 @@ export const DataStore = {
   scheduleLesson: async (lesson: {
     student_id: string;
     tutor_id: string;
+    tutor_auth_user_id: string;
     starts_at: string;
     ends_at: string;
     notes?: string;
     subject: string;
   }) => {
+    await assertTutorProfileIdentity(lesson.tutor_id, lesson.tutor_auth_user_id);
     const list = getLocal<any[]>(KEYS.LESSONS, []);
     const newLess = {
       id: "less_" + Math.random().toString(36).slice(2, 11),
@@ -1815,6 +2485,7 @@ export const DataStore = {
       {
         studentId: lesson.student_id,
         tutorId: lesson.tutor_id,
+        tutorAuthUserId: lesson.tutor_auth_user_id,
         startsAt: lesson.starts_at,
         endsAt: lesson.ends_at,
         subject: lesson.subject,
@@ -1829,23 +2500,39 @@ export const DataStore = {
     return newLess;
   },
 
-  createStudentAssignment: async (studentId: string, tutorId: string): Promise<void> => {
+  createStudentAssignment: async (
+    studentId: string,
+    tutorId: string,
+    tutorAuthUserId: string,
+  ): Promise<void> => {
+    await assertTutorProfileIdentity(tutorId, tutorAuthUserId);
     await createDocument(COLLECTIONS.ASSIGNMENTS, {
       studentId,
       tutorId,
+      tutorAuthUserId,
       createdAt: new Date().toISOString(),
       remainingClasses: 0,
       isActive: true,
     });
   },
 
-  getStudentAssignment: async (studentId: string): Promise<any | null> => {
+  getStudentAssignment: async (
+    studentId: string
+  ): Promise<any | null> => {
     try {
-      const studentIds = await resolveStudentIdCandidates(studentId);
-      const docs = await listDocuments(COLLECTIONS.ASSIGNMENTS, [
-        Query.equal("studentId", studentIds),
-        Query.equal("isActive", true),
+      const [canonicalDocs, legacyDocs] = await Promise.all([
+        listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("studentId", studentId),
+          Query.equal("isActive", true),
+        ]),
+        listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("student_id", studentId),
+          Query.equal("isActive", true),
+        ]),
       ]);
+      const docs = [...new Map(
+        [...canonicalDocs, ...legacyDocs].map((item) => [item.$id || item.id, item]),
+      ).values()];
 
       const assignment = docs[0] || null;
 
@@ -1862,7 +2549,11 @@ export const DataStore = {
     }
   },
 
-  updateStudentAssignment: async (assignmentId: string, tutorId: string): Promise<void> => {
+  updateStudentAssignment: async (
+    assignmentId: string,
+    tutorId: string,
+    tutorAuthUserId: string,
+  ): Promise<void> => {
     console.log("=== UPDATE ASSIGNMENT DEBUG ===");
     console.log("assignmentId:", assignmentId);
     console.log("assignmentId length:", assignmentId?.length);
@@ -1870,16 +2561,16 @@ export const DataStore = {
     console.log("tutorId:", tutorId);
 
     if (!assignmentId || assignmentId.length > 36) {
-      throw new Error(`Invalid assignment document ID: ${assignmentId}`);
+      throw new Error(
+        `Invalid assignment document ID: ${assignmentId}`
+      );
     }
 
-    await appwrite.databases.updateDocument({
-      databaseId: APPWRITE_DATABASE_ID,
-      collectionId: COLLECTIONS.ASSIGNMENTS,
-      documentId: assignmentId,
-      data: {
-        tutorId,
-      },
+    await assertTutorProfileIdentity(tutorId, tutorAuthUserId);
+
+    await upsertDocument(COLLECTIONS.ASSIGNMENTS, assignmentId, {
+      tutorId,
+      tutorAuthUserId,
     });
   },
   // --- BLOGSS ---
@@ -1904,18 +2595,25 @@ export const DataStore = {
   },
 
   createBlogPost: async (
-    post: Omit<BlogPost, "$id" | "$createdAt" | "$updatedAt">,
+    post: Omit<BlogPost, "$id" | "$createdAt" | "$updatedAt">
   ): Promise<BlogPost> => {
-    const doc = await createDocument(COLLECTIONS.BLOG_POSTS, post);
+    const doc = await createDocument(
+      COLLECTIONS.BLOG_POSTS,
+      post
+    );
 
     return doc as unknown as BlogPost;
   },
 
   updateBlogPost: async (
     id: string,
-    post: Partial<Omit<BlogPost, "$id" | "$createdAt" | "$updatedAt">>,
+    post: Partial<Omit<BlogPost, "$id" | "$createdAt" | "$updatedAt">>
   ): Promise<BlogPost> => {
-    const doc = await upsertDocument(COLLECTIONS.BLOG_POSTS, id, post);
+    const doc = await upsertDocument(
+      COLLECTIONS.BLOG_POSTS,
+      id,
+      post
+    );
 
     return doc as unknown as BlogPost;
   },
@@ -1972,13 +2670,16 @@ export const DataStore = {
       const docs = await listDocuments(COLLECTIONS.PLATFORM_REVIEWS, [
         Query.equal("isPublic", true),
         Query.equal("isDeleted", false),
-        Query.orderDesc("$createdAt"),
+        Query.orderDesc("_createdAt"),
       ]);
 
       return docs.map((doc) => ({
         id: doc.$id,
         authorName: safeString(doc.authorName, "Anonymous"),
-        authorInitials: safeString(doc.authorInitials, initials(doc.authorName || "Anonymous")),
+        authorInitials: safeString(
+          doc.authorInitials,
+          initials(doc.authorName || "Anonymous"),
+        ),
         title: safeString(doc.title, ""),
         body: safeString(doc.body, ""),
         rating: safeNumber(doc.rating, 5),
@@ -1995,7 +2696,7 @@ export const DataStore = {
   },
 
   getAllPlatformReviews: async (): Promise<
-    (PlatformReview & { status: "pending" | "approved" | "deleted" })[]
+    (PlatformReview & { status: "pending" | "approved" | "rejected" })[]
   > => {
     try {
       const docs = await listDocuments(COLLECTIONS.PLATFORM_REVIEWS, [
@@ -2006,7 +2707,10 @@ export const DataStore = {
       return docs.map((doc) => ({
         id: doc.$id,
         authorName: safeString(doc.authorName, "Anonymous"),
-        authorInitials: safeString(doc.authorInitials, initials(doc.authorName || "Anonymous")),
+        authorInitials: safeString(
+          doc.authorInitials,
+          initials(doc.authorName || "Anonymous"),
+        ),
         title: safeString(doc.title, ""),
         body: safeString(doc.body, ""),
         rating: safeNumber(doc.rating, 5),
@@ -2016,7 +2720,7 @@ export const DataStore = {
         helpfulCount: safeNumber(doc.helpfulCount, 0),
         createdAt: doc.$createdAt || new Date().toISOString(),
         status: doc.isDeleted
-          ? "deleted"
+          ? "rejected"
           : doc.isPublic
             ? "approved"
             : "pending",
@@ -2038,16 +2742,11 @@ export const DataStore = {
   },
 
   deletePlatformReview: async (id: string): Promise<void> => {
-    await upsertDocument(COLLECTIONS.PLATFORM_REVIEWS, id, {
-      isDeleted: true,
-    });
+    await upsertDocument(COLLECTIONS.PLATFORM_REVIEWS, id, { isDeleted: true, isPublic: false });
   },
 
   restorePlatformReview: async (id: string): Promise<void> => {
-    await upsertDocument(COLLECTIONS.PLATFORM_REVIEWS, id, {
-      isDeleted: false,
-      isPublic: false,
-    });
+    await upsertDocument(COLLECTIONS.PLATFORM_REVIEWS, id, { isDeleted: false });
   },
 
   permanentlyDeletePlatformReview: async (id: string): Promise<void> => {
@@ -2097,22 +2796,28 @@ export const DataStore = {
     rating: number;
     isPublic?: boolean;
   }): Promise<PlatformReview> => {
-    const newReview = await createDocument(COLLECTIONS.PLATFORM_REVIEWS, {
-      authorName: review.authorName.trim(),
-      authorInitials: initials(review.authorName),
-      title: review.title?.trim() || "",
-      body: review.body?.trim() || "",
-      rating: review.rating,
-      authorid: review.authorid,
-      isPublic: review.isPublic ?? false,
-      isDeleted: false,
-      helpfulCount: 0,
-    });
+    const newReview = await createDocument(
+      COLLECTIONS.PLATFORM_REVIEWS,
+      {
+        authorName: review.authorName.trim(),
+        authorInitials: initials(review.authorName),
+        title: review.title?.trim() || "",
+        body: review.body?.trim() || "",
+        rating: review.rating,
+        authorid: review.authorid,
+        isPublic: review.isPublic ?? false,
+        isDeleted: false,
+        helpfulCount: 0,
+      },
+    );
 
     return {
       id: newReview.$id,
       authorName: safeString(newReview.authorName, review.authorName),
-      authorInitials: safeString(newReview.authorInitials, initials(review.authorName)),
+      authorInitials: safeString(
+        newReview.authorInitials,
+        initials(review.authorName),
+      ),
       title: safeString(newReview.title, ""),
       body: safeString(newReview.body, ""),
       rating: safeNumber(newReview.rating, review.rating),
@@ -2124,6 +2829,7 @@ export const DataStore = {
     };
   },
 
+
   submitPlatformReview: async (review: {
     authorid: string;
     authorName: string;
@@ -2131,22 +2837,28 @@ export const DataStore = {
     body?: string;
     rating: number;
   }): Promise<PlatformReview> => {
-    const newReview = await createDocument(COLLECTIONS.PLATFORM_REVIEWS, {
-      authorName: review.authorName,
-      authorInitials: initials(review.authorName),
-      title: review.title || "",
-      body: review.body || "",
-      rating: review.rating,
-      authorid: review.authorid,
-      isPublic: false,
-      isDeleted: false,
-      helpfulCount: 0,
-    });
+    const newReview = await createDocument(
+      COLLECTIONS.PLATFORM_REVIEWS,
+      {
+        authorName: review.authorName,
+        authorInitials: initials(review.authorName),
+        title: review.title || "",
+        body: review.body || "",
+        rating: review.rating,
+        authorid: review.authorid,
+        isPublic: false,
+        isDeleted: false,
+        helpfulCount: 0,
+      },
+    );
 
     return {
       id: newReview.$id,
       authorName: safeString(newReview.authorName, review.authorName),
-      authorInitials: safeString(newReview.authorInitials, initials(review.authorName)),
+      authorInitials: safeString(
+        newReview.authorInitials,
+        initials(review.authorName),
+      ),
       title: safeString(newReview.title, ""),
       body: safeString(newReview.body, ""),
       rating: safeNumber(newReview.rating, review.rating),
@@ -2190,7 +2902,9 @@ export const DataStore = {
   },
   getReviews: async (tutorId?: string): Promise<Review[]> => {
     try {
-      const queries = [Query.equal("isPublic", true)];
+      const queries = [
+        Query.equal("isPublic", true),
+      ];
 
       if (tutorId) {
         queries.push(Query.equal("tutorId", tutorId));
@@ -2214,7 +2928,10 @@ export const DataStore = {
     return localRevs;
   },
 
-  updateReviewStatus: async (id: string, status: "pending" | "approved" | "rejected") => {
+  updateReviewStatus: async (
+    id: string,
+    status: "pending" | "approved" | "rejected",
+  ) => {
     const list = getLocal<Review[]>(KEYS.REVIEWS, []);
     const idx = list.findIndex((r) => r.id === id);
 
@@ -2249,7 +2966,12 @@ export const DataStore = {
 
       const ratingAvg =
         ratingCount > 0
-          ? Number((ratings.reduce((sum, rating) => sum + rating, 0) / ratingCount).toFixed(2))
+          ? Number(
+            (
+              ratings.reduce((sum, rating) => sum + rating, 0) /
+              ratingCount
+            ).toFixed(2)
+          )
           : 0;
 
       await upsertDocument(COLLECTIONS.TUTOR_PROFILES, tutorId, {
@@ -2305,12 +3027,18 @@ export const DataStore = {
   // --- SUBJECT CATEGORIES ---
   getSubjectCategories: async (): Promise<any[]> => {
     try {
+      // Drop orderAsc("displayOrder") to avoid requiring a composite Firestore index.
+      // Sort client-side so UI order is preserved without the index.
       const docs = await listDocuments(COLLECTIONS.SUBJECT_CATEGORIES, [
         Query.equal("active", true),
-        Query.orderAsc("displayOrder"),
       ]);
-      if (docs.length > 0) return docs;
-    } catch { }
+      if (docs.length > 0) {
+        docs.sort((a: any, b: any) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+        return docs;
+      }
+    } catch (err) {
+      console.error("getSubjectCategories failed:", err);
+    }
     return [];
   },
 
@@ -2414,19 +3142,11 @@ export const DataStore = {
 
   // --- NOTIFICATION PREFERENCES ---
   getNotificationPreferences: async (userId: string): Promise<any | null> => {
-    const userIds = uniqueIds([
-      ...(await resolveStudentIdCandidates(userId)),
-      ...(await resolveTutorIdCandidates(userId)),
-    ]);
-
-    for (const candidateId of userIds) {
-      try {
-        const doc = await getDocument(COLLECTIONS.NOTIFICATION_PREFERENCES, candidateId);
-        if (doc) return doc;
-      } catch { }
+    try {
+      return await getDocument(COLLECTIONS.NOTIFICATION_PREFERENCES, userId);
+    } catch {
+      return null;
     }
-
-    return null;
   },
 
   saveNotificationPreferences: async (prefs: {
@@ -2436,6 +3156,7 @@ export const DataStore = {
     lesson_reminders?: boolean;
     announcements?: boolean;
     marketing?: boolean;
+    booking_emails?: boolean;
   }): Promise<void> => {
     await upsertDocument(COLLECTIONS.NOTIFICATION_PREFERENCES, prefs.user_id, {
       userId: prefs.user_id,
@@ -2444,6 +3165,7 @@ export const DataStore = {
       lessonReminders: prefs.lesson_reminders ?? true,
       announcements: prefs.announcements ?? true,
       marketing: prefs.marketing ?? false,
+      bookingEmails: prefs.booking_emails ?? true,
       updatedAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
     });
@@ -2452,12 +3174,13 @@ export const DataStore = {
   // --- NOTIFICATIONS ---
   getNotifications: async (userId: string): Promise<any[]> => {
     try {
-      const userIds = uniqueIds([
-        ...(await resolveStudentIdCandidates(userId)),
-        ...(await resolveTutorIdCandidates(userId)),
+      const [tutorCandidates, studentCandidates] = await Promise.all([
+        resolveTutorIdCandidates(userId),
+        resolveStudentIdCandidates(userId),
       ]);
+      const allCandidates = [...new Set([...tutorCandidates, ...studentCandidates])];
       const docs = await listDocuments(COLLECTIONS.NOTIFICATIONS, [
-        Query.equal("userId", userIds),
+        Query.equal("userId", allCandidates.length > 1 ? allCandidates : allCandidates[0]),
         Query.equal("isDeleted", false),
         Query.orderDesc("createdAt"),
         Query.limit(50),
@@ -2469,12 +3192,13 @@ export const DataStore = {
 
   getUnreadNotificationCount: async (userId: string): Promise<number> => {
     try {
-      const userIds = uniqueIds([
-        ...(await resolveStudentIdCandidates(userId)),
-        ...(await resolveTutorIdCandidates(userId)),
+      const [tutorCandidates, studentCandidates] = await Promise.all([
+        resolveTutorIdCandidates(userId),
+        resolveStudentIdCandidates(userId),
       ]);
+      const allCandidates = [...new Set([...tutorCandidates, ...studentCandidates])];
       const docs = await listDocuments(COLLECTIONS.NOTIFICATIONS, [
-        Query.equal("userId", userIds),
+        Query.equal("userId", allCandidates.length > 1 ? allCandidates : allCandidates[0]),
         Query.equal("isRead", false),
         Query.equal("isDeleted", false),
       ]);
@@ -2509,12 +3233,8 @@ export const DataStore = {
 
   markAllNotificationsRead: async (userId: string): Promise<void> => {
     try {
-      const userIds = uniqueIds([
-        ...(await resolveStudentIdCandidates(userId)),
-        ...(await resolveTutorIdCandidates(userId)),
-      ]);
       const docs = await listDocuments(COLLECTIONS.NOTIFICATIONS, [
-        Query.equal("userId", userIds),
+        Query.equal("userId", userId),
         Query.equal("isRead", false),
       ]);
       for (const doc of docs) {
@@ -2525,20 +3245,9 @@ export const DataStore = {
 
   // --- LESSONS ---
   getLessonsForUser: async (userId: string, isTutor = false): Promise<any[]> => {
-    try {
-      const scopedUserIds = isTutor
-        ? await resolveTutorIdCandidates(userId)
-        : await resolveStudentIdCandidates(userId);
-      const queries = [
-        Query.equal("isDeleted", false),
-        Query.orderAsc("startsAt"),
-        Query.limit(200),
-      ];
-      queries.push(Query.equal(isTutor ? "tutorId" : "studentId", scopedUserIds));
-      const docs = await listDocuments(COLLECTIONS.LESSONS, queries);
-      if (docs.length > 0) return docs.map(mapLessonDoc);
-    } catch { }
-    return getLocal<any[]>(KEYS.LESSONS, []);
+    return isTutor
+      ? DataStore.getLessonsForTutor(userId)
+      : DataStore.getLessonsForStudent(userId);
   },
 
   getAllLessons: async (): Promise<any[]> => {
@@ -2556,9 +3265,16 @@ export const DataStore = {
         return docs.map((doc) => {
           const lesson = mapLessonDoc(doc);
           const student = students.find((s) => s.id === lesson.student_id);
-          const tutor = tutors.find((t) => t.id === lesson.tutor_id);
+          const tutor = lesson.tutor_auth_user_id
+            ? tutors.find((t) => t.id === lesson.tutor_id && t.authUserId === lesson.tutor_auth_user_id)
+              || (lesson.tutor_id === lesson.tutor_auth_user_id
+                ? tutors.find((t) => t.authUserId === lesson.tutor_auth_user_id)
+                : undefined)
+            : tutors.find((t) => t.id === lesson.tutor_id || t.authUserId === lesson.tutor_id);
           return {
             ...lesson,
+            tutor_id: tutor?.id || lesson.tutor_id,
+            tutor_auth_user_id: lesson.tutor_auth_user_id || tutor?.authUserId || "",
             student: student
               ? { display_name: student.name || student.display_name }
               : lesson.student,
@@ -2572,6 +3288,7 @@ export const DataStore = {
 
   createLesson: async (lesson: {
     tutor_id: string;
+    tutor_auth_user_id: string;
     student_id: string;
     starts_at: string;
     ends_at: string;
@@ -2580,8 +3297,10 @@ export const DataStore = {
     notes?: string;
     created_by?: string;
   }): Promise<any | null> => {
+    await assertTutorProfileIdentity(lesson.tutor_id, lesson.tutor_auth_user_id);
     const data = {
       tutorId: lesson.tutor_id,
+      tutorAuthUserId: lesson.tutor_auth_user_id,
       studentId: lesson.student_id,
       startsAt: lesson.starts_at,
       endsAt: lesson.ends_at,
@@ -2601,7 +3320,7 @@ export const DataStore = {
         body: `New lesson scheduled for ${new Date(lesson.starts_at).toLocaleString()}`,
       });
       await DataStore.createNotification({
-        user_id: lesson.tutor_id,
+        user_id: lesson.tutor_auth_user_id,
         type: "info",
         title: "Lesson Scheduled",
         body: `New lesson scheduled for ${new Date(lesson.starts_at).toLocaleString()}`,
@@ -2622,9 +3341,8 @@ export const DataStore = {
   // --- REVIEWS ---
   getReviewsForTutor: async (tutorId: string): Promise<any[]> => {
     try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
       const docs = await listDocuments(COLLECTIONS.REVIEWS, [
-        Query.equal("tutorId", tutorIds),
+        Query.equal("tutorId", tutorId),
         Query.equal("isPublic", true),
         Query.equal("isDeleted", false),
         Query.orderDesc("createdAt"),
@@ -2654,14 +3372,14 @@ export const DataStore = {
         return docs.map((doc) => ({
           ...mapReviewDoc(doc),
           status: doc.isDeleted
-            ? "deleted"
+            ? "rejected"
             : doc.isPublic
               ? "approved"
               : "pending",
         }));
       }
     } catch (error) {
-      console.error("failed to load reviews:", error);
+      console.error("failed to load  reviews:", error);
     }
 
     return getLocal<Review[]>(KEYS.REVIEWS, []);
@@ -2669,7 +3387,7 @@ export const DataStore = {
 
   moderateReview: async (
     id: string,
-    status: "pending" | "approved",
+    status: "pending" | "approved" | "rejected",
   ): Promise<void> => {
     const list = getLocal<Review[]>(KEYS.REVIEWS, []);
     const idx = list.findIndex((r) => r.id === id);
@@ -2679,48 +3397,11 @@ export const DataStore = {
       setLocal(KEYS.REVIEWS, list);
     }
 
-    const docs = await listDocuments(COLLECTIONS.REVIEWS, [Query.equal("$id", id), Query.limit(1)]);
-
-    const reviewDoc = docs[0];
+    const reviewDoc = await getDocument(COLLECTIONS.REVIEWS, id);
 
     await upsertDocument(COLLECTIONS.REVIEWS, id, {
       isPublic: status === "approved",
-      isDeleted: false,
-    });
-
-    if (reviewDoc?.tutorId) {
-      await DataStore.syncTutorRating(reviewDoc.tutorId);
-    }
-  },
-
-  deleteReview: async (id: string): Promise<void> => {
-    const docs = await listDocuments(COLLECTIONS.REVIEWS, [
-      Query.equal("$id", id),
-      Query.limit(1),
-    ]);
-
-    const reviewDoc = docs[0];
-
-    await upsertDocument(COLLECTIONS.REVIEWS, id, {
-      isDeleted: true,
-    });
-
-    if (reviewDoc?.tutorId) {
-      await DataStore.syncTutorRating(reviewDoc.tutorId);
-    }
-  },
-
-  restoreReview: async (id: string): Promise<void> => {
-    const docs = await listDocuments(COLLECTIONS.REVIEWS, [
-      Query.equal("$id", id),
-      Query.limit(1),
-    ]);
-
-    const reviewDoc = docs[0];
-
-    await upsertDocument(COLLECTIONS.REVIEWS, id, {
-      isDeleted: false,
-      isPublic: false,
+      isDeleted: status === "rejected",
     });
 
     if (reviewDoc?.tutorId) {
@@ -2766,100 +3447,57 @@ export const DataStore = {
 
   addToTeam: async (
     teamId: string,
-    _email: string,
+    email: string,
     userId?: string,
-    roles: string[] = ["tutor"],
+    roles: string[] = ["tutor"]
   ): Promise<string> => {
+    // Firebase has no teams concept. We assign the role on the user document instead.
+    // `teamId` maps to a role name (e.g. "Students" → "student", "Tutors" → "tutor").
+    const roleMap: Record<string, string> = {
+      Students: "student",
+      Tutors: "tutor",
+      Admin: "admin",
+      Recruitment: "recruitment",
+    };
+    const resolvedRole = roleMap[teamId] ?? roles[0] ?? teamId.toLowerCase();
+
     if (!userId) {
-      throw new Error("Cannot add user to team: missing Appwrite user ID.");
+      throw new Error("addToTeam on Firebase requires a userId — email-only invites are not supported.");
     }
 
-    try {
-      const jwtResponse = await appwrite.account.createJWT();
-
-      const response = await fetch("/api/admin/add-tutor-to-team", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtResponse.jwt}`,
-        },
-        body: JSON.stringify({
-          userId,
-          teamId,
-          roles,
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result?.error || "Failed to add user to team.",
-        );
-      }
-
-      console.log("Tutor added directly to team:", result);
-
-      return result.userId;
-    } catch (error) {
-      console.error("Failed to add user to team:", error);
-      throw error;
-    }
+    await upsertDocument(COLLECTIONS.USERS, userId, { role: resolvedRole });
+    return userId;
   },
 
-  removeFromTeam: async (teamId: string, membershipId: string): Promise<void> => {
+  removeFromTeam: async (_teamId: string, membershipId: string): Promise<void> => {
+    // membershipId == userId in the Firebase model. Reset to guest (default role).
     try {
-      await appwrite.teams.deleteMembership(teamId, membershipId);
+      await upsertDocument(COLLECTIONS.USERS, membershipId, { role: "guest" });
     } catch (e: any) {
-      if (e?.code !== 404) console.warn("removeFromTeam:", e);
+      console.warn("removeFromTeam:", e);
     }
   },
 
-  getTeamMembershipByUserId: async (teamId: string, userId: string): Promise<string | null> => {
+  getTeamMembershipByUserId: async (_teamId: string, userId: string): Promise<string | null> => {
+    // In Firebase, the "membership ID" is just the userId itself.
     try {
-      const list = await appwrite.teams.listMemberships(teamId);
-      const match = list.memberships.find((m: any) => m.userId === userId);
-      return match?.$id ?? null;
+      const userDoc = await getDocument(COLLECTIONS.USERS, userId);
+      return userDoc ? userId : null;
     } catch {
       return null;
     }
   },
 
+
   getStudentAssignmentsFromDB: async (studentId: string): Promise<any[]> => {
-    try {
-      const tutors = await DataStore.getTutors();
-      const studentIds = await resolveStudentIdCandidates(studentId);
-      const docs = await listDocuments(COLLECTIONS.ASSIGNMENTS, [
-        Query.equal("studentId", studentIds),
-        Query.equal("isActive", true),
-      ]);
-      if (docs.length > 0) {
-        return docs.map((a) => {
-          const tutor = tutors.find((t) => t.id === (a.tutorId || a.tutor_id));
-          return {
-            ...a,
-            tutor: tutor || {
-              name: "Unassigned Tutor",
-              headline: "Professional Tutor",
-              avatar_url: avatarFor("Unassigned Tutor"),
-              hourly_rate: 40,
-              rating_avg: 5.0,
-              rating_count: 0,
-            },
-          };
-        });
-      }
-    } catch { }
     return DataStore.getStudentAssignments(studentId);
   },
 
   getStudentTeamMembers: async (): Promise<any[]> => {
     try {
-      const response = await appwrite.teams.listMemberships("Students");
-
-      console.log("STUDENTS TEAM MEMBERS:", JSON.stringify(response.memberships, null, 2));
-
-      return response.memberships;
+      // Firebase: query the users collection for all users with role === "student"
+      const docs = await listDocuments(COLLECTIONS.USERS, ['equal("role","student")', 'equal("active",true)']);
+      return docs;
     } catch (error) {
       console.error("Failed to load Students team:", error);
       return [];
@@ -2875,7 +3513,8 @@ export const DataStore = {
 
       return docs.map((user: any) => {
         const userId = user.authUserId || user.$id;
-        const name = user.displayName || user.name || user.email || "Student";
+        const name =
+          user.displayName || user.name || user.email || "Student";
 
         return {
           id: userId,
@@ -2884,7 +3523,7 @@ export const DataStore = {
           name,
           displayName: user.displayName || name,
           email: user.email || "",
-          role: user.role || "student",
+          role: (user.role as UserRole) || "guest",
           avatar_url: avatarFor(name),
         };
       });
@@ -2898,7 +3537,7 @@ export const DataStore = {
     id: string;
     name: string;
     email: string;
-    role?: string;
+    role?: UserRole;
     active?: boolean;
   }): Promise<void> => {
     await upsertDocument(COLLECTIONS.USERS, student.id, {
@@ -2917,7 +3556,10 @@ export const DataStore = {
 
   getAllTutors: async (): Promise<Tutor[]> => {
     try {
-      const docs = await listDocuments(COLLECTIONS.TUTOR_PROFILES, [Query.equal("active", true)]);
+      const docs = await listDocuments(
+        COLLECTIONS.TUTOR_PROFILES,
+        [Query.equal("active", true)]
+      );
 
       console.log("ALL TUTORS:", docs);
 
@@ -2931,7 +3573,7 @@ export const DataStore = {
   getTutorApplicationsFromDB: async (): Promise<any[]> => {
     try {
       const docs = await listDocuments(COLLECTIONS.TUTOR_APPLICATIONS, [
-        Query.orderDesc("$createdAt"),
+        Query.orderDesc("_createdAt"),
         Query.limit(200),
       ]);
       if (docs.length > 0) return docs;
@@ -2942,7 +3584,7 @@ export const DataStore = {
   getRecruitmentApplicationsFromDB: async (): Promise<any[]> => {
     try {
       const docs = await listDocuments(COLLECTIONS.RECRUITMENT_APPLICATIONS, [
-        Query.orderDesc("$createdAt"),
+        Query.orderDesc("_createdAt"),
         Query.limit(200),
       ]);
       return docs.map((doc: any) => ({
@@ -2959,44 +3601,43 @@ export const DataStore = {
   },
   // --- AVAILABILITY ---
   getTutorAvailability: async (tutorId: string): Promise<any[]> => {
-    try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
-      return await listDocuments(COLLECTIONS.SCHEDULES, [
-        Query.equal("tutorId", tutorIds),
-        Query.equal("isActive", true),
-        Query.orderAsc("dayOfWeek"),
-      ]);
-    } catch {
-      return [];
-    }
+    const profile = await DataStore.getTutorProfileByUserId(tutorId)
+      || await DataStore.getTutorProfileById(tutorId);
+    const ids = [...new Set([tutorId, profile?.id].filter((id): id is string => Boolean(id)))];
+    const results = await Promise.all(ids.map((id) => listDocuments(COLLECTIONS.SCHEDULES, [
+      Query.equal("tutorId", id), Query.equal("isActive", true), Query.orderAsc("dayOfWeek"),
+    ])));
+    return [...new Map(results.flat().map((item) => [item.$id || item.id, item])).values()];
   },
 
   saveTutorAvailability: async (
     tutorId: string,
     schedules: { day_of_week: number; start_time: string; end_time: string; timezone: string }[],
   ): Promise<void> => {
-    try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
-      const existing = await listDocuments(COLLECTIONS.SCHEDULES, [
-        Query.equal("tutorId", tutorIds),
-      ]);
-      for (const doc of existing) {
-        await deleteDocument(COLLECTIONS.SCHEDULES, doc.$id || doc.id);
+    const profile = await DataStore.getTutorProfileByUserId(tutorId);
+    if (!profile?.id || profile.authUserId !== tutorId) throw new Error("Your tutor profile is not linked to this Firebase account.");
+    for (const slot of schedules) {
+      if (!Number.isInteger(slot.day_of_week) || slot.day_of_week < 0 || slot.day_of_week > 6
+        || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.start_time)
+        || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.end_time)
+        || slot.start_time >= slot.end_time || !slot.timezone) {
+        throw new Error("Availability contains an invalid day, time, or timezone.");
       }
-      if (schedules.length > 0) {
-        for (const schedule of schedules) {
-          await createDocument(COLLECTIONS.SCHEDULES, {
-            tutorId,
-            dayOfWeek: schedule.day_of_week,
-            startTime: schedule.start_time,
-            endTime: schedule.end_time,
-            timezone: schedule.timezone,
-            isActive: true,
-            createdAt: new Date().toISOString(),
-          });
-        }
-      }
-    } catch { }
+    }
+    const ids = [...new Set([tutorId, profile.id])];
+    const existingSets = await Promise.all(ids.map((id) => listDocuments(COLLECTIONS.SCHEDULES, [Query.equal("tutorId", id)])));
+    const existing = [...new Map(existingSets.flat().map((item) => [item.$id || item.id, item])).values()];
+    const batch = writeBatch(db);
+    for (const item of existing) batch.delete(doc(db, COLLECTIONS.SCHEDULES, item.$id || item.id));
+    for (const slot of schedules) {
+      const ref = doc(collection(db, COLLECTIONS.SCHEDULES));
+      batch.set(ref, {
+        tutorId, tutorProfileId: profile.id, tutorAuthUserId: tutorId,
+        dayOfWeek: slot.day_of_week, startTime: slot.start_time, endTime: slot.end_time,
+        timezone: slot.timezone, isActive: true, createdAt: new Date().toISOString(),
+      });
+    }
+    await batch.commit();
   },
 
   // --- ADVERTISEMENTS ---
@@ -3022,9 +3663,8 @@ export const DataStore = {
 
   getTutorAdvertisements: async (tutorId: string): Promise<any[]> => {
     try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
       return await listDocuments(COLLECTIONS.TUTOR_ADS, [
-        Query.equal("tutorId", tutorIds),
+        Query.equal("tutorId", tutorId),
         Query.equal("isDeleted", false),
         Query.orderDesc("$createdAt"),
       ]);
@@ -3080,23 +3720,52 @@ export const DataStore = {
   // ─────────────────────────────────────────────────────────────────────────────
   getStudentsForTutor: async (tutorId: string): Promise<any[]> => {
     try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
-      const docs = await listDocuments(COLLECTIONS.ASSIGNMENTS, [
-        Query.equal("tutorId", tutorIds),
-        Query.equal("isActive", true),
-      ]);
+      const tutorProfile = await DataStore.getTutorProfileByUserId(tutorId);
+      const queries = [
+        listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("tutorAuthUserId", tutorId),
+          Query.equal("isActive", true),
+        ]),
+        listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("tutorId", tutorId),
+          Query.equal("isActive", true),
+        ]),
+        listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("tutor_id", tutorId),
+          Query.equal("isActive", true),
+        ]),
+      ];
+      if (tutorProfile?.id) {
+        // Legacy profile-ID records are accepted only when this profile's
+        // authUserId matched the caller in getTutorProfileByUserId above.
+        queries.push(listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("tutorId", tutorProfile.id),
+          Query.equal("isActive", true),
+        ]));
+        queries.push(listDocuments(COLLECTIONS.ASSIGNMENTS, [
+          Query.equal("tutor_id", tutorProfile.id),
+          Query.equal("isActive", true),
+        ]));
+      }
+      const resultSets = await Promise.all(queries);
+      const docs = [...new Map(
+        resultSets.flat().map((item) => [item.$id || item.id, item]),
+      ).values()].filter((assignment: any) => {
+        const linkedUid = safeString(assignment.tutorAuthUserId);
+        if (linkedUid) return linkedUid === tutorId;
+        const legacyTutorId = safeString(assignment.tutorId || assignment.tutor_id);
+        return legacyTutorId === tutorId || legacyTutorId === tutorProfile?.id;
+      });
       if (docs.length === 0) return [];
 
       // Fetch user records for each student
       const students = await Promise.all(
         docs.map(async (a: any) => {
-          const userId = a.studentId;
+          const userId = a.studentId || a.student_id;
           let userRecord: any = null;
           try {
             userRecord = await getDocument(COLLECTIONS.USERS, userId);
-          } catch {
-            /* user record may not exist yet */
-          }
+          } catch { /* user record may not exist yet */ }
           const name = userRecord?.displayName || userRecord?.email || "Student";
           return {
             assignmentId: a.$id,
@@ -3107,7 +3776,7 @@ export const DataStore = {
             email: userRecord?.email || "",
             avatar_url: avatarFor(name),
           };
-        }),
+        })
       );
       return students;
     } catch (error) {
@@ -3121,77 +3790,106 @@ export const DataStore = {
   // ─────────────────────────────────────────────────────────────────────────────
   getLessonsForTutor: async (tutorId: string): Promise<any[]> => {
     try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
-      const [docs, assignments] = await Promise.all([
-        listDocuments(COLLECTIONS.LESSONS, [
-          Query.equal("tutorId", tutorIds),
-          Query.equal("isDeleted", false),
-          Query.orderAsc("startsAt"),
-          Query.limit(200),
-        ]),
-        listDocuments(COLLECTIONS.ASSIGNMENTS, [
-          Query.equal("tutorId", tutorIds),
-          Query.equal("isActive", true),
-        ]),
+      const tutorProfile = await DataStore.getTutorProfileByUserId(tutorId);
+      const legacyIds = [...new Set([tutorId, ...(tutorProfile?.id ? [tutorProfile.id] : [])])];
+      const queryFor = (field: string, value: string) => listDocuments(COLLECTIONS.LESSONS, [
+        Query.equal(field, value),
+        Query.limit(200),
       ]);
+      const queryJobs: Promise<any[]>[] = [
+        queryFor("tutorAuthUserId", tutorId),
+        queryFor("tutor_auth_user_id", tutorId),
+        ...legacyIds.flatMap((id) => [queryFor("tutorId", id), queryFor("tutor_id", id)]),
+      ];
+      const resultSets = await Promise.all(queryJobs);
+      const docs = [...new Map(
+        resultSets.flat().map((item) => [item.$id || item.id, item]),
+      ).values()].filter((lesson: any) => {
+        if (lesson.isDeleted === true || lesson.is_deleted === true) return false;
+        const linkedUid = safeString(lesson.tutorAuthUserId || lesson.tutor_auth_user_id);
+        if (linkedUid) return linkedUid === tutorId;
+        const legacyTutorId = safeString(lesson.tutorId || lesson.tutor_id);
+        return legacyTutorId === tutorId || legacyTutorId === tutorProfile?.id;
+      }).sort((a: any, b: any) => String(a.startsAt || a.starts_at || "").localeCompare(String(b.startsAt || b.starts_at || "")));
 
       // Build a student name map from user records
-      const studentIds = [...new Set(docs.map((d: any) => d.studentId).filter(Boolean))];
+      const studentIds = [...new Set(docs.map((d: any) => d.studentId || d.student_id).filter(Boolean))];
       const nameMap: Record<string, string> = {};
       await Promise.all(
         studentIds.map(async (sid: string) => {
           try {
             const u = await getDocument(COLLECTIONS.USERS, sid);
             nameMap[sid] = u?.displayName || u?.email || "Student";
-          } catch {
-            nameMap[sid] = "Student";
-          }
-        }),
+          } catch { nameMap[sid] = "Student"; }
+        })
       );
 
-      return docs.map((doc: any) => ({
-        ...mapLessonDoc(doc),
-        studentName: nameMap[doc.studentId] || "Student",
-        studentAvatar: avatarFor(nameMap[doc.studentId] || "Student"),
-      }));
+      return docs.map((doc: any) => {
+        const lesson = mapLessonDoc(doc);
+        return {
+          ...lesson,
+          tutor_id: tutorProfile?.id || lesson.tutor_id,
+          tutor_auth_user_id: lesson.tutor_auth_user_id || tutorId,
+          studentName: nameMap[doc.studentId || doc.student_id] || "Student",
+          studentAvatar: avatarFor(nameMap[doc.studentId || doc.student_id] || "Student"),
+        };
+      });
     } catch (error) {
       console.error("Failed to load lessons for tutor:", error);
-      return [];
+      throw error;
     }
   },
 
   getLessonsForStudent: async (studentId: string): Promise<any[]> => {
     try {
-      const studentIds = await resolveStudentIdCandidates(studentId);
-      const docs = await listDocuments(COLLECTIONS.LESSONS, [
-        Query.equal("studentId", studentIds),
-        Query.equal("isDeleted", false),
-        Query.orderAsc("startsAt"),
-        Query.limit(200),
+      const [camelCaseDocs, legacyDocs] = await Promise.all([
+        listDocuments(COLLECTIONS.LESSONS, [
+          Query.equal("studentId", studentId),
+          Query.limit(200),
+        ]),
+        listDocuments(COLLECTIONS.LESSONS, [
+          Query.equal("student_id", studentId),
+          Query.limit(200),
+        ]),
       ]);
+      const docs = [...new Map(
+        [...camelCaseDocs, ...legacyDocs].map((item) => [item.$id || item.id, item]),
+      ).values()];
 
       const tutors = await DataStore.getTutors();
-      return docs.map((doc: any) => {
+      return docs.filter((doc: any) => doc.isDeleted !== true && doc.is_deleted !== true)
+        .sort((a: any, b: any) => String(a.startsAt || a.starts_at || "").localeCompare(String(b.startsAt || b.starts_at || "")))
+        .map((doc: any) => {
         const lesson = mapLessonDoc(doc);
-        const tutor = tutors.find((t) => t.id === lesson.tutor_id);
+        const tutor = lesson.tutor_auth_user_id
+          ? tutors.find((t) => t.id === lesson.tutor_id && t.authUserId === lesson.tutor_auth_user_id)
+            || (lesson.tutor_id === lesson.tutor_auth_user_id
+              ? tutors.find((t) => t.authUserId === lesson.tutor_auth_user_id)
+              : undefined)
+          : tutors.find((t) => t.id === lesson.tutor_id || t.authUserId === lesson.tutor_id);
         return {
           ...lesson,
+          tutor_id: tutor?.id || lesson.tutor_id,
+          tutor_auth_user_id: lesson.tutor_auth_user_id || tutor?.authUserId || "",
           tutorName: tutor?.name || "Tutor",
           tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
         };
       });
     } catch (error) {
       console.error("Failed to load lessons for student:", error);
-      return [];
+      throw error;
     }
   },
 
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // HOMEWORK
   // ─────────────────────────────────────────────────────────────────────────────
   getHomeworkForTutor: async (tutorId: string): Promise<any[]> => {
     try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
+      const candidates = await resolveTutorIdCandidates(tutorId);
       const docs = await listDocuments("homework", [
-        Query.equal("tutorId", tutorIds),
+        Query.equal("tutorId", candidates.length > 1 ? candidates : candidates[0]),
         Query.equal("isDeleted", false),
         Query.orderDesc("createdAt"),
         Query.limit(100),
@@ -3204,26 +3902,18 @@ export const DataStore = {
           try {
             const u = await getDocument(COLLECTIONS.USERS, sid);
             nameMap[sid] = u?.displayName || u?.email || "Student";
-          } catch {
-            nameMap[sid] = "Student";
-          }
-        }),
+          } catch { nameMap[sid] = "Student"; }
+        })
       );
-      return docs.map((d: any) => ({
-        ...d,
-        id: d.$id,
-        studentName: nameMap[d.studentId] || "Student",
-      }));
-    } catch {
-      return [];
-    }
+      return docs.map((d: any) => ({ ...d, id: d.$id, studentName: nameMap[d.studentId] || "Student" }));
+    } catch { return []; }
   },
 
   getHomeworkForStudent: async (studentId: string): Promise<any[]> => {
     try {
-      const studentIds = await resolveStudentIdCandidates(studentId);
+      const candidates = await resolveStudentIdCandidates(studentId);
       const docs = await listDocuments("homework", [
-        Query.equal("studentId", studentIds),
+        Query.equal("studentId", candidates.length > 1 ? candidates : candidates[0]),
         Query.equal("isDeleted", false),
         Query.orderDesc("createdAt"),
         Query.limit(100),
@@ -3233,9 +3923,7 @@ export const DataStore = {
         const tutor = tutors.find((t) => t.id === d.tutorId);
         return { ...d, id: d.$id, tutorName: tutor?.name || "Tutor" };
       });
-    } catch {
-      return [];
-    }
+    } catch { return []; }
   },
 
   createHomework: async (hw: {
@@ -3274,12 +3962,7 @@ export const DataStore = {
     return doc;
   },
 
-  submitHomework: async (
-    homeworkId: string,
-    studentId: string,
-    fileIds: string[],
-    fileNames: string[],
-  ): Promise<void> => {
+  submitHomework: async (homeworkId: string, studentId: string, fileIds: string[], fileNames: string[]): Promise<void> => {
     const doc = await getDocument("homework", homeworkId);
     if (!doc) throw new Error("Homework not found");
     const now = new Date().toISOString();
@@ -3314,158 +3997,166 @@ export const DataStore = {
   // CHAT
   // ─────────────────────────────────────────────────────────────────────────────
   getOrCreateConversation: async (studentId: string, tutorId: string): Promise<any> => {
-    try {
-      const docs = await listDocuments("chat_conversations", [
-        Query.equal("studentId", studentId),
-        Query.equal("tutorId", tutorId),
-        Query.equal("isDeleted", false),
-        Query.limit(1),
-      ]);
-      if (docs.length > 0) return { ...docs[0], id: docs[0].$id };
-    } catch {
-      /* fall through to create */
+    const user = auth.currentUser;
+    if (!user || user.uid !== studentId) {
+      throw new Error("You can only start a conversation for your own account.");
     }
-    const doc = await createDocument("chat_conversations", {
+
+    let tutorProfileId = tutorId;
+    let tutorAuthUserId = "";
+    const directTutor = await getDoc(doc(db, COLLECTIONS.TUTOR_PROFILES, tutorId));
+    if (directTutor.exists()) {
+      tutorProfileId = directTutor.id;
+      tutorAuthUserId = safeString((directTutor.data() as Record<string, any>).authUserId, directTutor.id);
+    } else {
+      const profileQuery = query(
+        collection(db, COLLECTIONS.TUTOR_PROFILES),
+        where("authUserId", "==", tutorId),
+        limit(1),
+      );
+      const profileSnapshot = await getDocs(profileQuery);
+      const profile = profileSnapshot.docs[0];
+      if (profile) {
+        tutorProfileId = profile.id;
+        tutorAuthUserId = safeString(profile.data().authUserId, profile.id);
+      }
+    }
+    if (!tutorAuthUserId) {
+      throw new Error("This tutor does not have a linked account yet.");
+    }
+
+    const studentProfile = await getDoc(doc(db, COLLECTIONS.USERS, studentId));
+    if (!studentProfile.exists()) throw new Error("Your student profile is not available.");
+    const studentData = studentProfile.data() as Record<string, any>;
+    const studentName = typeof studentData.displayName === "string" && studentData.displayName.length > 0
+      ? studentData.displayName
+      : typeof studentData.name === "string" && studentData.name.length > 0
+        ? studentData.name
+        : "Student";
+
+    const existing = await getDocs(query(
+      collection(db, "chat_conversations"),
+      where("studentId", "==", studentId),
+      where("tutorId", "in", [...new Set([tutorProfileId, tutorAuthUserId])]),
+      where("isDeleted", "==", false),
+      limit(1),
+    ));
+    if (!existing.empty) {
+      const conversation = existing.docs[0];
+      return { id: conversation.id, ...conversation.data() };
+    }
+
+    const conversationDoc = await createDocument("chat_conversations", {
       studentId,
-      tutorId,
+      studentName,
+      tutorId: tutorProfileId,
+      tutorAuthUserId,
+      lastMessageId: null,
+      lastReadMessageId: null,
       lastMessageAt: null,
       lastMessagePreview: "",
       studentUnreadCount: 0,
       tutorUnreadCount: 0,
-      createdAt: new Date().toISOString(),
+      createdAt: serverTimestamp(),
       isDeleted: false,
     });
-    return { ...doc, id: doc.$id };
+    return { ...conversationDoc, id: conversationDoc.$id };
   },
 
   getConversationsForTutor: async (tutorId: string): Promise<any[]> => {
-    try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
-      const docs = await listDocuments("chat_conversations", [
-        Query.equal("tutorId", tutorIds),
-        Query.equal("isDeleted", false),
-        Query.orderDesc("lastMessageAt"),
-      ]);
-      const result = await Promise.all(
-        docs.map(async (d: any) => {
-          let studentName = "Student";
-          try {
-            const u = await getDocument(COLLECTIONS.USERS, d.studentId);
-            studentName = u?.displayName || u?.email || "Student";
-          } catch {
-            /* ignore */
-          }
-          return { ...d, id: d.$id, studentName, studentAvatar: avatarFor(studentName) };
-        }),
-      );
-      return result;
-    } catch {
-      return [];
-    }
+    let candidates = [tutorId];
+    try { candidates = await resolveTutorIdCandidates(tutorId); } catch { /* keep Auth UID lookup */ }
+    const docs = await getDocs(query(
+      collection(db, "chat_conversations"),
+      where("tutorId", "in", candidates.slice(0, 30)),
+      where("isDeleted", "==", false),
+      orderBy("lastMessageAt", "desc"),
+      limit(100),
+    ));
+    return Promise.all(docs.docs.map(async (snapshot) => {
+      const d = snapshot.data();
+      // Student profile data is private to that student; do not fetch it from a tutor view.
+      const studentName = safeString(d.studentName, "Student");
+      return { ...d, id: snapshot.id, studentName, studentAvatar: avatarFor(studentName) };
+    }));
   },
 
   getConversationsForStudent: async (studentId: string): Promise<any[]> => {
-    try {
-      const studentIds = await resolveStudentIdCandidates(studentId);
-      const docs = await listDocuments("chat_conversations", [
-        Query.equal("studentId", studentIds),
-        Query.equal("isDeleted", false),
-        Query.orderDesc("lastMessageAt"),
-      ]);
-      const tutors = await DataStore.getTutors();
-      return docs.map((d: any) => {
-        const tutor = tutors.find((t) => t.id === d.tutorId);
+    let candidates = [studentId];
+    try { candidates = await resolveStudentIdCandidates(studentId); } catch { /* use Firebase Auth UID */ }
+    const docs = await getDocs(query(
+      collection(db, "chat_conversations"),
+      where("studentId", "in", candidates.slice(0, 30)),
+      where("isDeleted", "==", false),
+      orderBy("lastMessageAt", "desc"),
+      limit(100),
+    ));
+    const tutors = await DataStore.getTutors();
+    return docs.docs.map((snapshot) => {
+      const d = snapshot.data();
+      const tutor = tutors.find((t) => t.id === d.tutorId || t.authUserId === d.tutorAuthUserId);
+      return {
+        ...d, id: snapshot.id,
+        tutorName: tutor?.name || "Tutor",
+        tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
+      };
+    });
+  },
+
+  watchConversationsForTutor: async (
+    tutorId: string,
+    onUpdate: (conversations: any[]) => void,
+    onError: (error: Error) => void,
+  ): Promise<() => void> => {
+    return onSnapshot(query(
+      collection(db, "chat_conversations"),
+      where("tutorAuthUserId", "==", tutorId),
+      where("isDeleted", "==", false),
+      orderBy("lastMessageAt", "desc"),
+      limit(100),
+    ), (snapshot) => {
+      onUpdate(snapshot.docs.map((item) => {
+        const data = item.data();
+        const studentName = safeString(data.studentName, "Student");
+        return { ...data, id: item.id, studentName, studentAvatar: avatarFor(studentName) };
+      }));
+    }, onError);
+  },
+
+  watchConversationsForStudent: async (
+    studentId: string,
+    onUpdate: (conversations: any[]) => void,
+    onError: (error: Error) => void,
+  ): Promise<() => void> => {
+    const tutors = await DataStore.getTutors();
+    return onSnapshot(query(
+      collection(db, "chat_conversations"),
+      where("studentId", "==", studentId),
+      where("isDeleted", "==", false),
+      orderBy("lastMessageAt", "desc"),
+      limit(100),
+    ), (snapshot) => {
+      onUpdate(snapshot.docs.map((item) => {
+        const data = item.data();
+        const tutor = tutors.find((candidate) => candidate.id === data.tutorId || candidate.authUserId === data.tutorAuthUserId);
         return {
-          ...d,
-          id: d.$id,
+          ...data,
+          id: item.id,
           tutorName: tutor?.name || "Tutor",
           tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
         };
-      });
-    } catch {
-      return [];
-    }
-  },
-
-  getAllChatConversations: async (): Promise<any[]> => {
-    try {
-      const docs = await listDocuments("chat_conversations", [
-        Query.equal("isDeleted", false),
-        Query.orderDesc("lastMessageAt"),
-      ]);
-
-      const tutors = await DataStore.getTutors();
-
-      return await Promise.all(
-        docs.map(async (d: any) => {
-          let studentName = "Student";
-
-          try {
-            const student = await getDocument(COLLECTIONS.USERS, d.studentId);
-            studentName =
-              student?.displayName ||
-              student?.name ||
-              student?.email ||
-              "Student";
-          } catch {
-            /* ignore */
-          }
-
-          const tutor = tutors.find(
-            (t: any) =>
-              t.id === d.tutorId ||
-              t.authUserId === d.tutorId ||
-              t.userId === d.tutorId,
-          );
-
-          return {
-            ...d,
-            id: d.$id,
-            studentName,
-            tutorName: tutor?.name || "Tutor",
-            studentAvatar: avatarFor(studentName),
-            tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
-          };
-        }),
-      );
-    } catch {
-      return [];
-    }
-  },
-
-  getAdminChatMessages: async (
-    conversationId: string,
-    limit = 100,
-  ): Promise<any[]> => {
-    try {
-      const docs = await listDocuments("chat_messages", [
-        Query.equal("conversationId", conversationId),
-        Query.equal("isDeleted", false),
-        Query.orderAsc("createdAt"),
-        Query.limit(limit),
-      ]);
-
-      return docs.map((d: any) => ({
-        ...d,
-        id: d.$id,
       }));
-    } catch {
-      return [];
-    }
+    }, onError);
   },
 
-  getMessages: async (conversationId: string, limit = 50): Promise<any[]> => {
-    try {
-      const docs = await listDocuments("chat_messages", [
-        Query.equal("conversationId", conversationId),
-        Query.equal("isDeleted", false),
-        Query.orderAsc("createdAt"),
-        Query.limit(limit),
-      ]);
-      return docs.map((d: any) => ({ ...d, id: d.$id }));
-    } catch {
-      return [];
-    }
+  getMessages: async (conversationId: string, pageSize = 50): Promise<any[]> => {
+    const docs = await getDocs(query(
+      collection(db, "chat_messages"),
+      where("conversationId", "==", conversationId),
+      orderBy("createdAt", "asc"),
+      limit(Math.min(Math.max(pageSize, 1), 200)),
+    ));
+    return docs.docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id }));
   },
 
   sendMessage: async (msg: {
@@ -3477,74 +4168,182 @@ export const DataStore = {
     fileNames?: string[];
     otherUserId: string;
   }): Promise<any> => {
-    const now = new Date().toISOString();
-    const preview = msg.body
-      ? msg.body.slice(0, 80)
+    const user = auth.currentUser;
+    if (!user || user.uid !== msg.senderId) {
+      throw new Error("You can only send messages from your own account.");
+    }
+    const conversationRef = doc(db, "chat_conversations", msg.conversationId);
+    const messageRef = doc(collection(db, "chat_messages"));
+    const body = (msg.body || "").trim();
+    if (body.length > 2000) throw new Error("Messages must be 2000 characters or fewer.");
+    if (!body && (!msg.fileIds?.length || msg.fileIds.length > 1)) {
+      throw new Error("Add a message or one attachment.");
+    }
+    if ((msg.fileIds?.length || 0) !== (msg.fileNames?.length || 0)) {
+      throw new Error("Attachment details are incomplete.");
+    }
+    if (msg.fileNames?.some((name) => typeof name !== "string" || name.length > 150)) {
+      throw new Error("Attachment names must be 150 characters or fewer.");
+    }
+    const preview = body
+      ? body.slice(0, 80)
       : msg.fileNames?.[0]
-        ? `📎 ${msg.fileNames[0]}`
+        ? `📎 ${msg.fileNames[0]}`.slice(0, 80)
         : "New message";
 
-    const doc = await createDocument("chat_messages", {
+    await runTransaction(db, async (transaction) => {
+      const conversationSnapshot = await transaction.get(conversationRef);
+      if (!conversationSnapshot.exists()) throw new Error("Conversation not found.");
+      const conversation = conversationSnapshot.data();
+      let senderRole: "student" | "tutor" | null = null;
+      if (conversation.studentId === user.uid) senderRole = "student";
+      else if (conversation.tutorAuthUserId === user.uid || conversation.tutorId === user.uid) senderRole = "tutor";
+      else if (conversation.tutorId) {
+        const tutorProfile = await transaction.get(doc(db, COLLECTIONS.TUTOR_PROFILES, conversation.tutorId));
+        if (tutorProfile.exists() && tutorProfile.data().authUserId === user.uid) senderRole = "tutor";
+      }
+      if (!senderRole || senderRole !== msg.senderRole) {
+        throw new Error("You are not a participant in this conversation.");
+      }
+      const unreadField = senderRole === "student" ? "tutorUnreadCount" : "studentUnreadCount";
+      transaction.set(messageRef, {
+        conversationId: msg.conversationId,
+        senderId: user.uid,
+        senderRole,
+        body,
+        fileIds: msg.fileIds || [],
+        fileNames: msg.fileNames || [],
+        isRead: false,
+        createdAt: serverTimestamp(),
+      });
+      transaction.update(conversationRef, {
+        lastMessageAt: serverTimestamp(),
+        lastMessagePreview: preview,
+        lastMessageId: messageRef.id,
+        [unreadField]: increment(1),
+      });
+    });
+
+    return {
+      id: messageRef.id,
       conversationId: msg.conversationId,
-      senderId: msg.senderId,
+      senderId: user.uid,
       senderRole: msg.senderRole,
-      body: msg.body || "",
+      body,
       fileIds: msg.fileIds || [],
       fileNames: msg.fileNames || [],
       isRead: false,
-      createdAt: now,
-      isDeleted: false,
-    });
-
-    // Update conversation last message
-    const unreadField = msg.senderRole === "tutor" ? "studentUnreadCount" : "tutorUnreadCount";
-    const conv = await getDocument("chat_conversations", msg.conversationId).catch(() => null);
-    const currentUnread = (conv as any)?.[unreadField] ?? 0;
-    await upsertDocument("chat_conversations", msg.conversationId, {
-      lastMessageAt: now,
-      lastMessagePreview: preview,
-      [unreadField]: currentUnread + 1,
-    });
-
-    // Notify the recipient
-    await DataStore.notifyUser({
-      userId: msg.otherUserId,
-      userRole: msg.senderRole === "tutor" ? "student" : "tutor",
-      type: "chat",
-      title: "New Message",
-      body: preview,
-      link:
-        typeof window !== "undefined"
-          ? `${window.location.origin}${msg.senderRole === "tutor" ? "/student/chat" : "/tutor/chat"
-          }`
-          : msg.senderRole === "tutor"
-            ? "/student/chat"
-            : "/tutor/chat",
-    });
-
-    return { ...doc, id: doc.$id };
+      createdAt: new Date(),
+    };
   },
 
-  markMessagesRead: async (
-    conversationId: string,
-    readerRole: "student" | "tutor",
-  ): Promise<void> => {
-    try {
-      const unreadField = readerRole === "student" ? "studentUnreadCount" : "tutorUnreadCount";
-      await upsertDocument("chat_conversations", conversationId, { [unreadField]: 0 });
-      const msgs = await listDocuments("chat_messages", [
-        Query.equal("conversationId", conversationId),
-        Query.equal("isRead", false),
-        Query.equal("isDeleted", false),
-      ]);
-      await Promise.all(
-        msgs
-          .filter((m: any) => m.senderRole !== readerRole)
-          .map((m: any) => upsertDocument("chat_messages", m.$id, { isRead: true })),
-      );
-    } catch {
-      /* non-critical */
+  markMessagesRead: async (conversationId: string, readerRole: "student" | "tutor"): Promise<void> => {
+    const user = auth.currentUser;
+    if (!user) throw new Error("Sign in to read messages.");
+    const conversationRef = doc(db, "chat_conversations", conversationId);
+    const conversationSnapshot = await getDoc(conversationRef);
+    if (!conversationSnapshot.exists()) throw new Error("Conversation not found.");
+    const initialConversation = conversationSnapshot.data();
+    const isStudent = readerRole === "student" && initialConversation.studentId === user.uid;
+    let isTutor = readerRole === "tutor" && (
+      initialConversation.tutorAuthUserId === user.uid || initialConversation.tutorId === user.uid
+    );
+    if (readerRole === "tutor" && !isTutor && initialConversation.tutorId) {
+      const profile = await getDoc(doc(db, COLLECTIONS.TUTOR_PROFILES, initialConversation.tutorId));
+      isTutor = profile.exists() && profile.data().authUserId === user.uid;
     }
+    if (!isStudent && !isTutor) throw new Error("You are not a participant in this conversation.");
+
+    const messageQuery = query(
+      collection(db, "chat_messages"),
+      where("conversationId", "==", conversationId),
+      where("isRead", "==", false),
+    );
+    const unreadMessages = await getDocs(messageQuery);
+    const unreadField = readerRole === "student" ? "studentUnreadCount" : "tutorUnreadCount";
+    for (const messageSnapshot of unreadMessages.docs) {
+      if (messageSnapshot.data().senderId === user.uid) continue;
+      await runTransaction(db, async (transaction) => {
+        const [currentConversation, currentMessage] = await Promise.all([
+          transaction.get(conversationRef),
+          transaction.get(messageSnapshot.ref),
+        ]);
+        if (!currentConversation.exists()) throw new Error("Conversation not found.");
+        if (!currentMessage.exists()) return;
+        const currentData = currentMessage.data();
+        if (currentData.isRead || currentData.senderId === user.uid) return;
+        if (currentData.conversationId !== conversationId) {
+          throw new Error("Message does not belong to this conversation.");
+        }
+        transaction.update(currentMessage.ref, { isRead: true });
+        transaction.update(conversationRef, {
+          [unreadField]: increment(-1),
+          lastReadMessageId: currentMessage.id,
+        });
+      });
+    }
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // CHAT — ADMIN
+  // ─────────────────────────────────────────────────────────────────────────────
+  getAllChatConversations: async (): Promise<any[]> => {
+    const snapshot = await getDocs(query(
+      collection(db, "chat_conversations"),
+      where("isDeleted", "==", false),
+      orderBy("lastMessageAt", "desc"),
+      limit(200),
+    ));
+    const docs = snapshot.docs.map((item) => ({ ...item.data(), id: item.id }));
+    const tutors = await DataStore.getTutors();
+    return Promise.all(docs.map(async (d: any) => {
+      const student = await getDocument(COLLECTIONS.USERS, d.studentId);
+      const studentName = student?.displayName || student?.name || student?.email || "Student";
+      const tutor = tutors.find((t: any) =>
+        t.id === d.tutorId || t.authUserId === d.tutorAuthUserId || t.authUserId === d.tutorId,
+      );
+      return {
+        ...d,
+        studentName,
+        tutorName: tutor?.name || "Tutor",
+        studentAvatar: avatarFor(studentName),
+        tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
+      };
+    }));
+  },
+
+  getAdminChatMessages: async (
+    conversationId: string,
+    pageSize = 100,
+  ): Promise<any[]> => {
+    const docs = await getDocs(query(
+      collection(db, "chat_messages"),
+      where("conversationId", "==", conversationId),
+      orderBy("createdAt", "asc"),
+      limit(Math.min(Math.max(pageSize, 1), 200)),
+    ));
+    return docs.docs.map((item) => ({ ...item.data(), id: item.id }));
+  },
+
+  uploadChatAttachment: async (file: File, conversationId: string, userId: string): Promise<{ fileId: string; fileName: string }> => {
+    if (!auth.currentUser || auth.currentUser.uid !== userId) {
+      throw new Error("You can only upload attachments from your own account.");
+    }
+    const allowedTypes = new Set(["image/jpeg", "image/png", "application/pdf", "text/plain"]);
+    if (!allowedTypes.has(file.type)) throw new Error("Choose a PNG, JPEG, PDF, or text file.");
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      throw new Error("Attachments must be smaller than 10 MB.");
+    }
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "attachment";
+    const fileRef = storageRef(storage, `chat-attachments/${conversationId}/${userId}/${crypto.randomUUID()}-${safeName}`);
+    await uploadBytes(fileRef, file, { contentType: file.type });
+    return { fileId: fileRef.fullPath, fileName: file.name };
+  },
+
+  getChatAttachmentBlob: async (fileId: string): Promise<Blob> => {
+    if (!auth.currentUser) throw new Error("Sign in to download this attachment.");
+    if (!fileId.startsWith("chat-attachments/")) throw new Error("Invalid chat attachment.");
+    return getBlob(storageRef(storage, fileId), 10 * 1024 * 1024);
   },
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -3552,36 +4351,30 @@ export const DataStore = {
   // ─────────────────────────────────────────────────────────────────────────────
   getRecordingsForTutor: async (tutorId: string): Promise<any[]> => {
     try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
+      const candidates = await resolveTutorIdCandidates(tutorId);
       const docs = await listDocuments("recordings", [
-        Query.equal("tutorId", tutorIds),
+        Query.equal("tutorId", candidates.length > 1 ? candidates : candidates[0]),
         Query.equal("isDeleted", false),
         Query.orderDesc("recordedAt"),
         Query.limit(50),
       ]);
       return docs.map((d: any) => ({ ...d, id: d.$id }));
-    } catch {
-      return [];
-    }
+    } catch { return []; }
   },
 
   getRecordingsForStudent: async (studentId: string): Promise<any[]> => {
     try {
-      const studentIds = await resolveStudentIdCandidates(studentId);
       const docs = await listDocuments("recordings", [
         Query.equal("isDeleted", false),
         Query.orderDesc("recordedAt"),
         Query.limit(100),
       ]);
       // Filter where studentId appears in studentIds array
-      const filtered = docs.filter(
-        (d: any) =>
-          Array.isArray(d.studentIds) && studentIds.some((id) => d.studentIds.includes(id)),
+      const filtered = docs.filter((d: any) =>
+        Array.isArray(d.studentIds) && d.studentIds.includes(studentId)
       );
       return filtered.map((d: any) => ({ ...d, id: d.$id }));
-    } catch {
-      return [];
-    }
+    } catch { return []; }
   },
 
   createRecording: async (rec: {
@@ -3607,7 +4400,7 @@ export const DataStore = {
       fileId: rec.fileId || null,
       fileName: rec.fileName || null,
       externalUrl: rec.externalUrl || null,
-      storageProvider: rec.storageProvider || "appwrite",
+      storageProvider: rec.storageProvider || "firebase",
       durationSeconds: rec.durationSeconds || null,
       subject: rec.subject || "",
       recordedAt: rec.recordedAt || new Date().toISOString(),
@@ -3637,17 +4430,15 @@ export const DataStore = {
   // ─────────────────────────────────────────────────────────────────────────────
   getPaymentsForTutor: async (tutorId: string): Promise<any[]> => {
     try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
+      const candidates = await resolveTutorIdCandidates(tutorId);
       const docs = await listDocuments("payments", [
-        Query.equal("tutorId", tutorIds),
+        Query.equal("tutorId", candidates.length > 1 ? candidates : candidates[0]),
         Query.equal("isDeleted", false),
         Query.orderDesc("createdAt"),
         Query.limit(100),
       ]);
       return docs.map((d: any) => ({ ...d, id: d.$id }));
-    } catch {
-      return [];
-    }
+    } catch { return []; }
   },
 
   createPayment: async (payment: {
@@ -3683,96 +4474,71 @@ export const DataStore = {
   },
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // PROFILE PICTURE (Appwrite Storage)
+  // PROFILE PICTURE (Firebase Storage)
   // ─────────────────────────────────────────────────────────────────────────────
-  uploadProfilePicture: async (
-    file: File,
-    userId: string,
-  ): Promise<{ fileId: string; url: string }> => {
-    const result = await appwrite.storage.createFile({
-      bucketId: "profile-media",
-      fileId: ID.unique(),
-      file,
-      permissions: [
-        Permission.read(Role.any()),
-        Permission.update(Role.user(userId)),
-        Permission.delete(Role.user(userId)),
-      ],
-    });
-    const preview = appwrite.storage.getFilePreview({
-      bucketId: "profile-media",
-      fileId: result.$id,
-      width: 256,
-      height: 256,
-      quality: 85,
-    });
-    const url = typeof preview === "string" ? preview : String(preview);
-    return { fileId: result.$id, url };
+  uploadProfilePicture: async (file: File, userId: string): Promise<{ fileId: string; url: string }> => {
+    const fileRef = storageRef(storage, `profile-media/${userId}/${ID.unique()}`);
+    await uploadBytes(fileRef, file);
+    const url = await getDownloadURL(fileRef);
+    return { fileId: fileRef.fullPath, url };
   },
 
-  getFilePreviewUrl: (bucketId: string, fileId: string, width = 256): string => {
+  getFilePreviewUrl: async (_bucketId: string, fileId: string, _width = 256): Promise<string> => {
+    // Firebase Storage doesn't do on-the-fly image resizing.
+    // fileId is stored as the full storage path. Return the real HTTPS download URL.
+    if (!fileId) return "";
     try {
-      const result = appwrite.storage.getFilePreview({
-        bucketId,
-        fileId,
-        width,
-        height: width,
-        quality: 80,
-      });
-      return typeof result === "string" ? result : String(result);
+      return await getDownloadURL(storageRef(storage, fileId));
     } catch {
       return "";
     }
   },
 
-  getFileDownloadUrl: (bucketId: string, fileId: string): string => {
+  getFileDownloadUrl: async (_bucketId: string, fileId: string): Promise<string> => {
+    // fileId is stored as the full Firebase Storage path.
+    // Returns the real HTTPS download URL via getDownloadURL.
+    if (!fileId) return "";
     try {
-      const result = appwrite.storage.getFileDownload({ bucketId, fileId });
-      return typeof result === "string" ? result : String(result);
+      return await getDownloadURL(storageRef(storage, fileId));
     } catch {
       return "";
     }
   },
 
-  uploadFile: async (
-    file: File,
-    bucketId: string,
-    userId: string,
-  ): Promise<{ fileId: string; fileName: string }> => {
-    const result = await appwrite.storage.createFile({
-      bucketId,
-      fileId: ID.unique(),
-      file,
-      permissions: [
-        Permission.read(Role.user(userId)),
-        Permission.update(Role.user(userId)),
-        Permission.delete(Role.user(userId)),
-      ],
-    });
-    return { fileId: result.$id, fileName: file.name };
+  uploadFile: async (file: File, bucketId: string, userId: string): Promise<{ fileId: string; fileName: string }> => {
+    const fileRef = storageRef(storage, `${bucketId}/${userId}/${ID.unique()}-${file.name}`);
+    await uploadBytes(fileRef, file);
+    return { fileId: fileRef.fullPath, fileName: file.name };
   },
 
   // ─────────────────────────────────────────────────────────────────────────────
   // SCHEDULE EXCEPTIONS (tutor unavailable dates)
   // ─────────────────────────────────────────────────────────────────────────────
   getScheduleExceptions: async (tutorId: string): Promise<any[]> => {
-    try {
-      const tutorIds = await resolveTutorIdCandidates(tutorId);
-      const docs = await listDocuments("schedule_exceptions", [
-        Query.equal("tutorId", tutorIds),
-        Query.orderAsc("date"),
-      ]);
-      return docs.map((d: any) => ({ ...d, id: d.$id }));
-    } catch {
-      return [];
-    }
+    const profile = await DataStore.getTutorProfileByUserId(tutorId) || await DataStore.getTutorProfileById(tutorId);
+    const ids = [...new Set([tutorId, profile?.id].filter((id): id is string => Boolean(id)))];
+    const results = await Promise.all(ids.map((id) => listDocuments("schedule_exceptions", [Query.equal("tutorId", id), Query.orderAsc("date")])));
+    return [...new Map(results.flat().map((d: any) => [d.$id || d.id, { ...d, id: d.$id || d.id }])).values()];
   },
 
-  addScheduleException: async (tutorId: string, date: string, reason?: string): Promise<void> => {
+  addScheduleException: async (tutorId: string, date: string, reason?: string, kind: "unavailable" | "limited" = "unavailable", startTime?: string, endTime?: string, timezone?: string): Promise<void> => {
+    const profile = await DataStore.getTutorProfileByUserId(tutorId);
+    if (!profile?.id || profile.authUserId !== tutorId) throw new Error("Tutor profile mapping could not be verified.");
+    const parsedDate = new Date(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) throw new Error("Choose a valid date.");
+    if (reason && reason.length > 300) throw new Error("Reason must be 300 characters or fewer.");
+    if (kind === "limited" && (!startTime || !endTime || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || startTime >= endTime)) {
+      throw new Error("Limited availability needs a valid start and end time.");
+    }
     await createDocument("schedule_exceptions", {
       tutorId,
+      tutorProfileId: profile.id,
+      tutorAuthUserId: tutorId,
       date,
       reason: reason || "",
+      kind,
+      timezone: timezone || "UTC",
+      ...(kind === "limited" ? { startTime, endTime } : {}),
       createdAt: new Date().toISOString(),
     });
   },
@@ -3782,31 +4548,35 @@ export const DataStore = {
   },
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // APPWRITE MESSAGING — send email via Resend topic
+  // MESSAGING — Sends email via the Firebase Extension "Trigger Email from Firestore".
+  // Requires the extension to be installed from:
+  //   https://extensions.dev/extensions/firebase/firestore-send-email
+  // Configure it to watch the 'mail' collection with your Resend SMTP credentials.
   // ─────────────────────────────────────────────────────────────────────────────
   sendTopicEmail: async (opts: {
     topicId: string;
     subject: string;
     body: string;
+    recipientEmail?: string;
   }): Promise<void> => {
+    if (!opts.recipientEmail) {
+      // No recipient email — skip silently (in-app notification still fires)
+      return;
+    }
     try {
-      await fetch(`${APPWRITE_ENDPOINT}/messaging/messages/email`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-appwrite-project": APPWRITE_PROJECT_ID,
-        },
-        body: JSON.stringify({
-          messageId: ID.unique(),
+      // Fire-and-forget write to the 'mail' collection.
+      // The "Trigger Email from Firestore" extension picks this up and sends via Resend SMTP.
+      addDoc(collection(db, "mail"), {
+        to: opts.recipientEmail,
+        message: {
           subject: opts.subject,
-          content: opts.body,
-          topics: [opts.topicId],
-          draft: false,
-          scheduledAt: null,
-        }),
+          html: `<p>${opts.body.replace(/\n/g, "<br>")}</p>`,
+        },
+        createdAt: new Date().toISOString(),
       });
-    } catch (e) {
-      console.warn("Appwrite Messaging send failed:", e);
+    } catch (err) {
+      // Non-critical — log but don't throw so in-app notifications still work
+      console.warn("[sendTopicEmail] Failed to write mail document:", err);
     }
   },
 
@@ -3831,13 +4601,495 @@ export const DataStore = {
 
     // Optionally send email via topic
     if (opts.sendEmail !== false) {
+      // Look up the user's email to pass to sendTopicEmail
+      let recipientEmail: string | undefined;
+      try {
+        const userDoc = await getDocument(COLLECTIONS.USERS, opts.userId);
+        recipientEmail = userDoc?.email || undefined;
+      } catch { /* ignore — email is best-effort */ }
+
       await DataStore.sendTopicEmail({
         topicId: opts.userRole === "student" ? "students" : "tutors",
         subject: opts.title,
         body: `${opts.body}${opts.link ? `\n\nView here: ${typeof window !== "undefined" ? window.location.origin : ""}${opts.link}` : ""}`,
+        recipientEmail,
       });
     }
   },
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // BOOKINGS
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  createBooking: async (params: {
+    tutorId: string;
+    tutorAuthUserId: string;
+    tutorName: string;
+    studentId: string;
+    studentName: string;
+    preferredDate: string;
+    preferredTime: string;
+    coverNote: string;
+  }): Promise<Booking> => {
+    const referenceCode = generateBookingRef();
+    const now = new Date().toISOString();
+    const data = {
+      studentId: params.studentId,
+      tutorId: params.tutorId,
+      tutorAuthUserId: params.tutorAuthUserId,
+      tutorName: params.tutorName,
+      studentName: params.studentName,
+      requestedAt: now,
+      preferredDate: params.preferredDate,
+      preferredTime: params.preferredTime,
+      coverNote: params.coverNote,
+      status: 'pending_tutor' as BookingStatus,
+      referenceCode,
+      receiptUrl: null,
+      receiptPath: null,
+      receiptUploadedAt: null,
+      adminNote: null,
+      confirmedAt: null,
+      meetingRoomUrl: null,
+      isDeleted: false,
+    };
+    const doc = await createDocument(COLLECTIONS.BOOKINGS, data);
+    // Notify tutor
+    try {
+      const sendEmail = await shouldSendBookingEmail(params.tutorAuthUserId);
+      await DataStore.notifyUser({
+        userId: params.tutorAuthUserId,
+        userRole: 'tutor',
+        type: 'booking',
+        title: `New Demo Request from ${params.studentName}`,
+        body: 'A student has requested a demo session. Please accept or decline.',
+        link: '/tutor/bookings',
+        sendEmail,
+      });
+    } catch (err) {
+      console.error('[createBooking] Failed to notify tutor:', err);
+    }
+    return {
+      id: doc.$id || doc.id,
+      ...data,
+      classQty: null,
+      classRateSAR: null,
+      platformFeesSAR: 5,
+      discountSAR: 0,
+      totalAmountSAR: null,
+      tenant: 'main' as const,
+      geminiVerification: null,
+    };
+  },
+
+  respondToBooking: async (bookingId: string, response: 'accept' | 'decline'): Promise<void> => {
+    const bookingDoc = await getDocument(COLLECTIONS.BOOKINGS, bookingId);
+    if (!bookingDoc) throw new Error(`Booking ${bookingId} not found`);
+
+    const newStatus: BookingStatus = response === 'accept' ? 'awaiting_payment' : 'declined';
+    const user = auth.currentUser;
+    const token = user ? await user.getIdTokenResult(true) : null;
+
+    console.log("BOOKING PERMISSION CHECK", {
+      uid: user?.uid,
+      tokenRole: token?.claims.role,
+      bookingTutorUid: bookingDoc.tutorAuthUserId,
+      status: bookingDoc.status,
+    });
+    await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, { status: newStatus });
+
+    const { studentId, tutorName } = bookingDoc;
+    try {
+      const sendEmail = await shouldSendBookingEmail(studentId);
+      if (response === 'accept') {
+        await DataStore.notifyUser({
+          userId: studentId,
+          userRole: 'student',
+          type: 'booking',
+          title: `Your demo with ${tutorName} was accepted — please complete payment`,
+          body: 'Your demo request has been accepted. Please proceed to payment to confirm your booking.',
+          link: '/student/bookings',
+          sendEmail,
+        });
+      } else {
+        await DataStore.notifyUser({
+          userId: studentId,
+          userRole: 'student',
+          type: 'booking',
+          title: `Your demo request with ${tutorName} was declined`,
+          body: 'Unfortunately your demo request was not accepted at this time.',
+          link: '/student/bookings',
+          sendEmail,
+        });
+      }
+    } catch (err) {
+      console.error('[respondToBooking] Failed to notify student:', err);
+    }
+  },
+
+  uploadReceipt: async (bookingId: string, file: File): Promise<void> => {
+    const bookingDoc = await getDocument(COLLECTIONS.BOOKINGS, bookingId);
+    if (!bookingDoc) throw new Error(`Booking ${bookingId} not found`);
+
+    const fileRef = storageRef(storage, `booking-receipts/${bookingId}/${file.name}`);
+    await uploadBytes(fileRef, file);
+    const receiptUrl = await getDownloadURL(fileRef);
+    const receiptPath = fileRef.fullPath;
+    const now = new Date().toISOString();
+
+    await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, {
+      receiptUrl,
+      receiptPath,
+      receiptUploadedAt: now,
+      status: 'verifying_receipt' as BookingStatus,
+    });
+
+    // Notify all admins
+    try {
+      const admins = await listDocuments(COLLECTIONS.USERS, [
+        Query.equal('role', 'admin'),
+        Query.equal('active', true),
+      ]);
+      for (const admin of admins) {
+        const adminId = admin.authUserId || admin.$id || admin.id;
+        if (!adminId) continue;
+        await DataStore.notifyUser({
+          userId: adminId,
+          userRole: 'tutor', // admin notifications use tutor channel for email routing
+          type: 'booking',
+          title: `Receipt uploaded for booking ${bookingDoc.referenceCode}`,
+          body: `A student has uploaded a payment receipt for booking ${bookingDoc.referenceCode}. Please review.`,
+          link: '/admin/scheduling',
+          sendEmail: true,
+        });
+      }
+    } catch (err) {
+      console.error('[uploadReceipt] Failed to notify admins:', err);
+    }
+  },
+
+
+  moderateReceipt: async (bookingId: string, decision: 'approve' | 'reject', adminNote?: string): Promise<void> => {
+    const bookingDoc = await getDocument(COLLECTIONS.BOOKINGS, bookingId);
+    if (!bookingDoc) throw new Error(`Booking ${bookingId} not found`);
+
+    const now = new Date().toISOString();
+    const studentId = bookingDoc.studentId;
+    const tutorUserId = bookingDoc.tutorAuthUserId || bookingDoc.tutorId;
+    const referenceCode = bookingDoc.referenceCode || bookingId;
+
+    if (decision === 'approve') {
+      if (!studentId || !tutorUserId) {
+        throw new Error('Booking is missing its student or tutor ID.');
+      }
+
+      // Build the demo lesson from the booking's preferred date and time.
+      const preferredDate = String(bookingDoc.preferredDate || '').trim();
+      const preferredTime = String(bookingDoc.preferredTime || '').trim();
+
+      if (!preferredDate || !preferredTime) {
+        throw new Error('Booking is missing its preferred date or time.');
+      }
+
+      const startsAtDate = new Date(`${preferredDate}T${preferredTime}`);
+
+      if (Number.isNaN(startsAtDate.getTime())) {
+        throw new Error('Booking contains an invalid preferred date or time.');
+      }
+
+      const endsAtDate = new Date(startsAtDate.getTime() + 60 * 60 * 1000);
+
+      // Stable ID prevents duplicate lessons if approval is retried.
+      const lessonId = `booking_${bookingId}_demo`;
+
+      await upsertDocument(COLLECTIONS.LESSONS, lessonId, {
+        bookingId,
+        studentId,
+        tutorId: tutorUserId,
+        subject: bookingDoc.subject || 'Demo lesson',
+        academicLevel: bookingDoc.academicLevel || '',
+        startsAt: startsAtDate.toISOString(),
+        endsAt: endsAtDate.toISOString(),
+        notes: bookingDoc.coverNote || '',
+        createdBy: auth.currentUser?.uid || null,
+        status: 'scheduled',
+        isDeleted: false,
+      });
+
+      // Confirm booking and link it to its lesson.
+      await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, {
+        status: 'confirmed' as BookingStatus,
+        confirmedAt: bookingDoc.confirmedAt || now,
+        demoLessonId: lessonId,
+        adminNote: null,
+      });
+
+      // Avoid sending duplicate notifications on approval retries.
+      if (bookingDoc.status !== 'confirmed') {
+        try {
+          const sendEmailStudent = await shouldSendBookingEmail(studentId);
+          await DataStore.notifyUser({
+            userId: studentId,
+            userRole: 'student',
+            type: 'booking',
+            title: `Booking ${referenceCode} confirmed!`,
+            body: 'Your demo booking has been confirmed. Your demo is scheduled.',
+            link: '/student/bookings',
+            sendEmail: sendEmailStudent,
+          });
+        } catch (err) {
+          console.error('[moderateReceipt] Failed to notify student:', err);
+        }
+
+        try {
+          const sendEmailTutor = await shouldSendBookingEmail(tutorUserId);
+          await DataStore.notifyUser({
+            userId: tutorUserId,
+            userRole: 'tutor',
+            type: 'booking',
+            title: `Booking ${referenceCode} confirmed!`,
+            body: 'A student booking has been confirmed. The demo is scheduled.',
+            link: '/tutor/bookings',
+            sendEmail: sendEmailTutor,
+          });
+        } catch (err) {
+          console.error('[moderateReceipt] Failed to notify tutor:', err);
+        }
+      }
+    } else {
+      await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, {
+        status: 'awaiting_payment' as BookingStatus,
+        adminNote: adminNote || null,
+      });
+
+      try {
+        const sendEmail = await shouldSendBookingEmail(studentId);
+        await DataStore.notifyUser({
+          userId: studentId,
+          userRole: 'student',
+          type: 'booking',
+          title: 'Receipt rejected — please re-upload',
+          body: adminNote
+            ? `Receipt rejected — please re-upload. Reason: ${adminNote}`
+            : 'Your receipt was rejected. Please upload a valid payment receipt.',
+          link: '/student/bookings',
+          sendEmail,
+        });
+      } catch (err) {
+        console.error('[moderateReceipt] Failed to notify student:', err);
+      }
+    }
+  },
+
+
+  getBookingsForStudent: async (studentId: string): Promise<Booking[]> => {
+    try {
+      const docs = await listDocuments(COLLECTIONS.BOOKINGS, [
+        Query.equal('studentId', studentId),
+        Query.equal('isDeleted', false),
+        Query.orderDesc('requestedAt'),
+        Query.limit(50),
+      ]);
+      return docs.map((d: any) => ({
+        id: d.$id || d.id,
+        studentId: d.studentId,
+        tutorId: d.tutorId,
+        tutorAuthUserId: d.tutorAuthUserId,
+        tutorName: d.tutorName,
+        studentName: d.studentName,
+        requestedAt: d.requestedAt,
+        preferredDate: d.preferredDate,
+        preferredTime: d.preferredTime,
+        coverNote: d.coverNote,
+        status: d.status as BookingStatus,
+        referenceCode: d.referenceCode,
+        receiptUrl: d.receiptUrl ?? null,
+        receiptPath: d.receiptPath ?? null,
+        receiptUploadedAt: d.receiptUploadedAt ?? null,
+        adminNote: d.adminNote ?? null,
+        confirmedAt: d.confirmedAt ?? null,
+        meetingRoomUrl: d.meetingRoomUrl ?? null,
+        isDeleted: Boolean(d.isDeleted),
+        classQty: d.classQty ?? null,
+        classRateSAR: d.classRateSAR ?? null,
+        platformFeesSAR: d.platformFeesSAR ?? 5,
+        discountSAR: d.discountSAR ?? 0,
+        totalAmountSAR: d.totalAmountSAR ?? null,
+        tenant: (d.tenant ?? "main") as "main" | "effat",
+        geminiVerification: d.geminiVerification ?? null,
+      }));
+    } catch (err) {
+      console.error('[getBookingsForStudent] Failed:', err);
+      return [];
+    }
+  },
+
+  getBookingsForTutor: async (tutorAuthUserId: string): Promise<Booking[]> => {
+    try {
+      const candidates = await resolveTutorIdCandidates(tutorAuthUserId);
+      const docs = await listDocuments(COLLECTIONS.BOOKINGS, [
+        Query.equal('tutorAuthUserId', candidates.length > 1 ? candidates : candidates[0]),
+        Query.equal('isDeleted', false),
+        Query.orderDesc('requestedAt'),
+        Query.limit(50),
+      ]);
+      return docs.map((d: any) => ({
+        id: d.$id || d.id,
+        studentId: d.studentId,
+        tutorId: d.tutorId,
+        tutorAuthUserId: d.tutorAuthUserId,
+        tutorName: d.tutorName,
+        studentName: d.studentName,
+        requestedAt: d.requestedAt,
+        preferredDate: d.preferredDate,
+        preferredTime: d.preferredTime,
+        coverNote: d.coverNote,
+        status: d.status as BookingStatus,
+        referenceCode: d.referenceCode,
+        receiptUrl: d.receiptUrl ?? null,
+        receiptPath: d.receiptPath ?? null,
+        receiptUploadedAt: d.receiptUploadedAt ?? null,
+        adminNote: d.adminNote ?? null,
+        confirmedAt: d.confirmedAt ?? null,
+        meetingRoomUrl: d.meetingRoomUrl ?? null,
+        isDeleted: Boolean(d.isDeleted),
+        classQty: d.classQty ?? null,
+        classRateSAR: d.classRateSAR ?? null,
+        platformFeesSAR: d.platformFeesSAR ?? 5,
+        discountSAR: d.discountSAR ?? 0,
+        totalAmountSAR: d.totalAmountSAR ?? null,
+        tenant: (d.tenant ?? "main") as "main" | "effat",
+        geminiVerification: d.geminiVerification ?? null,
+      }));
+    } catch (err) {
+      console.error('[getBookingsForTutor] Failed:', err);
+      return [];
+    }
+  },
+
+  getAllPendingReceipts: async (): Promise<Booking[]> => {
+    try {
+      const docs = await listDocuments(COLLECTIONS.BOOKINGS, [
+        Query.equal('status', 'verifying_receipt'),
+        Query.equal('isDeleted', false),
+        Query.orderDesc('requestedAt'),
+        Query.limit(100),
+      ]);
+      return docs.map((d: any) => ({
+        id: d.$id || d.id,
+        studentId: d.studentId,
+        tutorId: d.tutorId,
+        tutorAuthUserId: d.tutorAuthUserId,
+        tutorName: d.tutorName,
+        studentName: d.studentName,
+        requestedAt: d.requestedAt,
+        preferredDate: d.preferredDate,
+        preferredTime: d.preferredTime,
+        coverNote: d.coverNote,
+        status: d.status as BookingStatus,
+        referenceCode: d.referenceCode,
+        receiptUrl: d.receiptUrl ?? null,
+        receiptPath: d.receiptPath ?? null,
+        receiptUploadedAt: d.receiptUploadedAt ?? null,
+        adminNote: d.adminNote ?? null,
+        confirmedAt: d.confirmedAt ?? null,
+        meetingRoomUrl: d.meetingRoomUrl ?? null,
+        isDeleted: Boolean(d.isDeleted),
+        classQty: d.classQty ?? null,
+        classRateSAR: d.classRateSAR ?? null,
+        platformFeesSAR: d.platformFeesSAR ?? 5,
+        discountSAR: d.discountSAR ?? 0,
+        totalAmountSAR: d.totalAmountSAR ?? null,
+        tenant: (d.tenant ?? "main") as "main" | "effat",
+        geminiVerification: d.geminiVerification ?? null,
+      }));
+    } catch (err) {
+      console.error('[getAllPendingReceipts] Failed:', err);
+      return [];
+    }
+  },
+
+  softDeleteBooking: async (bookingId: string): Promise<void> => {
+    await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, { isDeleted: true });
+  },
+
+  setPaymentTerms: async (
+    bookingId: string,
+    params: { classQty: number; classRateSAR: number; discountSAR: number; tenant: "main" | "effat" },
+  ): Promise<void> => {
+    const { classQty, classRateSAR, discountSAR, tenant } = params;
+    const totalAmountSAR = classQty * classRateSAR - discountSAR + 5;
+    await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, {
+      classQty,
+      classRateSAR,
+      platformFeesSAR: 5,
+      discountSAR,
+      tenant,
+      totalAmountSAR,
+    });
+  },
+
+  getAllAwaitingPaymentBookings: async (): Promise<Booking[]> => {
+    try {
+      const docs = await listDocuments(COLLECTIONS.BOOKINGS, [
+        Query.equal('status', 'awaiting_payment'),
+        Query.equal('isDeleted', false),
+        Query.orderDesc('requestedAt'),
+        Query.limit(100),
+      ]);
+      return docs.map((d: any) => ({
+        id: d.$id || d.id,
+        studentId: d.studentId,
+        tutorId: d.tutorId,
+        tutorAuthUserId: d.tutorAuthUserId,
+        tutorName: d.tutorName,
+        studentName: d.studentName,
+        requestedAt: d.requestedAt,
+        preferredDate: d.preferredDate,
+        preferredTime: d.preferredTime,
+        coverNote: d.coverNote,
+        status: d.status as BookingStatus,
+        referenceCode: d.referenceCode,
+        receiptUrl: d.receiptUrl ?? null,
+        receiptPath: d.receiptPath ?? null,
+        receiptUploadedAt: d.receiptUploadedAt ?? null,
+        adminNote: d.adminNote ?? null,
+        confirmedAt: d.confirmedAt ?? null,
+        meetingRoomUrl: d.meetingRoomUrl ?? null,
+        isDeleted: Boolean(d.isDeleted),
+        classQty: d.classQty ?? null,
+        classRateSAR: d.classRateSAR ?? null,
+        platformFeesSAR: d.platformFeesSAR ?? 5,
+        discountSAR: d.discountSAR ?? 0,
+        totalAmountSAR: d.totalAmountSAR ?? null,
+        tenant: (d.tenant ?? "main") as "main" | "effat",
+        geminiVerification: d.geminiVerification ?? null,
+      }));
+    } catch (err) {
+      console.error('[getAllAwaitingPaymentBookings] Failed:', err);
+      return [];
+    }
+  },
+
+  createPaymentRecord: async (data: Omit<Payment, 'id'>): Promise<Payment> => {
+    const result = await createDocument(COLLECTIONS.PAYMENTS, { ...data });
+    return { ...data, id: result.id } as Payment;
+  },
+
+  getPaymentByBookingId: async (bookingId: string): Promise<Payment | null> => {
+    try {
+      const docs = await listDocuments(COLLECTIONS.PAYMENTS, [
+        Query.equal('bookingId', bookingId),
+        Query.limit(1),
+      ]);
+      if (docs.length === 0) return null;
+      const d = docs[0];
+      return { ...d, id: d.$id || d.id } as Payment;
+    } catch {
+      return null;
+    }
+  },
+
 };
 
 export type { Tutor as TutorData };
