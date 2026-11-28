@@ -17,7 +17,7 @@ function AdminHomepage() {
   const [hero, setHero] = useState({
     hero_headline: "Unlock Your Academic Potential with Premier Private Tutors",
     hero_subheadline:
-      "Connect with certified Ivy League and Oxbridge tutors for personalized, high-impact learning.",
+      "Learn from verified tutors who know your syllabus — from IGCSE and A-Levels to university courses.",
     cta_primary: "Find the Perfect Tutor",
     cta_secondary: "Apply as a Tutor",
   });

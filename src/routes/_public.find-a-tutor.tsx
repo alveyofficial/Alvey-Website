@@ -62,6 +62,11 @@ export const Route = createFileRoute("/_public/find-a-tutor")({
       typeof search.subject === "string"
         ? search.subject
         : undefined,
+
+    track:
+      typeof search.track === "string"
+        ? search.track
+        : undefined,
   }),
   component: FindATutorPage,
 });
@@ -280,8 +285,7 @@ function FindATutorPage() {
           <div className="space-y-1">
             <h1 className="text-3xl font-extrabold tracking-tight">Find the Right Tutor</h1>
             <p className="text-muted-foreground text-sm max-w-xl">
-              Filter through our elite collection of fully-vetted PhD scholars, university teachers,
-              and curriculum specialists.
+              Find qualified tutors across IGCSE, AS and A-Level — from recent top scorers to experienced teachers.
             </p>
           </div>
           <div className="flex gap-2 justify-center pt-3 md:pt-0">
