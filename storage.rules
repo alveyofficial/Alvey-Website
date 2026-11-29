@@ -43,5 +43,15 @@ service firebase.storage {
       // No replacing or deleting uploaded receipts through the client.
       allow update, delete: if false;
     }
+
+    // -------------------------------------------------------------------------
+    // effat_proofs — public upload (images/PDFs ≤ 5 MB), admin-only read
+    // -------------------------------------------------------------------------
+    match /effat_proofs/{fileName} {
+      allow create: if request.resource.size <= 5 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+      allow read, update, delete: if isAdmin();
+    }
   }
 }

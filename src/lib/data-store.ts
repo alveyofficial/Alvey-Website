@@ -90,6 +90,13 @@ export interface Tutor {
   is_featured: boolean;
   is_verified: boolean;
   is_active?: boolean;
+
+  // Effat University track
+  tracks?: string[];                    // e.g. ['igcse'] or ['effat'] or ['igcse','effat']
+  effatRateSar?: number | null;
+  groupEffatRateSar?: number | null;    // per-person group rate in SAR
+  groups?: boolean;                      // tutor offers small-group Effat sessions
+  courses?: { courseCode: string; courseTitle: string; college: string }[];
 }
 
 export interface BlogPost {
@@ -370,6 +377,8 @@ const COLLECTIONS = {
   BLOG_POSTS: "blog_posts",
   BOOKINGS: "bookings",
   PAYMENTS: "payments",
+  EFFAT_TUTOR_APPLICATIONS: 'effat_tutor_applications',
+  COURSE_REQUESTS: 'course_requests',
 };
 
 export async function grantTutorClaim(uid: string) {
@@ -617,6 +626,21 @@ async function createDocument(
   return { $id: docRef.id, id: docRef.id, ...payload };
 }
 
+export function normalizeCourseCode(code: string): string {
+  return code.trim().toUpperCase().replace(/([A-Z]+)\s*(\d.*)/, '$1 $2').trim();
+}
+
+function asCourses(value: unknown): { courseCode: string; courseTitle: string; college: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((v): v is Record<string, unknown> => v !== null && typeof v === 'object')
+    .map(v => ({
+      courseCode: normalizeCourseCode(safeString(v.courseCode ?? v.course_code, '')),
+      courseTitle: safeString(v.courseTitle ?? v.course_title, ''),
+      college: safeString(v.college, ''),
+    }));
+}
+
 function mapTutorDoc(doc: any): Tutor {
   const name = safeString(
     doc.displayName || doc.name || doc.fullName,
@@ -698,6 +722,12 @@ function mapTutorDoc(doc: any): Tutor {
     weeklyClassesPerStudent: safeNumber(doc.weeklyClassesPerStudent),
     testimonial: safeString(doc.testimonial),
     responseTime: safeString(doc.responseTime),
+
+    tracks: Array.isArray(doc.tracks) ? doc.tracks.map(String) : ['igcse'],
+    effatRateSar: doc.effatRateSar != null ? safeNumber(doc.effatRateSar) : null,
+    groupEffatRateSar: doc.groupEffatRateSar != null ? safeNumber(doc.groupEffatRateSar) : null,
+    groups: safeBool(doc.groups),
+    courses: asCourses(doc.courses),
   };
 }
 
@@ -902,6 +932,7 @@ export interface TutorApplication {
   applicantUserId?: string;
   applicant_user_id?: string;
   status?: string;
+  track?: 'igcse' | 'effat';
   created_at?: string;
   createdAt?: string;
   [key: string]: unknown;
@@ -1387,6 +1418,13 @@ export const DataStore = {
 
       active:
         tutor.is_active ?? true,
+
+      // Effat University track
+      tracks: tutor.tracks ?? ['igcse'],
+      effatRateSar: tutor.effatRateSar ?? null,
+      groupEffatRateSar: tutor.groupEffatRateSar ?? null,
+      groups: tutor.groups ?? false,
+      courses: (tutor.courses ?? []).map(c => ({ ...c, courseCode: normalizeCourseCode(c.courseCode) })),
     };
 
     await upsertDocument(
@@ -4770,6 +4808,80 @@ export const DataStore = {
     } catch {
       return null;
     }
+  },
+
+  // --- EFFAT UNIVERSITY ---
+
+  getEffatColleges(): string[] {
+    return ['Business', 'Engineering', 'Architecture', 'Humanities', 'General Courses'];
+  },
+
+  getEffatTutors: async (): Promise<Tutor[]> => {
+    const tutors = await DataStore.getTutors();
+    return tutors.filter(t => (t.tracks ?? ['igcse']).includes('effat'));
+  },
+
+  getEffatCourses: async (): Promise<{ courseCode: string; courseTitle: string; college: string }[]> => {
+    const tutors = await DataStore.getEffatTutors();
+    const all = tutors.flatMap(t => t.courses ?? []);
+    const seen = new Set<string>();
+    const deduped = all.filter(c => {
+      if (seen.has(c.courseCode)) return false;
+      seen.add(c.courseCode);
+      return true;
+    });
+    return deduped.sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+  },
+
+  submitCourseRequest: async (payload: {
+    name?: string;
+    email?: string;
+    whatsapp?: string;
+    courseCode: string;
+    courseTitle?: string;
+    college?: string;
+    examDate?: string;
+    track: 'igcse' | 'effat';
+  }): Promise<void> => {
+    await createDocument(COLLECTIONS.COURSE_REQUESTS, {
+      ...payload,
+      courseCode: normalizeCourseCode(payload.courseCode),
+      createdAt: new Date().toISOString(),
+    });
+  },
+
+  getEffatTutorApplicationsFromDB: async (): Promise<any[]> => {
+    try {
+      const docs = await listDocuments(COLLECTIONS.EFFAT_TUTOR_APPLICATIONS, [
+        Query.orderDesc('_createdAt'),
+        Query.limit(200),
+      ]);
+      if (docs.length > 0) return docs;
+    } catch { }
+    return [];
+  },
+
+  getCourseRequestsFromDB: async (): Promise<any[]> => {
+    try {
+      const docs = await listDocuments(COLLECTIONS.COURSE_REQUESTS, [
+        Query.orderDesc('_createdAt'),
+        Query.limit(200),
+      ]);
+      return docs;
+    } catch { }
+    return [];
+  },
+
+  updateEffatTutorApplicationStatus: async (
+    id: string,
+    status: 'pending' | 'approved' | 'rejected',
+    notes?: string,
+  ): Promise<void> => {
+    await upsertDocument(COLLECTIONS.EFFAT_TUTOR_APPLICATIONS, id, {
+      status,
+      internalNotes: notes ?? null,
+      reviewedAt: new Date().toISOString(),
+    });
   },
 
 };

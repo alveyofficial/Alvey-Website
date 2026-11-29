@@ -391,6 +391,24 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
+    // effat_tutor_applications — public create, admin read/update/delete
+    // -------------------------------------------------------------------------
+    match /effat_tutor_applications/{appId} {
+      allow read: if isAdmin();
+      allow create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // course_requests — public create, admin read/update/delete
+    // -------------------------------------------------------------------------
+    match /course_requests/{reqId} {
+      allow read: if isAdmin();
+      allow create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
     // Catch-all: deny everything not explicitly matched above
     // -------------------------------------------------------------------------
     match /{document=**} {
