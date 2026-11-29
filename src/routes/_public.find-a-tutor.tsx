@@ -1,6 +1,5 @@
-import { Slider } from "@/components/ui/slider";
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookingModal } from "@/components/booking-modal";
 import {
   Search,
@@ -16,13 +15,6 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -308,11 +300,7 @@ function FindATutorPage() {
     searchParams.subject ? [searchParams.subject] : []
   );
   const [selectedLevels, setSelectedLevels] = useState<string[]>(
-    searchParams.level
-      ? [searchParams.level.toLowerCase() === "university"
-        ? "Effat College"
-        : searchParams.level]
-      : []
+    searchParams.level ? [searchParams.level] : []
   );
   const [selectedLanguage, setSelectedLanguage] = useState("All");
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -887,33 +875,30 @@ function FindATutorPage() {
               Find qualified tutors across IGCSE, AS and A-Level — from recent top scorers to experienced teachers.
             </p>
           </div>
+          <div className="flex gap-2 justify-center pt-3 md:pt-0">
+            <Button
+              variant="outline"
+              onClick={handleResetFilters}
+              className="text-xs h-9 rounded-xl border-border"
+            >
+              Reset Filters
+            </Button>
+          </div>
         </div>
       </section>
 
       {/* Main Grid content */}
-      <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-5 py-8 grid grid-cols-1 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] gap-8 flex-1">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1">
         {/* Filters Panel Left */}
-        <aside className="lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto space-y-6">
-          <div className="bg-transparent p-0 rounded-none border-0 shadow-none space-y-7">
-            <div className="flex items-center justify-between border-b border-border/50 pb-5">
-              <h3 className="font-bold text-lg tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-primary" />
-                Filters
-              </h3>
-
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={handleResetFilters}
-                className="h-8 px-2 text-xs text-muted-foreground hover:text-[#164E5E]"
-              >
-                Reset
-              </Button>
-            </div>
+        <aside className="lg:col-span-3 space-y-6">
+          <div className="bg-slate-50/50 dark:bg-slate-900/10 p-5 rounded-2xl border border-border/80 space-y-6">
+            <h3 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+              <SlidersHorizontal className="h-4 w-4 text-primary" />Filters
+            </h3>
 
             {/* Academic Level Selector */}
-            <div className="space-y-3.5">
-              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-[0.12em]">
+            <div className="space-y-3">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Academic Level
               </label>
               <div className="flex flex-wrap gap-2">
@@ -931,7 +916,7 @@ function FindATutorPage() {
                         );
                       }}
                       className={cn(
-                        "rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all duration-200",
+                        "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
                         selected
                           ? "border-[#164E5E] bg-[#164E5E] text-white dark:border-[#6FD4D8] dark:bg-[#6FD4D8] dark:text-[#0D2330]"
                           : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
@@ -945,9 +930,8 @@ function FindATutorPage() {
             </div>
 
             {/* Subject Selector */}
-            {/* Subject Selector */}
-            <div className="space-y-3.5 border-t border-border/50 pt-6">
-              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-[0.12em]">
+            <div className="space-y-3">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Subjects
               </label>
               <div className="flex flex-wrap gap-2">
@@ -956,30 +940,31 @@ function FindATutorPage() {
                   return (
                     <button
                       key={subject}
-                      variant="secondary"
-                      className="gap-1 rounded-md"
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubjects((current) =>
+                          selected
+                            ? current.filter((item) => item !== subject)
+                            : [...current, subject]
+                        );
+                      }}
+                      className={cn(
+                        "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                        selected
+                          ? "border-[#164E5E] bg-[#164E5E] text-white dark:border-[#6FD4D8] dark:bg-[#6FD4D8] dark:text-[#0D2330]"
+                          : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
+                      )}
                     >
                       {subject}
-                      <button
-                        type="button"
-                        aria-label={`Remove ${subject}`}
-                        onClick={() =>
-                          setSelectedSubjects((current) =>
-                            current.filter((item) => item !== subject)
-                          )
-                        }
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </Badge>
-                  ))}
-                </div>
-              )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Language Selector */}
-            <div className="space-y-3.5 border-t border-border/50 pt-6">
-              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-[0.12em]">
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Tutor Language
               </label>
               <Popover open={languageOpen} onOpenChange={setLanguageOpen}>
@@ -989,7 +974,7 @@ function FindATutorPage() {
                     variant="outline"
                     role="combobox"
                     aria-expanded={languageOpen}
-                    className="w-full h-11 justify-between rounded-lg border-border/70 bg-white/70 text-sm shadow-sm transition-colors hover:border-[#164E5E]/50 dark:bg-[#102630]/40"
+                    className="w-full justify-between rounded-xl font-normal"
                   >
                     {selectedLanguage === "All" ? "All Languages" : selectedLanguage}
                     <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -1089,9 +1074,7 @@ function FindATutorPage() {
                 type="checkbox"
                 id="onlyVerifiedCheck"
                 checked={onlyVerified}
-                onChange={(e) => {
-                  setOnlyVerified(e.target.checked);
-                }}
+                onChange={(e) => setOnlyVerified(e.target.checked)}
                 className="h-4.5 w-4.5 text-[#164E5E] rounded-md border-border cursor-pointer focus:ring-blue-500/20"
               />
               <label htmlFor="onlyVerifiedCheck" className="text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -1102,9 +1085,7 @@ function FindATutorPage() {
         </aside>
 
         {/* Search Results Right */}
-        <main
-          className="min-w-0 space-y-6 scroll-mt-24"
-        >
+        <main className="lg:col-span-9 space-y-6">
           {/* Search Inputs & Sort */}
           <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div className="relative w-full sm:max-w-md">

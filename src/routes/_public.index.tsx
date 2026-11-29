@@ -30,31 +30,46 @@ export const Route = createFileRoute("/_public/")({
 
 const FALLBACK_LEVELS = [
   {
-    name: "IGCSE",
-    description: "IGCSE and GCSE curriculum subjects",
-    slug: "IGCSE",
+    name: "Primary",
+    description: "Primary school level subjects. (Kindergarten to grade 5-6)",
+    slug: "primary",
   },
   {
-    name: "A-Levels",
-    description: "AS and A-Level curriculum subjects",
-    slug: "A-Level",
+    name: "Lower Secondary",
+    description: "Checkpoints (Grades 6-8)",
+    slug: "middle school",
   },
   {
-    name: "Effat College",
-    description: "Bachelor's-level subjects at Effat College",
-    slug: "University",
+    name: "IGCSE/GCSE",
+    description: "High-school (Grades 9 & 10)",
+    slug: "high school",
+  },
+  {
+    name: "AS/A-Levels",
+    description: "Grades 11 & 12",
+    slug: "College",
+  },
+  {
+    name: "Test Prep",
+    description: "SAT/ACT/IELTS/TOEFL etc",
+    slug: "Test Prep",
+  },
+  {
+    name: "University",
+    description: "Bachelor's/Master's/PhD",
+    slug: "university",
+  },
+  {
+    name: "Professional Certificates",
+    description: "ACCA/CFA/PMP/AWS etc",
+    slug: "professional",
+  },
+  {
+    name: "Languages",
+    description: "Languages",
+    slug: "Languages",
   },
 ];
-
-const normalizeAcademicLevel = (value: string) => {
-  const normalized = value.trim().toLowerCase().replace(/[^a-z]/g, "");
-
-  if (["igcse", "gcse"].includes(normalized)) return "IGCSE";
-  if (["alevel", "alevels", "asalevel", "asalevels", "aslevel"].includes(normalized)) return "A-Levels";
-  if (["university", "effatcollege"].includes(normalized)) return "Effat College";
-
-  return null;
-};
 type Level = {
   name: string;
   description: string;
@@ -66,8 +81,6 @@ function Index() {
   const reviewsScrollRef = useRef<HTMLDivElement | null>(null);
   const [levels, setLevels] = useState<Level[]>([]);
   const [levelsLoading, setLevelsLoading] = useState(true);
-  const [showAllStudentFaqs, setShowAllStudentFaqs] = useState(false);
-  const [showAllTutorFaqs, setShowAllTutorFaqs] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -75,38 +88,13 @@ function Index() {
         const docs = await DataStore.getSubjectCategories();
         console.log(docs);
         if (docs.length > 0) {
-          const categories = docs
-            .map((doc) => {
-              const supportedLevel = normalizeAcademicLevel(doc.name);
-              if (!supportedLevel) return null;
+          const categories: Level[] = docs.map((doc) => ({
+            name: doc.name,
+            description: doc.description,
+            slug: doc.slug,
+          }));
 
-              return {
-                name: supportedLevel,
-                description: doc.description,
-                slug:
-                  supportedLevel === "A-Levels"
-                    ? "A-Level"
-                    : supportedLevel === "Effat College"
-                      ? "University"
-                      : "IGCSE",
-              };
-            })
-            .filter((level): level is Level => level !== null)
-            .filter((level, index, all) =>
-              all.findIndex((candidate) => candidate.name === level.name) === index
-            );
-
-          setLevels(
-            FALLBACK_LEVELS.map((fallback) => {
-              const existing = categories.find(
-                (category) => category.name === fallback.name
-              );
-
-              return existing
-                ? { ...fallback, description: existing.description || fallback.description }
-                : fallback;
-            })
-          );
+          setLevels(categories);
         } else {
           setLevels(FALLBACK_LEVELS);
         }
@@ -221,9 +209,8 @@ function Index() {
               <Button
                 asChild
                 className="
-h-12 sm:h-14
-w-full sm:w-auto
-px-7 sm:px-10
+h-14
+px-10
 rounded-full
 bg-[#164E5E]
 text-white
@@ -248,9 +235,8 @@ duration-300
                 asChild
                 variant="outline"
                 className="
-h-12 sm:h-14
-w-full sm:w-auto
-px-7 sm:px-10
+h-14
+px-10
 rounded-full
 border-2
 border-[#164E5E]
@@ -703,7 +689,7 @@ duration-300
             </div>
           )}
 
-          {/* Review CTA */}
+        {/* Review CTA */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -750,29 +736,40 @@ duration-300
 
 
       {/* Call to Action */}
-      <section className="px-4 py-16 sm:px-6 sm:py-20 bg-white dark:bg-[#08131A]">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col gap-8 rounded-2xl border border-[#D8E7EB] bg-[#F5FAFB] px-7 py-10 dark:border-[#294653] dark:bg-[#102630] sm:px-12 sm:py-12 lg:flex-row lg:items-center lg:justify-between">
+      < section className="py-36" >
 
-            {/* Text */}
-            <div className="max-w-2xl">
-              <h2 className="text-3xl font-bold tracking-tight text-[#164E5E] dark:text-white sm:text-4xl">
-                Your next step starts with the right tutor.
+        <div className="max-w-6xl mx-auto px-8">
+
+          <div className="relative overflow-hidden rounded-[42px] bg-gradient-to-br from-[#164E5E] via-[#205C6D] to-[#3D7F8F] shadow-[0_40px_90px_rgba(22,78,94,.35)]">
+            <div className="absolute inset-0 opacity-20">
+              <div className="absolute left-[-120px] bottom-[-120px] h-80 w-80 rounded-full bg-white/10 blur-[140px]" />
+              <div className="absolute right-[-80px] top-[-80px] h-96 w-96 rounded-full bg-cyan-300/20 blur-[140px]" />
+              <div className="absolute w-96 h-96 bg-white rounded-full blur-[140px] -top-32 -right-32" />
+            </div>
+            <div className="relative z-10 py-24 px-16 text-center">
+              <h2 className="text-5xl font-black text-white">
+                Ready to learn smarter?
               </h2>
               <p className="text-white/80 text-xl mt-6 max-w-2xl mx-auto">
                 Students and parents across the region trust Alvey for structured, stress-free tutoring.
               </p>
-            </div>
-
-            {/* Actions */}
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row lg:min-w-[380px] lg:justify-end">
-              <Button
-                asChild
-                className="h-12 rounded-lg bg-[#164E5E] px-7 font-semibold text-white shadow-sm transition-colors hover:bg-[#205F70] dark:bg-[#6FD4D8] dark:text-[#08131A] dark:hover:bg-[#8BE4E7]"
-              >
-                <Link
-                  to="/find-a-tutor"
-                  search={{ level: "", subject: "" }}
+              <div className="flex justify-center gap-6 mt-12">
+                <Button
+                  asChild
+                  className="
+h-14
+px-10
+rounded-full
+bg-[#164E5E]
+text-white
+font-semibold
+shadow-[0_15px_35px_rgba(22,78,94,.28)]
+hover:bg-[#3D7F8F]
+hover:shadow-[0_20px_40px_rgba(61,127,143,.35)]
+hover:-translate-y-1
+transition-all
+duration-300
+"
                 >
                   <Link
                     to="/find-a-tutor"
@@ -812,20 +809,13 @@ duration-300
 
               </div>
 
-              <Button
-                asChild
-                variant="outline"
-                className="h-12 rounded-lg border-[#164E5E]/30 bg-white px-7 font-semibold text-[#164E5E] transition-colors hover:border-[#164E5E] hover:bg-[#EAF3F5] dark:border-[#6FD4D8]/40 dark:bg-transparent dark:text-[#6FD4D8] dark:hover:bg-[#6FD4D8]/10"
-              >
-                <Link to="/apply">
-                  Become a Tutor
-                </Link>
-              </Button>
             </div>
 
           </div>
+
         </div>
-      </section>
+
+      </section >
 
       {/* FAQ Section */}
       <section className="py-24 bg-slate-50 dark:bg-[#08131A] border-t border-border/40">
