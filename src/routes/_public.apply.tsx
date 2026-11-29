@@ -1,4 +1,4 @@
-import { createFileRoute, useSearch } from "@tanstack/react-router";
+import { createFileRoute, useSearch, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -220,7 +220,6 @@ function IgcseForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [discordUsername, setDiscordUsername] = useState("");
-  const [instagramHandle, setInstagramHandle] = useState("");
   const [highestQualification, setHighestQualification] = useState("");
   const [highestQualificationLink, setHighestQualificationLink] = useState("");
   const [countryOfResidence, setCountryOfResidence] = useState("");
@@ -267,7 +266,6 @@ function IgcseForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
         dateOfBirth,
         phoneNumber,
         discordUsername,
-        instagramHandle: instagramHandle || undefined,
         highestQualification,
         highestQualificationLink: highestQualificationLink || undefined,
         countryOfResidence,
@@ -377,11 +375,6 @@ function IgcseForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
               <Label>What is your discord username? <span className="text-destructive">*</span></Label>
               <p className="text-xs text-muted-foreground mb-2">Kindly try not to change your username after submitting this form.</p>
               <Input required value={discordUsername} onChange={(e) => setDiscordUsername(e.target.value)} />
-            </div>
-            <div>
-              <Label>What is your Instagram handle?</Label>
-              <p className="text-xs text-muted-foreground mb-2">Example @tutors.link (If you don't have Instagram you may mention that)</p>
-              <Input value={instagramHandle} onChange={(e) => setInstagramHandle(e.target.value)} />
             </div>
             <div>
               <Label>What is your highest qualification? <span className="text-destructive">*</span></Label>
@@ -553,7 +546,6 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [effatEmail, setEffatEmail] = useState("");
   const [effatEmailError, setEffatEmailError] = useState("");
-  const [instagramHandle, setInstagramHandle] = useState("");
   const [languagesSpoken, setLanguagesSpoken] = useState("");
 
   // Section 2 — courses
@@ -656,7 +648,6 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
         dateOfBirth,
         whatsappNumber,
         effatEmail,
-        instagramHandle: instagramHandle || undefined,
         languages,
         courses: completeCourses.map((c) => ({
           courseCode: normalizeCourseCode(c.courseCode),
@@ -748,10 +739,6 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
               {effatEmailError && (
                 <p className="text-xs text-destructive mt-1">{effatEmailError}</p>
               )}
-            </div>
-            <div>
-              <Label>Instagram Handle (optional)</Label>
-              <Input value={instagramHandle} onChange={(e) => setInstagramHandle(e.target.value)} placeholder="@yourhandle" />
             </div>
             <div>
               <Label>Languages Spoken <span className="text-destructive">*</span></Label>
@@ -889,7 +876,7 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
 
         {/* Section 4: Rates */}
         <div className="bg-card border rounded-2xl p-8 shadow-sm space-y-6">
-          <h2 className="text-2xl font-semibold border-b pb-4">4. Rates & Availability</h2>
+          <h2 className="text-2xl font-semibold border-b pb-4">4. Rates</h2>
           <div className="space-y-4">
             <div>
               <Label>Hourly Rate (SAR) <span className="text-destructive">*</span></Label>
@@ -960,11 +947,13 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
           <div className="p-6 bg-muted/30 rounded-xl space-y-4 border">
             <h3 className="font-semibold text-lg">Alvey Effat Tutoring Terms</h3>
             <ul className="text-sm text-muted-foreground space-y-2 list-none">
-              <li>• Sessions are booked and paid one at a time — no forced monthly packages.</li>
               <li>• Alvey charges a <strong>25% platform commission</strong> on each session.</li>
-              <li>• A <strong>5 SAR booking fee</strong> is charged to students separately and goes entirely to Alvey — it does not reduce your payout.</li>
-              <li>• You will not solicit students for off-platform payment. Alvey's payment escrow protects both parties — payment is secured before each session begins.</li>
+              <li>• Payments will be received from the student 100% beforehand, and given to the tutor after the session ends.</li>
+              <li>• Attempting to avoid the platform fees by taking students off platform is not allowed.</li>
             </ul>
+            <p className="text-sm text-muted-foreground pt-1">
+              Please also review the <Link to="/terms-of-service" className="underline hover:text-foreground">Alvey Terms of Service</Link> and <Link to="/privacy-policy" className="underline hover:text-foreground">Privacy Policy</Link>.
+            </p>
             <div className="flex items-center space-x-2 pt-2">
               <Checkbox
                 id="effat-terms"

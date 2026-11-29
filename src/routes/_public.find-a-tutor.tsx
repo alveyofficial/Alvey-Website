@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { BookingModal } from "@/components/booking-modal";
 import {
   Search,
@@ -310,6 +310,9 @@ function FindATutorPage() {
   const [sortBy, setSortBy] = useState("featured");
   const [bookingTutor, setBookingTutor] = useState<Tutor | null>(null);
 
+  // Ref for scrolling to results when filters change
+  const tutorGridRef = useRef<HTMLDivElement>(null);
+
   // ── Effat state ─────────────────────────────────────────────────────────────
   const [effatTutors, setEffatTutors] = useState<Tutor[]>([]);
   const [effatCourses, setEffatCourses] = useState<{ courseCode: string; courseTitle: string; college: string }[]>([]);
@@ -506,6 +509,27 @@ function FindATutorPage() {
 
     return result;
   }, [effatTutors, selectedEffatCourse, selectedEffatCollege, onlyGroupFriendly]);
+
+  // ── Scroll to results when IGCSE filters change ─────────────────────────────
+  useEffect(() => {
+    if (view !== "igcse") return;
+    if (!tutorGridRef.current) return;
+    const timer = setTimeout(() => {
+      tutorGridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [selectedLevels, selectedSubjects, selectedLanguage, minPrice, maxPrice, onlyVerified, sortBy, searchQuery]);
+
+  // ── Scroll to results when Effat filters change ──────────────────────────────
+  const effatGridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (view !== "effat") return;
+    if (!effatGridRef.current) return;
+    const timer = setTimeout(() => {
+      effatGridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [selectedEffatCourse, selectedEffatCollege, onlyGroupFriendly]);
 
   const handleResetFilters = () => {
     setSearchQuery("");
@@ -719,7 +743,7 @@ function FindATutorPage() {
 
         {/* Effat tutor grid */}
         {!effatLoading && effatTutors.length > 0 && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+          <div ref={effatGridRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
             {filteredEffatTutors.length === 0 ? (
               <div className="min-h-[40vh] flex items-center justify-center text-center">
                 <div>
@@ -1152,6 +1176,7 @@ function FindATutorPage() {
           )}
 
           {/* Tutors Grid Results */}
+          <div ref={tutorGridRef}>
           {isLoading ? (
             <div className="min-h-[55vh] w-full flex items-center justify-center">
               <div className="text-center space-y-5">
@@ -1276,6 +1301,7 @@ function FindATutorPage() {
               <IgcseRequestForm />
             </div>
           )}
+          </div>
         </main>
       </div>
 
