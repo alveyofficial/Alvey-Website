@@ -11,6 +11,8 @@ import {
   ChevronDown,
   Award,
   Check,
+  BookOpen,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +28,9 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { DataStore, Tutor } from "@/lib/data-store";
+import { DataStore, Tutor, normalizeCourseCode } from "@/lib/data-store";
 import { seoMeta, seoLinks, jsonLdScript, serviceSchema } from "@/lib/seo";
+import { toast } from "sonner";
 
 
 export const Route = createFileRoute("/_public/find-a-tutor")({
@@ -71,23 +74,231 @@ export const Route = createFileRoute("/_public/find-a-tutor")({
   component: FindATutorPage,
 });
 
+// ─── IGCSE "Don't see your subject?" inline form ────────────────────────────
+function IgcseRequestForm({ prefill }: { prefill?: string }) {
+  const [subjectValue, setSubjectValue] = useState(prefill ?? "");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  // Sync prefill when it changes (e.g. user typed a search, got 0 results)
+  useEffect(() => {
+    if (prefill) setSubjectValue(prefill);
+  }, [prefill]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subjectValue.trim() || !name.trim() || !email.trim()) return;
+    setSubmitting(true);
+    try {
+      await DataStore.submitCourseRequest({
+        courseCode: "",
+        courseTitle: subjectValue.trim(),
+        name: name.trim(),
+        email: email.trim(),
+        whatsapp: whatsapp.trim() || undefined,
+        track: "igcse",
+      });
+      toast.success("Request sent! We'll reach out when a matching tutor is available.");
+      setSubjectValue("");
+      setName("");
+      setEmail("");
+      setWhatsapp("");
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-border/80 bg-slate-50/60 dark:bg-slate-900/10 p-6 space-y-4">
+      <div>
+        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          Don't see your subject?
+        </h3>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          Let us know what you need — we'll find the right tutor for you.
+        </p>
+      </div>
+      <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-3">
+        <div className="sm:col-span-2">
+          <Input
+            placeholder="Subject or course name *"
+            value={subjectValue}
+            onChange={(e) => setSubjectValue(e.target.value)}
+            required
+            className="rounded-xl"
+          />
+        </div>
+        <Input
+          placeholder="Your name *"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          className="rounded-xl"
+        />
+        <Input
+          placeholder="Email address *"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          className="rounded-xl"
+        />
+        <Input
+          placeholder="WhatsApp (optional)"
+          value={whatsapp}
+          onChange={(e) => setWhatsapp(e.target.value)}
+          className="rounded-xl"
+        />
+        <Button
+          type="submit"
+          disabled={submitting}
+          className="rounded-xl bg-[#164E5E] hover:bg-[#3D7F8F] text-white"
+        >
+          {submitting ? "Sending…" : "Request a Tutor"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+// ─── Effat course-request inline form ───────────────────────────────────────
+function EffatRequestForm() {
+  const colleges = DataStore.getEffatColleges();
+  const [courseCode, setCourseCode] = useState("");
+  const [courseTitle, setCourseTitle] = useState("");
+  const [college, setCollege] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!courseTitle.trim() || !name.trim() || !email.trim()) return;
+    setSubmitting(true);
+    try {
+      await DataStore.submitCourseRequest({
+        courseCode: courseCode.trim(),
+        courseTitle: courseTitle.trim(),
+        college: college || undefined,
+        name: name.trim(),
+        email: email.trim(),
+        whatsapp: whatsapp.trim() || undefined,
+        track: "effat",
+      });
+      toast.success("Request sent! We'll match you with a tutor soon.");
+      setCourseCode("");
+      setCourseTitle("");
+      setCollege("");
+      setName("");
+      setEmail("");
+      setWhatsapp("");
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-3 mt-6">
+      <Input
+        placeholder="Course Code (e.g. ACCT 202)"
+        value={courseCode}
+        onChange={(e) => setCourseCode(e.target.value)}
+        onBlur={(e) => setCourseCode(normalizeCourseCode(e.target.value))}
+        className="rounded-xl bg-white/15 border-white/30 text-white placeholder:text-white/60 focus-visible:ring-white/40"
+      />
+      <Input
+        placeholder="Course Title *"
+        value={courseTitle}
+        onChange={(e) => setCourseTitle(e.target.value)}
+        required
+        className="rounded-xl bg-white/15 border-white/30 text-white placeholder:text-white/60 focus-visible:ring-white/40"
+      />
+      <select
+        value={college}
+        onChange={(e) => setCollege(e.target.value)}
+        className="rounded-xl bg-white/15 border border-white/30 text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-white/40"
+      >
+        <option value="" className="text-slate-900">College (optional)</option>
+        {colleges.map((c) => (
+          <option key={c} value={c} className="text-slate-900">{c}</option>
+        ))}
+      </select>
+      <Input
+        placeholder="Your name *"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+        className="rounded-xl bg-white/15 border-white/30 text-white placeholder:text-white/60 focus-visible:ring-white/40"
+      />
+      <Input
+        placeholder="Email address *"
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        required
+        className="rounded-xl bg-white/15 border-white/30 text-white placeholder:text-white/60 focus-visible:ring-white/40"
+      />
+      <Input
+        placeholder="WhatsApp (optional)"
+        value={whatsapp}
+        onChange={(e) => setWhatsapp(e.target.value)}
+        className="rounded-xl bg-white/15 border-white/30 text-white placeholder:text-white/60 focus-visible:ring-white/40"
+      />
+      <div className="sm:col-span-2 flex gap-3">
+        <Button
+          type="submit"
+          disabled={submitting}
+          className="rounded-xl bg-white text-[#164E5E] hover:bg-slate-100 font-semibold"
+        >
+          {submitting ? "Sending…" : "Request This Course"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// ─── Main page component ─────────────────────────────────────────────────────
 function FindATutorPage() {
   const { tutors: loaderTutors } = Route.useLoaderData();
 
   const searchParams = useSearch({ from: "/_public/find-a-tutor" });
+
+  // ── view state ──────────────────────────────────────────────────────────────
+  const [view, setView] = useState<"chooser" | "igcse" | "effat">(() => {
+    if (searchParams.track === "effat") return "effat";
+    if (searchParams.track === "igcse" || searchParams.level || searchParams.subject)
+      return "igcse";
+    return "chooser";
+  });
+
+  // Keep view in sync when URL params change (e.g. browser back/forward)
+  useEffect(() => {
+    if (searchParams.track === "effat") {
+      setView("effat");
+    } else if (searchParams.track === "igcse" || searchParams.level || searchParams.subject) {
+      setView("igcse");
+    }
+    // Don't auto-switch back to chooser on param removal — the user chose a view
+  }, [searchParams]);
+
+  // ── IGCSE state ─────────────────────────────────────────────────────────────
   const [isLoading, setIsLoading] = useState(!loaderTutors?.length);
   const [tutors, setTutors] = useState<Tutor[]>(loaderTutors ?? []);
-  const [filteredTutors, setFilteredTutors] = useState<Tutor[]>(loaderTutors ?? []);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [levels, setLevels] = useState<string[]>([]);
   const [languages, setLanguages] = useState<string[]>([]);
   const [priceBounds, setPriceBounds] = useState({ min: 0, max: 0 });
-
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>(
     searchParams.subject ? [searchParams.subject] : []
   );
-
   const [selectedLevels, setSelectedLevels] = useState<string[]>(
     searchParams.level ? [searchParams.level] : []
   );
@@ -98,43 +309,49 @@ function FindATutorPage() {
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [sortBy, setSortBy] = useState("featured");
   const [bookingTutor, setBookingTutor] = useState<Tutor | null>(null);
-  const visibleSubjects = useMemo(() => {
-    if (selectedLevels.length === 0) {
-      return subjects;
-    }
 
+  // ── Effat state ─────────────────────────────────────────────────────────────
+  const [effatTutors, setEffatTutors] = useState<Tutor[]>([]);
+  const [effatCourses, setEffatCourses] = useState<{ courseCode: string; courseTitle: string; college: string }[]>([]);
+  const [effatColleges] = useState<string[]>(DataStore.getEffatColleges());
+  const [selectedEffatCourse, setSelectedEffatCourse] = useState("");
+  const [selectedEffatCollege, setSelectedEffatCollege] = useState("");
+  const [onlyGroupFriendly, setOnlyGroupFriendly] = useState(false);
+  const [effatLoading, setEffatLoading] = useState(false);
+
+  // ── IGCSE-only tutors (exclude effat-only) ──────────────────────────────────
+  const igcseTutors = useMemo(
+    () => tutors.filter((t) => (t.tracks ?? ["igcse"]).includes("igcse")),
+    [tutors]
+  );
+
+  const visibleSubjects = useMemo(() => {
+    if (selectedLevels.length === 0) return subjects;
     return Array.from(
       new Set(
-        tutors
-          .filter((tutor) =>
-            selectedLevels.some((level) =>
-              tutor.levels.includes(level)
-            )
-          )
+        igcseTutors
+          .filter((tutor) => selectedLevels.some((level) => tutor.levels.includes(level)))
           .flatMap((tutor) => tutor.subjects)
       )
     ).sort((a, b) => a.localeCompare(b));
-  }, [subjects, tutors, selectedLevels]);
+  }, [subjects, igcseTutors, selectedLevels]);
 
   useEffect(() => {
     if (selectedLevels.length === 0) return;
-
     setSelectedSubjects((current) =>
       current.filter((subject) => visibleSubjects.includes(subject))
     );
   }, [selectedLevels, visibleSubjects]);
+
+  // ── Load IGCSE data ─────────────────────────────────────────────────────────
   useEffect(() => {
     (async () => {
       setIsLoading(true);
-
       try {
         const [tList, sList] = await Promise.all([
-          // Re-use loader data when available; only hit Firestore when missing.
           loaderTutors?.length ? Promise.resolve(loaderTutors) : DataStore.getTutors(),
           DataStore.getSubjects(),
         ]);
-
-        console.log("TUTORS FROM DATABASE:", tList);
 
         setTutors(tList);
         setSubjects(sList);
@@ -142,25 +359,20 @@ function FindATutorPage() {
         const availableLevels = Array.from(
           new Set(tList.flatMap((tutor) => tutor.levels))
         ).sort((a, b) => a.localeCompare(b));
-
         setLevels(availableLevels);
 
         const availableLanguages = Array.from(
           new Set(tList.flatMap((tutor) => tutor.languages))
         ).sort((a, b) => a.localeCompare(b));
-
         setLanguages(availableLanguages);
 
         const rates = tList
           .map((tutor) => Number(tutor.hourly_rate))
           .filter((rate) => Number.isFinite(rate) && rate > 0);
 
-        console.log("VALID RATES:", rates);
-
         if (rates.length > 0) {
           const min = Math.min(...rates);
           const max = Math.max(...rates);
-
           setPriceBounds({ min, max });
           setMinPrice(min);
           setMaxPrice(max);
@@ -173,17 +385,39 @@ function FindATutorPage() {
     })();
   }, []);
 
+  // ── Load Effat data when switching to effat view ────────────────────────────
+  useEffect(() => {
+    if (view !== "effat") return;
+    if (effatTutors.length > 0) return; // already loaded
+    (async () => {
+      setEffatLoading(true);
+      try {
+        const [eTutors, eCourses] = await Promise.all([
+          DataStore.getEffatTutors(),
+          DataStore.getEffatCourses(),
+        ]);
+        setEffatTutors(eTutors);
+        setEffatCourses(eCourses);
+      } catch (error) {
+        console.error("FAILED TO LOAD EFFAT DATA:", error);
+      } finally {
+        setEffatLoading(false);
+      }
+    })();
+  }, [view]);
+
+  // ── Sync search params → IGCSE filter state ─────────────────────────────────
   useEffect(() => {
     setSelectedLevels(searchParams.level ? [searchParams.level] : []);
     setSelectedSubjects(searchParams.subject ? [searchParams.subject] : []);
   }, [searchParams]);
 
-  useEffect(() => {
-    let result = [...tutors];
+  // ── IGCSE filter pipeline ───────────────────────────────────────────────────
+  const filteredTutors = useMemo(() => {
+    let result = [...igcseTutors];
 
     if (searchQuery.trim() !== "") {
       const q = searchQuery.toLowerCase();
-
       result = result.filter(
         (t) =>
           t.name.toLowerCase().includes(q) ||
@@ -195,35 +429,26 @@ function FindATutorPage() {
 
     if (selectedLevels.length > 0) {
       result = result.filter((t) =>
-        selectedLevels.some((level) =>
-          t.levels.includes(level)
-        )
+        selectedLevels.some((level) => t.levels.includes(level))
       );
     }
 
     if (selectedSubjects.length > 0) {
       result = result.filter((t) =>
-        selectedSubjects.some((subject) =>
-          t.subjects.includes(subject)
-        )
+        selectedSubjects.some((subject) => t.subjects.includes(subject))
       );
     }
 
     if (selectedLanguage !== "All") {
       const selected = selectedLanguage.toLowerCase();
-
       result = result.filter((t) =>
-        t.languages.some(
-          (language) => language.toLowerCase() === selected
-        )
+        t.languages.some((language) => language.toLowerCase() === selected)
       );
     }
 
     if (priceBounds.max > 0) {
       result = result.filter(
-        (t) =>
-          t.hourly_rate >= minPrice &&
-          t.hourly_rate <= maxPrice
+        (t) => t.hourly_rate >= minPrice && t.hourly_rate <= maxPrice
       );
     }
 
@@ -238,23 +463,16 @@ function FindATutorPage() {
     } else if (sortBy === "highest_price") {
       result.sort((a, b) => b.hourly_rate - a.hourly_rate);
     } else if (sortBy === "experience") {
-      result.sort(
-        (a, b) => b.years_experience - a.years_experience
-      );
+      result.sort((a, b) => b.years_experience - a.years_experience);
     } else if (sortBy === "alphabetical") {
       result.sort((a, b) => a.name.localeCompare(b.name));
     } else {
-      result.sort(
-        (a, b) =>
-          Number(b.is_featured) - Number(a.is_featured)
-      );
+      result.sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
     }
 
-    console.log("FILTERED TUTORS:", result);
-
-    setFilteredTutors(result);
+    return result;
   }, [
-    tutors,
+    igcseTutors,
     searchQuery,
     selectedSubjects,
     selectedLevels,
@@ -265,6 +483,29 @@ function FindATutorPage() {
     onlyVerified,
     sortBy,
   ]);
+
+  // ── Effat filter pipeline ───────────────────────────────────────────────────
+  const filteredEffatTutors = useMemo(() => {
+    let result = [...effatTutors];
+
+    if (selectedEffatCourse) {
+      result = result.filter((t) =>
+        (t.courses ?? []).some((c) => c.courseCode === selectedEffatCourse)
+      );
+    }
+
+    if (selectedEffatCollege) {
+      result = result.filter((t) =>
+        (t.courses ?? []).some((c) => c.college === selectedEffatCollege)
+      );
+    }
+
+    if (onlyGroupFriendly) {
+      result = result.filter((t) => t.groups);
+    }
+
+    return result;
+  }, [effatTutors, selectedEffatCourse, selectedEffatCollege, onlyGroupFriendly]);
 
   const handleResetFilters = () => {
     setSearchQuery("");
@@ -277,12 +518,358 @@ function FindATutorPage() {
     setSortBy("featured");
   };
 
+  // ── CHOOSER VIEW ─────────────────────────────────────────────────────────────
+  if (view === "chooser") {
+    return (
+      <>
+        <section className="section-blend bg-slate-50 dark:bg-slate-900/10 py-12 border-b border-border/40 [--section-blend-color:#f8fafc] dark:[--section-blend-color:#0f172a1a]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-2">
+            <h1 className="text-3xl font-extrabold tracking-tight">Find the Right Tutor</h1>
+            <p className="text-muted-foreground text-sm max-w-xl mx-auto">
+              Choose your track to browse tutors tailored to your curriculum.
+            </p>
+          </div>
+        </section>
+
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex-1">
+          <div className="grid sm:grid-cols-2 gap-6">
+            {/* IGCSE / A-Level card */}
+            <button
+              type="button"
+              onClick={() => setView("igcse")}
+              className="group text-left rounded-3xl border-2 border-border hover:border-[#164E5E] bg-background hover:bg-[#164E5E]/5 p-8 space-y-4 transition-all duration-200 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#164E5E]"
+            >
+              <div className="h-12 w-12 rounded-2xl bg-[#164E5E]/10 group-hover:bg-[#164E5E]/20 flex items-center justify-center transition-colors">
+                <GraduationCap className="h-6 w-6 text-[#164E5E]" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                  IGCSE / AS &amp; A-Level
+                </h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Get matched with a verified specialist for your subject and exam board.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#164E5E] group-hover:translate-x-1 transition-transform">
+                Browse tutors →
+              </span>
+            </button>
+
+            {/* Effat University card */}
+            <button
+              type="button"
+              onClick={() => setView("effat")}
+              className="group text-left rounded-3xl border-2 border-border hover:border-[#164E5E] bg-background hover:bg-gradient-to-br hover:from-[#164E5E]/5 hover:to-[#3D7F8F]/5 p-8 space-y-4 transition-all duration-200 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#164E5E]"
+            >
+              <div className="h-12 w-12 rounded-2xl bg-[#164E5E]/10 group-hover:bg-[#164E5E]/20 flex items-center justify-center transition-colors">
+                <BookOpen className="h-6 w-6 text-[#164E5E]" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                  Effat University
+                </h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Find a tutor for your specific Effat courses — priced in SAR.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#164E5E] group-hover:translate-x-1 transition-transform">
+                Browse Effat tutors →
+              </span>
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // ── EFFAT VIEW ───────────────────────────────────────────────────────────────
+  if (view === "effat") {
+    return (
+      <>
+        {/* Header */}
+        <section className="section-blend bg-gradient-to-r from-[#164E5E] to-[#3D7F8F] py-12 border-b border-[#164E5E]/30 [--section-blend-color:#164E5E]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3 text-white">
+            <button
+              type="button"
+              onClick={() => setView("chooser")}
+              className="text-sm text-white/70 hover:text-white flex items-center gap-1 transition-colors mb-2"
+            >
+              ← Back to track selection
+            </button>
+            <h1 className="text-3xl font-extrabold tracking-tight">Effat University Tutors</h1>
+            <p className="text-white/80 text-sm max-w-xl">
+              Book a session with verified Effat University tutors — priced in SAR.
+            </p>
+          </div>
+        </section>
+
+        {/* Filters row */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="flex flex-wrap gap-2 items-center">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-1">
+              Filters:
+            </span>
+
+            {/* Course chips */}
+            {effatCourses.map((c) => (
+              <button
+                key={c.courseCode}
+                type="button"
+                onClick={() =>
+                  setSelectedEffatCourse((prev) =>
+                    prev === c.courseCode ? "" : c.courseCode
+                  )
+                }
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                  selectedEffatCourse === c.courseCode
+                    ? "border-[#164E5E] bg-[#164E5E] text-white"
+                    : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
+                )}
+              >
+                {c.courseCode}
+              </button>
+            ))}
+
+            {/* College chips */}
+            {effatColleges.map((col) => (
+              <button
+                key={col}
+                type="button"
+                onClick={() =>
+                  setSelectedEffatCollege((prev) => (prev === col ? "" : col))
+                }
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                  selectedEffatCollege === col
+                    ? "border-[#3D7F8F] bg-[#3D7F8F] text-white"
+                    : "border-border bg-background text-muted-foreground hover:border-[#3D7F8F] hover:text-foreground"
+                )}
+              >
+                {col}
+              </button>
+            ))}
+
+            {/* Small-group chip */}
+            <button
+              type="button"
+              onClick={() => setOnlyGroupFriendly((v) => !v)}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs font-medium transition-all flex items-center gap-1",
+                onlyGroupFriendly
+                  ? "border-[#164E5E] bg-[#164E5E] text-white"
+                  : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
+              )}
+            >
+              <Users className="h-3 w-3" /> Small Group Available
+            </button>
+
+            {/* Reset */}
+            {(selectedEffatCourse || selectedEffatCollege || onlyGroupFriendly) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedEffatCourse("");
+                  setSelectedEffatCollege("");
+                  setOnlyGroupFriendly(false);
+                }}
+                className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50 transition-all flex items-center gap-1"
+              >
+                <X className="h-3 w-3" /> Clear filters
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Loading */}
+        {effatLoading && (
+          <div className="max-w-7xl mx-auto px-4 py-24 flex items-center justify-center">
+            <div className="text-center space-y-4">
+              <div className="mx-auto h-12 w-12 rounded-full border-4 border-[#164E5E]/20 border-t-[#164E5E] animate-spin" />
+              <p className="text-muted-foreground">Loading Effat tutors…</p>
+            </div>
+          </div>
+        )}
+
+        {/* Empty state — no tutors yet */}
+        {!effatLoading && effatTutors.length === 0 && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+            <div className="rounded-3xl bg-gradient-to-br from-[#164E5E] to-[#3D7F8F] p-10 md:p-14 text-white shadow-xl">
+              <p className="text-xs font-bold uppercase tracking-widest text-white/60 mb-3">
+                Coming Soon
+              </p>
+              <h2 className="text-2xl md:text-3xl font-extrabold leading-tight mb-3">
+                Effat University tutoring is launching now — request your course to get matched first.
+              </h2>
+              <p className="text-white/75 text-sm max-w-xl mb-2">
+                Fill in your course details and we'll notify you the moment a tutor is available.
+              </p>
+
+              <EffatRequestForm />
+
+              <div className="mt-8 pt-6 border-t border-white/20 flex items-center gap-4">
+                <span className="text-sm text-white/70">Are you an Effat student who tutors?</span>
+                <Button asChild variant="outline" className="rounded-xl border-white/40 text-white bg-white/10 hover:bg-white/20">
+                  <Link to="/apply" search={{ track: "effat" }}>Apply as an Effat Tutor</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Effat tutor grid */}
+        {!effatLoading && effatTutors.length > 0 && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+            {filteredEffatTutors.length === 0 ? (
+              <div className="min-h-[40vh] flex items-center justify-center text-center">
+                <div>
+                  <h2 className="text-xl font-bold">No tutors match these filters</h2>
+                  <p className="mt-2 text-muted-foreground text-sm">Try removing some filters above.</p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredEffatTutors.map((tutor) => (
+                  <Card
+                    key={tutor.id}
+                    className="rounded-2xl overflow-hidden hover:shadow-lg hover:border-[#6FD4D8] transition-all duration-200 flex flex-col h-full bg-background border border-border/80"
+                  >
+                    <CardHeader className="flex flex-row gap-4 items-start p-5">
+                      <img
+                        src={tutor.avatar_url}
+                        alt={tutor.name}
+                        className="h-14 w-14 rounded-xl object-cover shrink-0 border border-slate-100 dark:border-slate-800"
+                      />
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 m-0">
+                            {tutor.name}
+                          </CardTitle>
+                          {tutor.is_verified && (
+                            <CheckCircle className="h-4 w-4 text-[#3D7F8F] fill-blue-50 shrink-0" />
+                          )}
+                          {tutor.groups && (
+                            <Badge className="text-[9px] px-1.5 py-0 bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 border-teal-200 dark:border-teal-800">
+                              Small Group
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 text-xs text-amber-500">
+                          {tutor.rating_count > 0 ? (
+                            <>
+                              <Star className="h-3.5 w-3.5 fill-amber-500" />
+                              <span className="font-semibold">{tutor.rating_avg.toFixed(2)}/5</span>
+                              <span className="text-muted-foreground font-normal">
+                                ({tutor.rating_count})
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground">No reviews</span>
+                          )}
+                        </div>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="px-5 pb-5 pt-0 space-y-3 flex-1 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <h4 className="text-xs font-semibold text-[#164E5E] uppercase tracking-wider">
+                          {tutor.headline}
+                        </h4>
+
+                        {/* Course chips — up to 3 */}
+                        <div className="flex flex-wrap gap-1">
+                          {(tutor.courses ?? []).slice(0, 3).map((c) => (
+                            <Badge
+                              key={c.courseCode}
+                              variant="secondary"
+                              className="text-[10px] font-medium px-2 py-0.5 rounded-md"
+                            >
+                              {c.courseCode}
+                            </Badge>
+                          ))}
+                          {(tutor.courses ?? []).length > 3 && (
+                            <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded-md">
+                              +{(tutor.courses ?? []).length - 3} more
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Pricing */}
+                      <div className="border-t border-slate-100 dark:border-slate-800/60 pt-3 space-y-1">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground text-xs">Rate</span>
+                          <span className="font-extrabold text-slate-900 dark:text-slate-100">
+                            {tutor.effatRateSar ? `${tutor.effatRateSar} SAR/hr` : "Contact for rate"}
+                          </span>
+                        </div>
+                        {tutor.effatRateSar && (
+                          <p className="text-[10px] text-muted-foreground text-right">
+                            + 5 SAR booking fee
+                          </p>
+                        )}
+                      </div>
+                    </CardContent>
+
+                    <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 grid grid-cols-2 gap-2">
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="sm"
+                        className="w-full text-xs font-medium rounded-lg"
+                      >
+                        <Link to="/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
+                          View Profile
+                        </Link>
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
+                        onClick={() => setBookingTutor(tutor)}
+                      >
+                        Book a Session
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            {/* Apply CTA */}
+            <div className="mt-10 text-center">
+              <p className="text-sm text-muted-foreground mb-3">Are you an Effat University student who tutors?</p>
+              <Button asChild variant="outline" className="rounded-xl border-[#164E5E] text-[#164E5E]">
+                <Link to="/apply" search={{ track: "effat" }}>Apply as an Effat Tutor</Link>
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {bookingTutor && (
+          <BookingModal
+            tutor={bookingTutor}
+            open={!!bookingTutor}
+            onOpenChange={(open) => !open && setBookingTutor(null)}
+          />
+        )}
+      </>
+    );
+  }
+
+  // ── IGCSE VIEW (default) ─────────────────────────────────────────────────────
   return (
     <>
       {/* Hero Header */}
       <section className="section-blend bg-slate-50 dark:bg-slate-900/10 py-12 border-b border-border/40 [--section-blend-color:#f8fafc] dark:[--section-blend-color:#0f172a1a]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3 text-center md:text-left md:flex md:items-center md:justify-between">
           <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setView("chooser")}
+              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-1 transition-colors"
+            >
+              ← Back to track selection
+            </button>
             <h1 className="text-3xl font-extrabold tracking-tight">Find the Right Tutor</h1>
             <p className="text-muted-foreground text-sm max-w-xl">
               Find qualified tutors across IGCSE, AS and A-Level — from recent top scorers to experienced teachers.
@@ -314,11 +901,9 @@ function FindATutorPage() {
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Academic Level
               </label>
-
               <div className="flex flex-wrap gap-2">
                 {levels.map((level) => {
                   const selected = selectedLevels.includes(level);
-
                   return (
                     <button
                       key={level}
@@ -344,18 +929,14 @@ function FindATutorPage() {
               </div>
             </div>
 
-
-
             {/* Subject Selector */}
             <div className="space-y-3">
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Subjects
               </label>
-
               <div className="flex flex-wrap gap-2">
                 {visibleSubjects.map((subject) => {
                   const selected = selectedSubjects.includes(subject);
-
                   return (
                     <button
                       key={subject}
@@ -412,12 +993,7 @@ function FindATutorPage() {
                             setLanguageOpen(false);
                           }}
                         >
-                          <Check
-                            className={cn(
-                              "mr-2 h-4 w-4",
-                              selectedLanguage === "All" ? "opacity-100" : "opacity-0",
-                            )}
-                          />
+                          <Check className={cn("mr-2 h-4 w-4", selectedLanguage === "All" ? "opacity-100" : "opacity-0")} />
                           All Languages
                         </CommandItem>
                         {languages.map((language) => (
@@ -429,12 +1005,7 @@ function FindATutorPage() {
                               setLanguageOpen(false);
                             }}
                           >
-                            <Check
-                              className={cn(
-                                "mr-2 h-4 w-4",
-                                selectedLanguage === language ? "opacity-100" : "opacity-0",
-                              )}
-                            />
+                            <Check className={cn("mr-2 h-4 w-4", selectedLanguage === language ? "opacity-100" : "opacity-0")} />
                             {language}
                           </CommandItem>
                         ))}
@@ -448,38 +1019,22 @@ function FindATutorPage() {
             {/* Pricing Slider */}
             <div className="space-y-3">
               <div className="flex justify-between text-xs font-semibold">
-                <span className="text-muted-foreground uppercase tracking-wider">
-                  Hourly Rate
-                </span>
-
-                <span className="text-primary">
-                  ${minPrice} - ${maxPrice}/hr
-                </span>
+                <span className="text-muted-foreground uppercase tracking-wider">Hourly Rate</span>
+                <span className="text-primary">${minPrice} - ${maxPrice}/hr</span>
               </div>
-
               <div className="relative h-6">
-                {/* Track */}
                 <div className="absolute top-1/2 left-0 right-0 h-2 -translate-y-1/2 rounded-full bg-muted" />
-
-                {/* Selected range */}
                 <div
                   className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-[#164E5E]"
                   style={{
                     left: `${priceBounds.max > priceBounds.min
-                      ? ((minPrice - priceBounds.min) /
-                        (priceBounds.max - priceBounds.min)) *
-                      100
+                      ? ((minPrice - priceBounds.min) / (priceBounds.max - priceBounds.min)) * 100
                       : 0}%`,
                     right: `${priceBounds.max > priceBounds.min
-                      ? 100 -
-                      ((maxPrice - priceBounds.min) /
-                        (priceBounds.max - priceBounds.min)) *
-                      100
+                      ? 100 - ((maxPrice - priceBounds.min) / (priceBounds.max - priceBounds.min)) * 100
                       : 0}%`,
                   }}
                 />
-
-                {/* Minimum handle */}
                 <input
                   type="range"
                   min={priceBounds.min || 0}
@@ -493,8 +1048,6 @@ function FindATutorPage() {
                   }}
                   className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#164E5E] [&::-webkit-slider-thumb]:cursor-pointer"
                 />
-
-                {/* Maximum handle */}
                 <input
                   type="range"
                   min={priceBounds.min || 0}
@@ -509,14 +1062,13 @@ function FindATutorPage() {
                   className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#164E5E] [&::-webkit-slider-thumb]:cursor-pointer"
                 />
               </div>
-
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>${priceBounds.min}</span>
                 <span>${priceBounds.max}</span>
               </div>
             </div>
 
-            {/* Checkbox verification status */}
+            {/* Verified only */}
             <div className="flex items-center gap-3 pt-2">
               <input
                 type="checkbox"
@@ -525,10 +1077,7 @@ function FindATutorPage() {
                 onChange={(e) => setOnlyVerified(e.target.checked)}
                 className="h-4.5 w-4.5 text-[#164E5E] rounded-md border-border cursor-pointer focus:ring-blue-500/20"
               />
-              <label
-                htmlFor="onlyVerifiedCheck"
-                className="text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
-              >
+              <label htmlFor="onlyVerifiedCheck" className="text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
                 Verified Tutors Only
               </label>
             </div>
@@ -541,24 +1090,15 @@ function FindATutorPage() {
           <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div className="relative w-full sm:max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
-
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search tutors..."
-                className="pl-10 pr-4 h-10 rounded-xl
-      bg-white dark:bg-[#0D2330]
-      border-slate-200 dark:border-[#264653]
-      text-slate-900 dark:text-white
-      placeholder:text-slate-400 dark:placeholder:text-slate-500
-      focus-visible:ring-[#6FD4D8]"
+                className="pl-10 pr-4 h-10 rounded-xl bg-white dark:bg-[#0D2330] border-slate-200 dark:border-[#264653] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:ring-[#6FD4D8]"
               />
             </div>
-
             <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-              <span className="text-xs text-muted-foreground uppercase font-semibold whitespace-nowrap">
-                Sort by
-              </span>
+              <span className="text-xs text-muted-foreground uppercase font-semibold whitespace-nowrap">Sort by</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
@@ -574,244 +1114,168 @@ function FindATutorPage() {
             </div>
           </div>
 
-          {/* Active Applied Filters Badges row */}
-          {(selectedSubjects.length > 0 ||
-            selectedLevels.length > 0 ||
-            selectedLanguage !== "All" ||
-            onlyVerified ||
-            searchQuery !== "") && (
-              <div className="flex flex-wrap items-center gap-1.5 bg-blue-50/30 dark:bg-blue-950/10 p-3 rounded-xl border border-blue-100/30">
-                <span className="text-xs text-muted-foreground font-medium mr-1.5">
-                  Active filters:
-                </span>
-                {searchQuery !== "" && (
-                  <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">
-                    Search: "{searchQuery}"
-                    <X
-                      className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() => setSearchQuery("")}
-                    />
-                  </Badge>
-                )}
-                {selectedSubjects.map((subject) => (
-                  <Badge
-                    key={subject}
-                    variant="secondary"
-                    className="gap-1 rounded-md px-2 py-0.5"
-                  >
-                    Subject: {subject}
-                    <X
-                      className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() =>
-                        setSelectedSubjects((current) =>
-                          current.filter((item) => item !== subject)
-                        )
-                      }
-                    />
-                  </Badge>
-                ))}
+          {/* Active Applied Filters */}
+          {(selectedSubjects.length > 0 || selectedLevels.length > 0 || selectedLanguage !== "All" || onlyVerified || searchQuery !== "") && (
+            <div className="flex flex-wrap items-center gap-1.5 bg-blue-50/30 dark:bg-blue-950/10 p-3 rounded-xl border border-blue-100/30">
+              <span className="text-xs text-muted-foreground font-medium mr-1.5">Active filters:</span>
+              {searchQuery !== "" && (
+                <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">
+                  Search: "{searchQuery}"
+                  <X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setSearchQuery("")} />
+                </Badge>
+              )}
+              {selectedSubjects.map((subject) => (
+                <Badge key={subject} variant="secondary" className="gap-1 rounded-md px-2 py-0.5">
+                  Subject: {subject}
+                  <X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setSelectedSubjects((current) => current.filter((item) => item !== subject))} />
+                </Badge>
+              ))}
+              {selectedLevels.map((level) => (
+                <Badge key={level} variant="secondary" className="gap-1 rounded-md px-2 py-0.5">
+                  Level: {level}
+                  <X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setSelectedLevels((current) => current.filter((item) => item !== level))} />
+                </Badge>
+              ))}
+              {selectedLanguage !== "All" && (
+                <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">
+                  Language: {selectedLanguage}
+                  <X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setSelectedLanguage("All")} />
+                </Badge>
+              )}
+              {onlyVerified && (
+                <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">
+                  Verified Only
+                  <X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setOnlyVerified(false)} />
+                </Badge>
+              )}
+            </div>
+          )}
 
-                {selectedLevels.map((level) => (
-                  <Badge
-                    key={level}
-                    variant="secondary"
-                    className="gap-1 rounded-md px-2 py-0.5"
-                  >
-                    Level: {level}
-                    <X
-                      className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() =>
-                        setSelectedLevels((current) =>
-                          current.filter((item) => item !== level)
-                        )
-                      }
-                    />
-                  </Badge>
-                ))}
-                {selectedLanguage !== "All" && (
-                  <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">
-                    Language: {selectedLanguage}
-                    <X
-                      className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() => setSelectedLanguage("All")}
-                    />
-                  </Badge>
-                )}
-                {onlyVerified && (
-                  <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">
-                    Verified Only
-                    <X
-                      className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() => setOnlyVerified(false)}
-                    />
-                  </Badge>
-                )}
-              </div>
-            )}
-
-          {/* Tutors Grid Results */}
           {/* Tutors Grid Results */}
           {isLoading ? (
             <div className="min-h-[55vh] w-full flex items-center justify-center">
               <div className="text-center space-y-5">
                 <div className="mx-auto h-12 w-12 rounded-full border-4 border-[#164E5E]/20 border-t-[#164E5E] dark:border-[#6FD4D8]/20 dark:border-t-[#6FD4D8] animate-spin" />
-
                 <div>
                   <h2 className="text-2xl font-bold text-[#164E5E] dark:text-[#6FD4D8]">
                     Eeee please waittttt 😭
                   </h2>
-
-                  <p className="mt-2 text-muted-foreground">
-                    The tutors are loading... trust me!
-                  </p>
+                  <p className="mt-2 text-muted-foreground">The tutors are loading... trust me!</p>
                 </div>
               </div>
             </div>
           ) : filteredTutors.length === 0 ? (
-            <div className="min-h-[55vh] w-full flex items-center justify-center">
-              <div className="text-center">
-                <h2 className="text-xl font-bold">
-                  No tutors found
-                </h2>
-
-                <p className="mt-2 text-muted-foreground">
-                  Try changing your search or filters.
-                </p>
+            <div className="space-y-8">
+              <div className="min-h-[30vh] w-full flex items-center justify-center">
+                <div className="text-center">
+                  <h2 className="text-xl font-bold">No tutors found</h2>
+                  <p className="mt-2 text-muted-foreground">Try changing your search or filters.</p>
+                </div>
               </div>
+              {/* Inline request form — pre-fills search query */}
+              <IgcseRequestForm prefill={searchQuery || undefined} />
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {filteredTutors.map((tutor) => (
-                <Card
-                  key={tutor.id}
-                  className="rounded-2xl overflow-hidden hover:shadow-lg hover:border-[#6FD4D8] transition-all duration-200 flex flex-col h-full bg-background border border-border/80"
-                >
-                  <CardHeader className="flex flex-row gap-4 items-start p-5">
-                    <img
-                      src={tutor.avatar_url}
-                      alt={tutor.name}
-                      className="h-14 w-14 rounded-xl object-cover shrink-0 border border-slate-100 dark:border-slate-800"
-                    />
-
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1.5">
-                        <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 m-0">
-                          {tutor.name}
-                        </CardTitle>
-
-                        {tutor.is_verified && (
-                          <CheckCircle
-                            className="h-4 w-4 text-[#3D7F8F] fill-blue-50 shrink-0"
-                          />
-                        )}
-
-                        {tutor.is_featured && (
-                          <Award className="h-4 w-4 text-amber-500 shrink-0" />
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-3 text-xs font-semibold">
-                        <div className="flex items-center gap-1 text-amber-500">
-                          {tutor.rating_count > 0 ? (
-                            <>
-                              <Star className="h-3.5 w-3.5 fill-amber-500" />
-                              <span>{tutor.rating_avg.toFixed(2)}/5</span>
-                              <span className="text-muted-foreground font-normal">
-                                ({tutor.rating_count} {tutor.rating_count === 1 ? "review" : "reviews"})
-                              </span>
-                            </>
-                          ) : (
-                            <span className="text-muted-foreground font-normal">
-                              No reviews
-                            </span>
+            <div className="space-y-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {filteredTutors.map((tutor) => (
+                  <Card
+                    key={tutor.id}
+                    className="rounded-2xl overflow-hidden hover:shadow-lg hover:border-[#6FD4D8] transition-all duration-200 flex flex-col h-full bg-background border border-border/80"
+                  >
+                    <CardHeader className="flex flex-row gap-4 items-start p-5">
+                      <img
+                        src={tutor.avatar_url}
+                        alt={tutor.name}
+                        className="h-14 w-14 rounded-xl object-cover shrink-0 border border-slate-100 dark:border-slate-800"
+                      />
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 m-0">
+                            {tutor.name}
+                          </CardTitle>
+                          {tutor.is_verified && (
+                            <CheckCircle className="h-4 w-4 text-[#3D7F8F] fill-blue-50 shrink-0" />
+                          )}
+                          {tutor.is_featured && (
+                            <Award className="h-4 w-4 text-amber-500 shrink-0" />
                           )}
                         </div>
-
-                        <span className="text-muted-foreground">
-                          •
-                        </span>
-
-                        <span className="text-[#164E5E] dark:text-[#6FD4D8]">
-                          {tutor.years_experience} yrs experience
-                        </span>
+                        <div className="flex items-center gap-3 text-xs font-semibold">
+                          <div className="flex items-center gap-1 text-amber-500">
+                            {tutor.rating_count > 0 ? (
+                              <>
+                                <Star className="h-3.5 w-3.5 fill-amber-500" />
+                                <span>{tutor.rating_avg.toFixed(2)}/5</span>
+                                <span className="text-muted-foreground font-normal">
+                                  ({tutor.rating_count} {tutor.rating_count === 1 ? "review" : "reviews"})
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground font-normal">No reviews</span>
+                            )}
+                          </div>
+                          <span className="text-muted-foreground">•</span>
+                          <span className="text-[#164E5E] dark:text-[#6FD4D8]">
+                            {tutor.years_experience} yrs experience
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </CardHeader>
+                    </CardHeader>
 
-                  <CardContent className="px-5 pb-5 pt-0 space-y-4 flex-1 flex flex-col justify-between">
-                    <div className="space-y-2">
-                      <h4 className="text-xs font-semibold text-[#164E5E] uppercase tracking-wider">
-                        {tutor.headline}
-                      </h4>
-
-                      <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">
-                        {tutor.about}
-                      </p>
-                    </div>
-
-                    <div className="space-y-2 pt-2">
-                      <div className="flex flex-wrap gap-1">
-                        {tutor.subjects.map((sub) => (
-                          <Badge
-                            key={sub}
-                            variant="secondary"
-                            className="text-[10px] font-medium px-2 py-0.5 rounded-md"
-                          >
-                            {sub}
-                          </Badge>
-                        ))}
-
-                        {tutor.levels.map((lvl) => (
-                          <Badge
-                            key={lvl}
-                            variant="outline"
-                            className="text-[10px] font-medium px-2 py-0.5 rounded-md"
-                          >
-                            {lvl}
-                          </Badge>
-                        ))}
+                    <CardContent className="px-5 pb-5 pt-0 space-y-4 flex-1 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <h4 className="text-xs font-semibold text-[#164E5E] uppercase tracking-wider">
+                          {tutor.headline}
+                        </h4>
+                        <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">
+                          {tutor.about}
+                        </p>
                       </div>
-
-                      <div className="flex justify-between items-center text-xs border-t border-slate-100 dark:border-slate-800/60 pt-3">
-                        <span className="text-muted-foreground">
-                          Languages: {tutor.languages.join(", ")}
-                        </span>
-
-                        <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm">
-                          ${tutor.hourly_rate}/hr
-                        </span>
+                      <div className="space-y-2 pt-2">
+                        <div className="flex flex-wrap gap-1">
+                          {tutor.subjects.map((sub) => (
+                            <Badge key={sub} variant="secondary" className="text-[10px] font-medium px-2 py-0.5 rounded-md">
+                              {sub}
+                            </Badge>
+                          ))}
+                          {tutor.levels.map((lvl) => (
+                            <Badge key={lvl} variant="outline" className="text-[10px] font-medium px-2 py-0.5 rounded-md">
+                              {lvl}
+                            </Badge>
+                          ))}
+                        </div>
+                        <div className="flex justify-between items-center text-xs border-t border-slate-100 dark:border-slate-800/60 pt-3">
+                          <span className="text-muted-foreground">Languages: {tutor.languages.join(", ")}</span>
+                          <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm">
+                            ${tutor.hourly_rate}/hr
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </CardContent>
+                    </CardContent>
 
-                  <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 grid grid-cols-2 gap-2">
-                    <Button
-                      asChild
-                      variant="ghost"
-                      size="sm"
-                      className="w-full text-xs font-medium rounded-lg"
-                    >
-                      <Link
-                        to="/tutors/$tutorSlug"
-                        params={{ tutorSlug: tutor.slug }}
+                    <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 grid grid-cols-2 gap-2">
+                      <Button asChild variant="ghost" size="sm" className="w-full text-xs font-medium rounded-lg">
+                        <Link to="/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
+                          View Profile
+                        </Link>
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
+                        onClick={() => setBookingTutor(tutor)}
                       >
-                        View Profile
-                      </Link>
-                    </Button>
+                        Contact &amp; Book
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
 
-                    <Button
-                      size="sm"
-                      className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
-                      onClick={() => setBookingTutor(tutor)}
-                    >
-                      Contact & Book
-                    </Button>
-                  </CardFooter>
-                </Card>
-              ))}
+              {/* Don't see your subject? — always show below results */}
+              <IgcseRequestForm />
             </div>
-          )
-          }
+          )}
         </main>
       </div>
 

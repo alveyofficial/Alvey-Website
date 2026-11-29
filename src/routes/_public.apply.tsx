@@ -14,6 +14,10 @@ import { motion } from "framer-motion";
 import { seoMeta, seoLinks } from "@/lib/seo";
 
 export const Route = createFileRoute("/_public/apply")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    track:
+      typeof search.track === "string" ? search.track : undefined,
+  }),
   head: () => ({
     meta: seoMeta({
       title: "Apply as a Tutor",

@@ -188,18 +188,20 @@ function AdminChats() {
                           {Array.isArray(m.fileIds) &&
                             m.fileIds.length > 0 &&
                             m.fileIds.map((fid: string, i: number) => (
-                              <a
+                              <button
                                 key={fid}
-                                href={DataStore.getFileDownloadUrl(BUCKET, fid)}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                type="button"
+                                onClick={async () => {
+                                  const url = await DataStore.getFileDownloadUrl(BUCKET, fid);
+                                  if (url) window.open(url, "_blank", "noopener,noreferrer");
+                                }}
                                 className={`flex items-center gap-1.5 text-xs underline ${
                                   isStudent ? "text-blue-600" : "text-blue-100"
                                 }`}
                               >
                                 <Download className="h-3 w-3" />
                                 {m.fileNames?.[i] || "Attachment"}
-                              </a>
+                              </button>
                             ))}
 
                           <p

@@ -225,7 +225,7 @@ duration-300
               >
                 <Link
                   to="/find-a-tutor"
-                  search={{ level: "", subject: "" }}
+                  search={{ level: "", subject: "", track: "igcse" }}
                 >
                   Find Tutor
                 </Link>
@@ -255,7 +255,7 @@ duration-300
 "
               >
 
-                <Link to="/apply">
+                <Link to="/apply" search={{ track: undefined }}>
 
                   Become Tutor
 
@@ -283,6 +283,46 @@ duration-300
 
         </div>
 
+      </section>
+
+      {/* Effat University Section */}
+      <section className="py-16 px-4">
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-100px" }}
+            variants={fadeInUp}
+            className="rounded-3xl bg-gradient-to-br from-[#164E5E] to-[#3D7F8F] p-10 md:p-14 text-white shadow-xl"
+          >
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-8">
+              <div className="space-y-4 max-w-2xl">
+                <span className="inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-widest">
+                  Now Available
+                </span>
+                <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
+                  Tutoring for Effat University Students
+                </h2>
+                <p className="text-white/80 text-base md:text-lg leading-relaxed">
+                  Get matched with verified tutors who know your exact courses — sessions priced in SAR.
+                </p>
+              </div>
+              <div className="shrink-0">
+                <Button
+                  asChild
+                  className="h-12 px-8 rounded-full bg-white text-[#164E5E] hover:bg-slate-100 font-semibold shadow-lg hover:-translate-y-1 transition-all duration-300"
+                >
+                  <Link
+                    to="/find-a-tutor"
+                    search={{ track: "effat", level: undefined, subject: undefined }}
+                  >
+                    Browse Effat Tutors
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
       </section>
 
       {/* Statistics Section */}
@@ -359,7 +399,7 @@ duration-300
                 {level.slug.toLowerCase() === "university" ? (
                   <Link
                     to="/find-a-tutor"
-                    search={{ track: "effat" }}
+                    search={{ track: "effat", level: undefined, subject: undefined }}
                     className="w-full"
                   >
                     <Card
@@ -382,6 +422,7 @@ duration-300
                     search={{
                       level: level.slug,
                       subject: "",
+                      track: "igcse",
                     }}
                     className="w-full"
                   >
@@ -732,7 +773,7 @@ duration-300
                 >
                   <Link
                     to="/find-a-tutor"
-                    search={{ level: "", subject: "" }}
+                    search={{ level: "", subject: "", track: "igcse" }}
                   >
                     Find Tutor
                   </Link>
@@ -761,7 +802,7 @@ transition-all
 duration-300
 "
                 >
-                  <Link to="/apply">
+                  <Link to="/apply" search={{ track: undefined }}>
                     Become Tutor
                   </Link>
                 </Button>
@@ -1014,6 +1055,7 @@ duration-300
                   search={{
                     level: "",
                     subject: "",
+                    track: "igcse",
                   }}
                   className="block hover:text-[#3D7F8F] dark:hover:text-[#6FD4D8] transition-colors"
                 >
@@ -1022,6 +1064,7 @@ duration-300
 
                 <Link
                   to="/apply"
+                  search={{ track: undefined }}
                   className="block hover:text-[#3D7F8F] dark:hover:text-[#6FD4D8] transition-colors"
                 >
                   Become Tutor
