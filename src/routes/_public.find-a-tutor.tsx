@@ -954,7 +954,7 @@ function FindATutorPage() {
                 {visibleSubjects.map((subject) => {
                   const selected = selectedSubjects.includes(subject);
                   return (
-                    <Badge
+                    <button
                       key={subject}
                       variant="secondary"
                       className="gap-1 rounded-md"
