@@ -6,8 +6,6 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
-import { collection, getDocs, query, where, limit } from "firebase/firestore";
-import { db } from "@/integrations/firebase/client";
 
 export const Route = createFileRoute("/api/admin/resolve-student")({
   server: {
@@ -23,49 +21,32 @@ export const Route = createFileRoute("/api/admin/resolve-student")({
           }
 
           const authHeader = request.headers.get("authorization");
-          const jwt = authHeader?.replace(/^Bearer\s+/i, "");
+          const jwt = authHeader?.replace(/^Bearer\s+/i, "").trim();
 
           if (!jwt) {
             return Response.json({ error: "Unauthorized." }, { status: 401 });
           }
 
           try {
-            await adminAuth.verifyIdToken(jwt);
+            const caller = await adminAuth.verifyIdToken(jwt, true);
+            if (caller.admin !== true) {
+              return Response.json({ error: "Admin privileges are required." }, { status: 403 });
+            }
           } catch {
             return Response.json({ error: "Forbidden." }, { status: 403 });
           }
 
-          // Query Firestore users collection by email.
-          const q = query(
-            collection(db, "users"),
-            where("email", "==", email.trim()),
-            limit(2),
-          );
-          const snap = await getDocs(q);
-
-          if (snap.empty) {
-            return Response.json(
-              { error: "No user found with that email in the users collection." },
-              { status: 404 },
-            );
-          }
-
-          if (snap.size > 1) {
-            return Response.json(
-              { error: "Multiple users found with that email." },
-              { status: 409 },
-            );
-          }
-
-          const userDoc = snap.docs[0];
-          const data = userDoc.data();
+          const user = await adminAuth.getUserByEmail(email.trim());
 
           return Response.json({
-            userId: userDoc.id,
-            email: data.email,
-            name: data.displayName || data.name || "",
+            userId: user.uid,
+            email: user.email || "",
+            name: user.displayName || "",
           });
         } catch (error) {
+          if ((error as { code?: string })?.code === "auth/user-not-found") {
+            return Response.json({ error: "No Firebase Auth user exists with that email." }, { status: 404 });
+          }
           console.error("Resolve student failed:", error);
           return Response.json(
             {

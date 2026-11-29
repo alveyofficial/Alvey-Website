@@ -47,6 +47,14 @@ import type { TutorApplication } from "@/lib/data-store";
 import { firebase, getCurrentUser, db } from "@/integrations/firebase/client";
 import { doc, updateDoc, arrayUnion } from "firebase/firestore";
 
+function getVerifiedApplicantUid(app: Record<string, unknown>): string | null {
+  return app.identityVerified === true &&
+    typeof app.applicantUserId === "string" &&
+    app.applicantUserId.trim()
+    ? app.applicantUserId.trim()
+    : null;
+}
+
 export const Route = createFileRoute("/_authenticated/admin/tutor-applications")({
   component: AdminTutorApplications,
 });
@@ -79,11 +87,7 @@ function ReviewModal({
   const handleSaveNotes = async () => {
     setSaving(true);
     try {
-      await DataStore.updateTutorApplicationStatus(
-        id,
-        status as "pending" | "under_review" | "approved" | "rejected",
-        notes,
-      );
+      await DataStore.updateTutorApplicationNotes(id, notes);
       toast.success("Notes saved");
       onAction();
     } catch {
@@ -96,7 +100,10 @@ function ReviewModal({
   const handleApprove = async () => {
     setActing("approve");
     try {
-      const userId = (app.applicantUserId || app.applicant_user_id) as string | undefined;
+      const userId = getVerifiedApplicantUid(app);
+      if (!userId) {
+        throw new Error("This applicant has not completed verified account linking. Ask them to sign in and link the application before approval.");
+      }
       const name = (app.full_name || app.fullName || app.email || "New Tutor") as string;
       const email = (app.email || app.Email_address || "") as string;
 
@@ -118,12 +125,12 @@ function ReviewModal({
           ? (app.languages as string[])
           : ["English"];
 
-      const tutorId = userId || `tutor_${id}`;
-      if (userId) {
-        await DataStore.assignUserRole(userId, "tutor");
-      }
+      const existingTutor = await DataStore.getTutorProfileByUserId(userId);
+      const tutorId = existingTutor?.id ?? userId;
+      await DataStore.assignUserRole(userId, "tutor");
       await DataStore.saveTutor({
         id: tutorId,
+        authUserId: userId || undefined,
         slug: name
           .trim()
           .toLowerCase()
@@ -666,7 +673,11 @@ function AdminTutorApplications() {
     const id = (app.$id || app.id) as string;
     const name = (app.full_name || app.fullName || "Applicant") as string;
     const email = (app.email || "") as string;
-    const userId = (app.applicantUserId || app.applicant_user_id) as string | undefined;
+    const userId = getVerifiedApplicantUid(app);
+    if (!userId) {
+      toast.error("This applicant has not completed verified account linking. Ask them to sign in and link the application before approval.");
+      return;
+    }
 
     const subjects = Array.isArray(app.subjects)
       ? (app.subjects as string[])
@@ -684,12 +695,12 @@ function AdminTutorApplications() {
         ? (app.languages as string[])
         : ["English"];
 
-    const tutorId = userId || `tutor_${id}`;
-    if (userId) {
-      await DataStore.assignUserRole(userId, "tutor");
-    }
+    const existingTutor = await DataStore.getTutorProfileByUserId(userId);
+    const tutorId = existingTutor?.id ?? userId;
+    await DataStore.assignUserRole(userId, "tutor");
     await DataStore.saveTutor({
       id: tutorId,
+      authUserId: userId || undefined,
       slug: name
         .trim()
         .toLowerCase()
@@ -837,6 +848,8 @@ function AdminTutorApplications() {
     toast.success("Application rejected and archived");
     loadApplications();
   };
+
+
 
   // Active = not rejected/archived; archived = rejected
   const active = applications.filter(

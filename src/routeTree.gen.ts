@@ -65,6 +65,7 @@ import { Route as AuthenticatedStudentNotificationsRouteImport } from './routes/
 import { Route as AuthenticatedStudentRecordingsRouteImport } from './routes/_authenticated/student/recordings'
 import { Route as AuthenticatedStudentScheduleRouteImport } from './routes/_authenticated/student/schedule'
 import { Route as AuthenticatedStudentSettingsRouteImport } from './routes/_authenticated/student/settings'
+import { Route as AuthenticatedTutorApplicationsApplicationIdRouteImport } from './routes/_authenticated/tutor-applications.$applicationId'
 import { Route as AuthenticatedTutorIndexRouteImport } from './routes/_authenticated/tutor/index'
 import { Route as AuthenticatedTutorAccountRouteImport } from './routes/_authenticated/tutor/account'
 import { Route as AuthenticatedTutorAdvertisementRouteImport } from './routes/_authenticated/tutor/advertisement'
@@ -88,6 +89,7 @@ import { Route as ApiAdminSendBroadcastRouteImport } from './routes/api/admin/se
 import { Route as ApiAdminSetAdminClaimRouteImport } from './routes/api/admin/set-admin-claim'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicStatsRouteImport } from './routes/api/public/stats'
+import { Route as ApiPublicTutorApplicationRouteImport } from './routes/api/public/tutor-application'
 import { Route as AuthenticatedStudentClassroomLessonIdRouteImport } from './routes/_authenticated/student/classroom.$lessonId'
 import { Route as AuthenticatedTutorClassroomLessonIdRouteImport } from './routes/_authenticated/tutor/classroom.$lessonId'
 import { Route as ApiPublicNewsletterSubscribeRouteImport } from './routes/api/public/newsletter/subscribe'
@@ -403,6 +405,12 @@ const AuthenticatedStudentSettingsRoute =
     path: '/student/settings',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedTutorApplicationsApplicationIdRoute =
+  AuthenticatedTutorApplicationsApplicationIdRouteImport.update({
+    id: '/tutor-applications/$applicationId',
+    path: '/tutor-applications/$applicationId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedTutorIndexRoute = AuthenticatedTutorIndexRouteImport.update({
   id: '/tutor/',
   path: '/tutor/',
@@ -531,6 +539,12 @@ const ApiPublicStatsRoute = ApiPublicStatsRouteImport.update({
   path: '/api/public/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTutorApplicationRoute =
+  ApiPublicTutorApplicationRouteImport.update({
+    id: '/api/public/tutor-application',
+    path: '/api/public/tutor-application',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedStudentClassroomLessonIdRoute =
   AuthenticatedStudentClassroomLessonIdRouteImport.update({
     id: '/student/classroom/$lessonId',
@@ -603,6 +617,7 @@ export interface FileRoutesByFullPath {
   '/student/recordings': typeof AuthenticatedStudentRecordingsRoute
   '/student/schedule': typeof AuthenticatedStudentScheduleRoute
   '/student/settings': typeof AuthenticatedStudentSettingsRoute
+  '/tutor-applications/$applicationId': typeof AuthenticatedTutorApplicationsApplicationIdRoute
   '/tutor/account': typeof AuthenticatedTutorAccountRoute
   '/tutor/advertisement': typeof AuthenticatedTutorAdvertisementRoute
   '/tutor/availability': typeof AuthenticatedTutorAvailabilityRoute
@@ -624,6 +639,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/set-admin-claim': typeof ApiAdminSetAdminClaimRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/stats': typeof ApiPublicStatsRoute
+  '/api/public/tutor-application': typeof ApiPublicTutorApplicationRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/recruitment/': typeof AuthenticatedRecruitmentIndexRoute
   '/tutor/': typeof AuthenticatedTutorIndexRoute
@@ -684,6 +700,7 @@ export interface FileRoutesByTo {
   '/student/recordings': typeof AuthenticatedStudentRecordingsRoute
   '/student/schedule': typeof AuthenticatedStudentScheduleRoute
   '/student/settings': typeof AuthenticatedStudentSettingsRoute
+  '/tutor-applications/$applicationId': typeof AuthenticatedTutorApplicationsApplicationIdRoute
   '/tutor/account': typeof AuthenticatedTutorAccountRoute
   '/tutor/advertisement': typeof AuthenticatedTutorAdvertisementRoute
   '/tutor/availability': typeof AuthenticatedTutorAvailabilityRoute
@@ -705,6 +722,7 @@ export interface FileRoutesByTo {
   '/api/admin/set-admin-claim': typeof ApiAdminSetAdminClaimRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/stats': typeof ApiPublicStatsRoute
+  '/api/public/tutor-application': typeof ApiPublicTutorApplicationRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/recruitment': typeof AuthenticatedRecruitmentIndexRoute
   '/tutor': typeof AuthenticatedTutorIndexRoute
@@ -769,6 +787,7 @@ export interface FileRoutesById {
   '/_authenticated/student/recordings': typeof AuthenticatedStudentRecordingsRoute
   '/_authenticated/student/schedule': typeof AuthenticatedStudentScheduleRoute
   '/_authenticated/student/settings': typeof AuthenticatedStudentSettingsRoute
+  '/_authenticated/tutor-applications/$applicationId': typeof AuthenticatedTutorApplicationsApplicationIdRoute
   '/_authenticated/tutor/account': typeof AuthenticatedTutorAccountRoute
   '/_authenticated/tutor/advertisement': typeof AuthenticatedTutorAdvertisementRoute
   '/_authenticated/tutor/availability': typeof AuthenticatedTutorAvailabilityRoute
@@ -790,6 +809,7 @@ export interface FileRoutesById {
   '/api/admin/set-admin-claim': typeof ApiAdminSetAdminClaimRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/stats': typeof ApiPublicStatsRoute
+  '/api/public/tutor-application': typeof ApiPublicTutorApplicationRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/recruitment/': typeof AuthenticatedRecruitmentIndexRoute
   '/_authenticated/tutor/': typeof AuthenticatedTutorIndexRoute
@@ -853,6 +873,7 @@ export interface FileRouteTypes {
     | '/student/recordings'
     | '/student/schedule'
     | '/student/settings'
+    | '/tutor-applications/$applicationId'
     | '/tutor/account'
     | '/tutor/advertisement'
     | '/tutor/availability'
@@ -874,6 +895,7 @@ export interface FileRouteTypes {
     | '/api/admin/set-admin-claim'
     | '/api/public/health'
     | '/api/public/stats'
+    | '/api/public/tutor-application'
     | '/admin/'
     | '/recruitment/'
     | '/tutor/'
@@ -934,6 +956,7 @@ export interface FileRouteTypes {
     | '/student/recordings'
     | '/student/schedule'
     | '/student/settings'
+    | '/tutor-applications/$applicationId'
     | '/tutor/account'
     | '/tutor/advertisement'
     | '/tutor/availability'
@@ -955,6 +978,7 @@ export interface FileRouteTypes {
     | '/api/admin/set-admin-claim'
     | '/api/public/health'
     | '/api/public/stats'
+    | '/api/public/tutor-application'
     | '/admin'
     | '/recruitment'
     | '/tutor'
@@ -1018,6 +1042,7 @@ export interface FileRouteTypes {
     | '/_authenticated/student/recordings'
     | '/_authenticated/student/schedule'
     | '/_authenticated/student/settings'
+    | '/_authenticated/tutor-applications/$applicationId'
     | '/_authenticated/tutor/account'
     | '/_authenticated/tutor/advertisement'
     | '/_authenticated/tutor/availability'
@@ -1039,6 +1064,7 @@ export interface FileRouteTypes {
     | '/api/admin/set-admin-claim'
     | '/api/public/health'
     | '/api/public/stats'
+    | '/api/public/tutor-application'
     | '/_authenticated/admin/'
     | '/_authenticated/recruitment/'
     | '/_authenticated/tutor/'
@@ -1062,6 +1088,7 @@ export interface RootRouteChildren {
   ApiAdminSetAdminClaimRoute: typeof ApiAdminSetAdminClaimRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicStatsRoute: typeof ApiPublicStatsRoute
+  ApiPublicTutorApplicationRoute: typeof ApiPublicTutorApplicationRoute
   ApiPublicNewsletterSubscribeRoute: typeof ApiPublicNewsletterSubscribeRoute
 }
 
@@ -1459,6 +1486,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudentSettingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/tutor-applications/$applicationId': {
+      id: '/_authenticated/tutor-applications/$applicationId'
+      path: '/tutor-applications/$applicationId'
+      fullPath: '/tutor-applications/$applicationId'
+      preLoaderRoute: typeof AuthenticatedTutorApplicationsApplicationIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/tutor/': {
       id: '/_authenticated/tutor/'
       path: '/tutor'
@@ -1620,6 +1654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tutor-application': {
+      id: '/api/public/tutor-application'
+      path: '/api/public/tutor-application'
+      fullPath: '/api/public/tutor-application'
+      preLoaderRoute: typeof ApiPublicTutorApplicationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/student/classroom/$lessonId': {
       id: '/_authenticated/student/classroom/$lessonId'
       path: '/student/classroom/$lessonId'
@@ -1682,6 +1723,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedStudentRecordingsRoute: typeof AuthenticatedStudentRecordingsRoute
   AuthenticatedStudentScheduleRoute: typeof AuthenticatedStudentScheduleRoute
   AuthenticatedStudentSettingsRoute: typeof AuthenticatedStudentSettingsRoute
+  AuthenticatedTutorApplicationsApplicationIdRoute: typeof AuthenticatedTutorApplicationsApplicationIdRoute
   AuthenticatedTutorAccountRoute: typeof AuthenticatedTutorAccountRoute
   AuthenticatedTutorAdvertisementRoute: typeof AuthenticatedTutorAdvertisementRoute
   AuthenticatedTutorAvailabilityRoute: typeof AuthenticatedTutorAvailabilityRoute
@@ -1750,6 +1792,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedStudentRecordingsRoute: AuthenticatedStudentRecordingsRoute,
   AuthenticatedStudentScheduleRoute: AuthenticatedStudentScheduleRoute,
   AuthenticatedStudentSettingsRoute: AuthenticatedStudentSettingsRoute,
+  AuthenticatedTutorApplicationsApplicationIdRoute:
+    AuthenticatedTutorApplicationsApplicationIdRoute,
   AuthenticatedTutorAccountRoute: AuthenticatedTutorAccountRoute,
   AuthenticatedTutorAdvertisementRoute: AuthenticatedTutorAdvertisementRoute,
   AuthenticatedTutorAvailabilityRoute: AuthenticatedTutorAvailabilityRoute,
@@ -1834,6 +1878,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminSetAdminClaimRoute: ApiAdminSetAdminClaimRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicStatsRoute: ApiPublicStatsRoute,
+  ApiPublicTutorApplicationRoute: ApiPublicTutorApplicationRoute,
   ApiPublicNewsletterSubscribeRoute: ApiPublicNewsletterSubscribeRoute,
 }
 export const routeTree = rootRouteImport

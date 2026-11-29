@@ -11,17 +11,29 @@ service firebase.storage {
 
     function isAdmin() {
       return request.auth != null
-        && (
-          request.auth.token.admin == true
-          || firestore.get(
-            /databases/(default)/documents/users/$(request.auth.uid)
-          ).data.role == 'admin'
-        );
+        && request.auth.token.admin == true;
     }
 
     function isBookingStudent(bookingId) {
       return request.auth != null
         && bookingData(bookingId).studentId == request.auth.uid;
+    }
+
+    function chatConversationData(conversationId) {
+      return firestore.get(
+        /databases/(default)/documents/chat_conversations/$(conversationId)
+      ).data;
+    }
+
+    function isChatParticipant(conversationId) {
+      let conversation = chatConversationData(conversationId);
+      return request.auth != null
+        && (conversation.studentId == request.auth.uid
+          || conversation.tutorAuthUserId == request.auth.uid
+          || conversation.tutorId == request.auth.uid
+          || firestore.get(
+            /databases/(default)/documents/tutor_profiles/$(conversation.tutorId)
+          ).data.authUserId == request.auth.uid);
     }
 
     match /booking-receipts/{bookingId}/{fileName} {

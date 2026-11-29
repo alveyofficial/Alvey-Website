@@ -92,6 +92,11 @@
         toast.error("Please select a tutor.");
         return;
       }
+      const selectedTutor = tutors.find((tutor) => tutor.id === tutorId);
+      if (role === "student" && !selectedTutor?.authUserId) {
+        toast.error("Select a tutor linked to a Firebase account.");
+        return;
+      }
 
       setLoading(true);
 
@@ -133,7 +138,8 @@
 
           await DataStore.createStudentAssignment(
             studentId,
-            tutorId
+            tutorId,
+            selectedTutor!.authUserId!,
           );
         } else {
           throw new Error("Only students can be added from this form.");
@@ -204,7 +210,7 @@
                   </SelectTrigger>
 
                   <SelectContent>
-                    {tutors.map((tutor) => (
+                    {tutors.filter((tutor) => tutor.authUserId).map((tutor) => (
                       <SelectItem key={tutor.id} value={tutor.id}>
                         {tutor.name}
                       </SelectItem>
@@ -273,7 +279,18 @@
 
           if (assignment) {
             setAssignmentId(assignment.$id || "");
-            setTutorId(assignment.tutorId || "");
+            const assignmentTutorId = assignment.tutorId || assignment.tutor_id || "";
+            const assignmentTutorAuthUserId = assignment.tutorAuthUserId || "";
+            const assignedTutor = assignmentTutorAuthUserId
+              ? loadedTutors.find((tutor) =>
+                tutor.id === assignmentTutorId && tutor.authUserId === assignmentTutorAuthUserId,
+              ) || (assignmentTutorId === assignmentTutorAuthUserId
+                ? loadedTutors.find((tutor) => tutor.authUserId === assignmentTutorAuthUserId)
+                : undefined)
+              : loadedTutors.find((tutor) =>
+                tutor.id === assignmentTutorId || tutor.authUserId === assignmentTutorId,
+              );
+            setTutorId(assignedTutor?.id || assignmentTutorId);
           }
         } catch (error) {
           console.error("Failed to load student assignment:", error);
@@ -291,6 +308,11 @@
         toast.error("Please select a tutor.");
         return;
       }
+      const selectedTutor = tutors.find((tutor) => tutor.id === tutorId);
+      if (role === "student" && !selectedTutor?.authUserId) {
+        toast.error("Select a tutor linked to a Firebase account.");
+        return;
+      }
 
       setSaving(true);
 
@@ -306,12 +328,14 @@
           if (assignmentId) {
             await DataStore.updateStudentAssignment(
               assignmentId,
-              tutorId
+              tutorId,
+              selectedTutor!.authUserId!,
             );
           } else {
             await DataStore.createStudentAssignment(
               id,
-              tutorId
+              tutorId,
+              selectedTutor!.authUserId!,
             );
           }
         }
@@ -413,7 +437,7 @@
                         </SelectTrigger>
 
                         <SelectContent>
-                          {tutors.map((tutor) => (
+                          {tutors.filter((tutor) => tutor.authUserId).map((tutor) => (
                             <SelectItem key={tutor.id} value={tutor.id}>
                               {tutor.name}
                             </SelectItem>

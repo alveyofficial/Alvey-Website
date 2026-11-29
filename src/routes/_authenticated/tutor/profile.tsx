@@ -231,7 +231,7 @@ function TutorPublicProfile() {
             <div className="space-y-1.5">
               <Label>Academic Levels <span className="text-muted-foreground font-normal">(comma-separated)</span></Label>
               <Input
-                placeholder="GCSE, A-Level, IB"
+                placeholder="IGCSE, A-Level, University"
                 value={form.levels}
                 onChange={(e) => setForm({ ...form, levels: e.target.value })}
               />

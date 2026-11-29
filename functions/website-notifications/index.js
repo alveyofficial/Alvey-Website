@@ -20,6 +20,23 @@
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
+const {
+  onDocumentCreated,
+  onDocumentUpdated,
+} = require("firebase-functions/v2/firestore");
+
+const { getApps, initializeApp } = require("firebase-admin/app");
+const {
+  getFirestore,
+  FieldValue,
+  Timestamp,
+} = require("firebase-admin/firestore");
+
+if (!getApps().length) {
+  initializeApp();
+}
+
+const adminDb = getFirestore();
 
 // Declare secrets — Firebase will inject them at runtime
 const discordWebhookUrl = defineSecret("DISCORD_WEBHOOK_URL");
@@ -33,11 +50,17 @@ const ALLOWED_ORIGINS = [
   "http://localhost:5173",
 ];
 
+const DISCORD_ROLES = {
+  recruitment: "1509971801667801268",
+  discordManager: "1361356165916786809",
+  websiteManager: "1509972063056826459",
+};
+
 // Human-readable titles per notification type
 const NOTIFICATION_TITLES = {
-  tutor_application:       "🎓 New Tutor Application",
+  tutor_application: "🎓 New Tutor Application",
   recruitment_application: "👥 New Recruitment Application",
-  contact_message:         "📩 New Contact Message",
+  contact_message: "📩 New Contact Message",
 };
 
 exports.websiteNotifications = onRequest(
@@ -121,6 +144,7 @@ exports.websiteNotifications = onRequest(
           fields,
           footer: { text: "Alvey Website Notifications" },
           timestamp: new Date().toISOString(),
+          url: applicationUrl,
         },
       ],
     };
@@ -211,5 +235,464 @@ exports.websiteNotifications = onRequest(
 
     // ── Respond ───────────────────────────────────────────────────────────────
     res.status(200).json({ success: discordOk });
+  }
+);
+
+
+const DELIVERY_COLLECTION = "discord_notification_deliveries";
+const DELIVERY_LEASE_MS = 5 * 60 * 1000;
+
+function safeField(value, maxLength = 1024) {
+  if (typeof value !== "string" && typeof value !== "number") {
+    return "N/A";
+  }
+
+  return String(value).slice(0, maxLength);
+}
+
+async function sendTutorNotification(eventId, eventType, applicationId, app) {
+  const deliveryRef = adminDb
+    .collection(DELIVERY_COLLECTION)
+    .doc(eventId);
+
+  const claimed = await adminDb.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(deliveryRef);
+
+    if (snapshot.exists) {
+      const previous = snapshot.data();
+
+      if (previous.status === "sent") return false;
+
+      const leaseUntil = previous.leaseUntil?.toMillis?.() || 0;
+
+      if (
+        previous.status === "processing" &&
+        leaseUntil > Date.now()
+      ) {
+        return false;
+      }
+    }
+
+    transaction.set(deliveryRef, {
+      status: "processing",
+      eventType,
+      applicationId,
+      leaseUntil: Timestamp.fromMillis(
+        Date.now() + DELIVERY_LEASE_MS
+      ),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    return true;
+  });
+
+  if (!claimed) return;
+
+  try {
+    const webhookUrl = discordWebhookUrl.value();
+
+    if (!webhookUrl) {
+      throw new Error("Discord webhook is not configured");
+    }
+
+    let content = "";
+    let allowedRoles = [];
+    let title = "";
+    let color = 0x164e5e;
+
+    switch (eventType) {
+      case "received":
+        allowedRoles = [DISCORD_ROLES.recruitment];
+        content = `<@&${DISCORD_ROLES.recruitment}>`;
+        title = "🎓 New Tutor Application";
+        break;
+
+      case "accepted":
+        allowedRoles = [
+          DISCORD_ROLES.discordManager,
+          DISCORD_ROLES.websiteManager,
+        ];
+
+        content =
+          `<@&${DISCORD_ROLES.discordManager}> ` +
+          `<@&${DISCORD_ROLES.websiteManager}>`;
+
+        title = "✅ Tutor Application Accepted";
+        break;
+
+      case "rejected":
+        title = "❌ Tutor Application Rejected";
+        color = 0x808080;
+        break;
+
+      default:
+        throw new Error(`Unknown tutor event: ${eventType}`);
+    }
+    const applicationUrl =
+      `https://alvey--alvey-website.us-east4.hosted.app/tutor-applications/${encodeURIComponent(applicationId)}`;
+    const fields = [
+      { name: "Applicant", value: safeField(app.fullName) },
+      { name: "Email", value: safeField(app.email) },
+      { name: "Subject", value: safeField(app.subjectName) },
+      { name: "Teaching Level", value: safeField(app.teachingLevel) },
+      {
+        name: "Qualification",
+        value: safeField(app.highestQualification),
+      },
+      { name: "Application ID", value: applicationId },
+      {
+        name: "Full Application", value: `<${applicationUrl}>`,
+      },
+    ];
+
+    if (eventType === "accepted") {
+      fields.push({
+        name: "Next Step",
+        value:
+          "Please coordinate to create the tutor advertisement. " +
+          "Creating it on either platform should be sufficient.",
+      });
+    }
+
+    const response = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "Alvey Website",
+        content,
+        allowed_mentions: {
+          parse: [],
+          roles: allowedRoles,
+          users: [],
+          replied_user: false,
+        },
+        embeds: [{
+          title,
+          color,
+          fields,
+          footer: { text: "Alvey Website Notifications" },
+          timestamp: new Date().toISOString(),
+        }],
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Discord returned HTTP ${response.status}`);
+    }
+
+    await deliveryRef.update({
+      status: "sent",
+      sentAt: FieldValue.serverTimestamp(),
+      leaseUntil: FieldValue.delete(),
+    });
+
+    logger.info("Tutor Discord notification sent", {
+      eventType,
+      applicationId,
+    });
+  } catch (error) {
+    await deliveryRef.delete().catch(() => { });
+
+    logger.error("Tutor Discord notification failed", {
+      eventType,
+      applicationId,
+      message: error.message,
+    });
+
+    throw error;
+  }
+}
+
+exports.onTutorApplicationCreated = onDocumentCreated(
+  {
+    document: "tutor_applications/{applicationId}",
+    region: "me-central1",
+    secrets: [discordWebhookUrl],
+    retry: true,
+  },
+  async (event) => {
+    const snapshot = event.data;
+
+    if (!snapshot) return;
+
+    const app = snapshot.data();
+
+    if (
+      app.status !== "pending" ||
+      typeof app.fullName !== "string" ||
+      typeof app.email !== "string"
+    ) {
+      logger.warn("Invalid tutor application notification data", {
+        applicationId: event.params.applicationId,
+      });
+      return;
+    }
+
+    await sendTutorNotification(
+      event.id,
+      "received",
+      event.params.applicationId,
+      app
+    );
+  }
+);
+
+exports.onTutorApplicationStatusUpdated = onDocumentUpdated(
+  {
+    document: "tutor_applications/{applicationId}",
+    region: "me-central1",
+    secrets: [discordWebhookUrl],
+    retry: true,
+  },
+  async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+
+    if (before.status === after.status) return;
+
+    let eventType;
+
+    if (after.status === "approved") {
+      eventType = "accepted";
+    } else if (after.status === "rejected") {
+      eventType = "rejected";
+    } else {
+      return;
+    }
+
+    if (
+      typeof after.fullName !== "string" ||
+      typeof after.email !== "string"
+    ) {
+      logger.warn("Invalid tutor status notification data", {
+        applicationId: event.params.applicationId,
+      });
+      return;
+    }
+
+    await sendTutorNotification(
+      event.id,
+      eventType,
+      event.params.applicationId,
+      after
+    );
+  }
+);
+
+
+
+async function sendRecruitmentNotification(
+  eventId,
+  eventType,
+  applicationId,
+  app
+) {
+  const deliveryRef = adminDb
+    .collection(DELIVERY_COLLECTION)
+    .doc(`recruitment_${eventId}`);
+
+  const claimed = await adminDb.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(deliveryRef);
+
+    if (snapshot.exists) {
+      const previous = snapshot.data();
+
+      if (previous.status === "sent") return false;
+
+      const leaseUntil = previous.leaseUntil?.toMillis?.() || 0;
+
+      if (previous.status === "processing" && leaseUntil > Date.now()) {
+        return false;
+      }
+    }
+
+    transaction.set(deliveryRef, {
+      status: "processing",
+      eventType,
+      applicationId,
+      leaseUntil: Timestamp.fromMillis(Date.now() + DELIVERY_LEASE_MS),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    return true;
+  });
+
+  if (!claimed) return;
+
+  try {
+    const webhookUrl = discordWebhookUrl.value();
+
+    if (!webhookUrl) {
+      throw new Error("Discord webhook is not configured");
+    }
+
+    let content = "";
+    let allowedRoles = [];
+    let title = "";
+    let color = 0x164e5e;
+
+    switch (eventType) {
+      case "received":
+        allowedRoles = [DISCORD_ROLES.recruitment];
+        content = `<@&${DISCORD_ROLES.recruitment}>`;
+        title = "👥 New Recruitment Application";
+        break;
+
+      case "accepted":
+        allowedRoles = [
+          DISCORD_ROLES.discordManager,
+          DISCORD_ROLES.websiteManager,
+        ];
+        content =
+          `<@&${DISCORD_ROLES.discordManager}> ` +
+          `<@&${DISCORD_ROLES.websiteManager}>`;
+        title = "✅ Recruitment Application Approved";
+        break;
+
+      case "rejected":
+        title = "❌ Recruitment Application Rejected";
+        color = 0x808080;
+        break;
+
+      default:
+        throw new Error(`Unknown recruitment event: ${eventType}`);
+    }
+
+    const fields = [
+      {
+        name: "Applicant",
+        value: safeField(app.Full_name || app.full_name || app.fullName),
+      },
+      {
+        name: "Email",
+        value: safeField(app.Email_address || app.email),
+      },
+      {
+        name: "Position Applied For",
+        value: safeField(
+          app.Role_you_want_to_apply_for || app.role_applied_for
+        ),
+      },
+      {
+        name: "Country",
+        value: safeField(app.Country_of_residence || app.country),
+      },
+      {
+        name: "Application ID",
+        value: applicationId,
+      },
+    ];
+
+    const response = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "Alvey Website",
+        content,
+        allowed_mentions: {
+          parse: [],
+          roles: allowedRoles,
+          users: [],
+          replied_user: false,
+        },
+        embeds: [{
+          title,
+          color,
+          fields,
+          footer: { text: "Alvey Website Notifications" },
+          timestamp: new Date().toISOString(),
+        }],
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Discord returned HTTP ${response.status}`);
+    }
+
+    await deliveryRef.update({
+      status: "sent",
+      sentAt: FieldValue.serverTimestamp(),
+      leaseUntil: FieldValue.delete(),
+    });
+
+    logger.info("Recruitment Discord notification sent", {
+      eventType,
+      applicationId,
+    });
+  } catch (error) {
+    await deliveryRef.delete().catch(() => { });
+
+    logger.error("Recruitment Discord notification failed", {
+      eventType,
+      applicationId,
+      message: error.message,
+    });
+
+    throw error;
+  }
+}
+
+exports.onRecruitmentApplicationCreated = onDocumentCreated(
+  {
+    document: "volunteer_applications/{applicationId}",
+    region: "me-central1",
+    secrets: [discordWebhookUrl],
+    retry: true,
+  },
+  async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) return;
+
+    const app = snapshot.data();
+
+    if (
+      app.status !== "pending" ||
+      typeof (app.Full_name || app.full_name || app.fullName) !== "string" ||
+      typeof (app.Email_address || app.email) !== "string"
+    ) {
+      logger.warn("Invalid recruitment application notification data", {
+        applicationId: event.params.applicationId,
+      });
+      return;
+    }
+
+    await sendRecruitmentNotification(
+      event.id,
+      "received",
+      event.params.applicationId,
+      app
+    );
+  }
+);
+
+exports.onRecruitmentApplicationStatusUpdated = onDocumentUpdated(
+  {
+    document: "volunteer_applications/{applicationId}",
+    region: "me-central1",
+    secrets: [discordWebhookUrl],
+    retry: true,
+  },
+  async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+
+    if (before.status === after.status) return;
+
+    let eventType;
+
+    if (after.status === "approved") {
+      eventType = "accepted";
+    } else if (after.status === "rejected") {
+      eventType = "rejected";
+    } else {
+      return;
+    }
+
+    await sendRecruitmentNotification(
+      event.id,
+      eventType,
+      event.params.applicationId,
+      after
+    );
   }
 );

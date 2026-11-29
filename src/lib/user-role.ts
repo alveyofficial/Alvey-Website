@@ -1,6 +1,5 @@
 /**
- * Shared UserRole union type — single source of truth for valid role values.
- * Import this in every file that reads or writes the `role` field on user documents.
+ * Shared UserRole union type.
  */
 
 export type UserRole = "guest" | "student" | "tutor" | "admin" | "staff" | "recruitment";

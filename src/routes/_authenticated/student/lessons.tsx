@@ -73,14 +73,19 @@ function lessonStatusVariant(
 function StudentLessonsPage() {
   const [lessons, setLessons] = useState<unknown[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
+      try {
       const { data } = await firebase.auth.getUser();
       const uid = data.user?.id;
       if (uid) {
         const results = await DataStore.getLessonsForStudent(uid);
         setLessons(results);
+      }
+      } catch (error) {
+        setLoadError(error instanceof Error ? error.message : "Could not load lessons.");
       }
       setLoading(false);
     })();
@@ -122,7 +127,9 @@ function StudentLessonsPage() {
         description="Join your scheduled live sessions or review completed ones."
       />
 
-      {lessons.length === 0 ? (
+      {loadError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">Could not load lessons. Please refresh and try again.</p>}
+
+      {loadError ? null : lessons.length === 0 ? (
         <EmptyState
           icon={BookOpen}
           title="No lessons scheduled"

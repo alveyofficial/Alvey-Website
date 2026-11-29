@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Calendar, CheckCircle2 } from "lucide-react";
 import {
@@ -35,6 +35,19 @@ export function BookingModal({ tutor, open, onOpenChange, track }: BookingModalP
   const [coverNote, setCoverNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<{ ref: string } | null>(null);
+  const [weeklyAvailability, setWeeklyAvailability] = useState<any[]>([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setAvailabilityLoading(true);
+    void DataStore.getTutorAvailability(tutor.authUserId || tutor.id)
+      .then((items) => { if (active) setWeeklyAvailability(items); })
+      .catch(() => { if (active) setWeeklyAvailability([]); })
+      .finally(() => { if (active) setAvailabilityLoading(false); });
+    return () => { active = false; };
+  }, [open, tutor.authUserId, tutor.id]);
 
   // Effat-specific state
   const [selectedCourse, setSelectedCourse] = useState("");
@@ -64,13 +77,21 @@ export function BookingModal({ tutor, open, onOpenChange, track }: BookingModalP
 
     setSubmitting(true);
     try {
+      const mappedTutor = tutor.authUserId
+        ? await DataStore.getTutorByUserId(tutor.authUserId)
+        : null;
+      const mappedTutorAuthUserId = mappedTutor?.authUserId;
+      if (!mappedTutor || mappedTutor.id !== tutor.id || !mappedTutorAuthUserId || mappedTutorAuthUserId !== tutor.authUserId) {
+        throw new Error("This tutor profile is not linked to a verified Firebase account yet. Please choose another tutor or contact support.");
+      }
+
       const userRecord = await DataStore.getUserRecord(user.id);
       const studentName =
         userRecord?.name ?? userRecord?.displayName ?? user.email ?? "Student";
 
       const booking = await DataStore.createBooking({
         tutorId: tutor.id,
-        tutorAuthUserId: tutor.id,
+        tutorAuthUserId: mappedTutorAuthUserId,
         tutorName: tutor.name,
         studentId: user.id,
         studentName,
@@ -83,7 +104,7 @@ export function BookingModal({ tutor, open, onOpenChange, track }: BookingModalP
       setSuccess({ ref: booking.referenceCode });
     } catch (err) {
       console.error("BookingModal: createBooking failed", err);
-      toast.error("Failed to submit booking request. Please try again.");
+      toast.error(err instanceof Error ? err.message : "Failed to submit booking request. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -295,6 +316,17 @@ export function BookingModal({ tutor, open, onOpenChange, track }: BookingModalP
                     required
                   />
                 </div>
+              </div>
+
+              <div className="rounded-lg border bg-muted/20 p-3">
+                <p className="text-sm font-medium">Weekly availability</p>
+                {availabilityLoading ? <p className="mt-1 text-xs text-muted-foreground">Loading available hours…</p>
+                  : weeklyAvailability.length === 0 ? <p className="mt-1 text-xs text-muted-foreground">Contact the tutor to confirm a suitable time.</p>
+                    : <ul className="mt-2 grid grid-cols-1 gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+                      {weeklyAvailability.map((slot) => <li key={slot.id || `${slot.dayOfWeek}-${slot.startTime}`}>
+                        {(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][slot.dayOfWeek] || "Day")}: {slot.startTime}–{slot.endTime} {slot.timezone ? `(${slot.timezone})` : ""}
+                      </li>)}
+                    </ul>}
               </div>
 
               <div className="space-y-1.5">
