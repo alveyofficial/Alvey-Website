@@ -210,7 +210,7 @@ function Index() {
               variants={fadeInUp}
               className="text-xl text-muted-foreground dark:text-slate-300 max-w-xl leading-8"
             >
-              Learning shouldn't feel stressful, We're here to prove that!
+              Learning shouldn't feel stressful. We're here to prove that.
             </motion.p>
 
             <motion.div
@@ -238,7 +238,7 @@ duration-300
               >
                 <Link
                   to="/find-a-tutor"
-                  search={{ level: "", subject: "" }}
+                  search={{ level: "", subject: "", track: "igcse" }}
                 >
                   Find Tutor
                 </Link>
@@ -269,7 +269,7 @@ duration-300
 "
               >
 
-                <Link to="/apply">
+                <Link to="/apply" search={{ track: undefined }}>
 
                   Become Tutor
 
@@ -297,6 +297,46 @@ duration-300
 
         </div>
 
+      </section>
+
+      {/* Effat University Section */}
+      <section className="py-16 px-4">
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-100px" }}
+            variants={fadeInUp}
+            className="rounded-3xl bg-gradient-to-br from-[#164E5E] to-[#3D7F8F] p-10 md:p-14 text-white shadow-xl"
+          >
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-8">
+              <div className="space-y-4 max-w-2xl">
+                <span className="inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-widest">
+                  Now Available
+                </span>
+                <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
+                  Tutoring for Effat University Students
+                </h2>
+                <p className="text-white/80 text-base md:text-lg leading-relaxed">
+                  Get matched with verified tutors who know your exact courses — sessions priced in SAR.
+                </p>
+              </div>
+              <div className="shrink-0">
+                <Button
+                  asChild
+                  className="h-12 px-8 rounded-full bg-white text-[#164E5E] hover:bg-slate-100 font-semibold shadow-lg hover:-translate-y-1 transition-all duration-300"
+                >
+                  <Link
+                    to="/find-a-tutor"
+                    search={{ track: "effat", level: undefined, subject: undefined }}
+                  >
+                    Browse Effat Tutors
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
       </section>
 
       {/* Statistics Section */}
@@ -370,28 +410,51 @@ duration-300
                 whileHover={{ y: -5 }}
                 className="w-full sm:w-[calc(50%-0.5rem)] md:w-[280px] lg:w-[300px] max-w-sm flex"
               >
-                <Link
-                  to="/find-a-tutor"
-                  search={{
-                    level: level.slug,
-                    subject: "",
-                  }}
-                  className="w-full"
-                >
-                  <Card
-                    className="h-full w-full rounded-3xl border border-[#262345] border-b-[3px] border-b-[#D1D5DB] dark:border-b-[#1F2937] bg-white dark:bg-slate-900 shadow-md hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white hover:shadow-2xl hover:-translate-y-2 transition-all duration-300"
+                {level.slug.toLowerCase() === "university" ? (
+                  <Link
+                    to="/find-a-tutor"
+                    search={{ track: "effat", level: undefined, subject: undefined }}
+                    className="w-full"
                   >
-                    <CardContent className="py-8 px-6 flex flex-col items-center text-center">
-                      <h3 className="font-semibold text-lg">
-                        {level.name}
-                      </h3>
+                    <Card
+                      className="h-full w-full rounded-3xl border border-[#262345] border-b-[3px] border-b-[#D1D5DB] dark:border-b-[#1F2937] bg-white dark:bg-slate-900 shadow-md hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white hover:shadow-2xl hover:-translate-y-2 transition-all duration-300"
+                    >
+                      <CardContent className="py-8 px-6 flex flex-col items-center text-center">
+                        <h3 className="font-semibold text-lg">
+                          {level.name}
+                        </h3>
 
-                      <p className="mt-2 text-sm text-gray-600 dark:text-gray-300 transition-colors">
-                        {level.description}
-                      </p>
-                    </CardContent>
-                  </Card>
-                </Link>
+                        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300 transition-colors">
+                          {level.description}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ) : (
+                  <Link
+                    to="/find-a-tutor"
+                    search={{
+                      level: level.slug,
+                      subject: "",
+                      track: "igcse",
+                    }}
+                    className="w-full"
+                  >
+                    <Card
+                      className="h-full w-full rounded-3xl border border-[#262345] border-b-[3px] border-b-[#D1D5DB] dark:border-b-[#1F2937] bg-white dark:bg-slate-900 shadow-md hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white hover:shadow-2xl hover:-translate-y-2 transition-all duration-300"
+                    >
+                      <CardContent className="py-8 px-6 flex flex-col items-center text-center">
+                        <h3 className="font-semibold text-lg">
+                          {level.name}
+                        </h3>
+
+                        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300 transition-colors">
+                          {level.description}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                )}
               </motion.div>
             ))}
         </motion.div>
@@ -696,10 +759,8 @@ duration-300
               <h2 className="text-3xl font-bold tracking-tight text-[#164E5E] dark:text-white sm:text-4xl">
                 Your next step starts with the right tutor.
               </h2>
-
-              <p className="mt-4 max-w-xl text-base leading-7 text-slate-600 dark:text-slate-300">
-                Whether you're looking for academic support or ready to share
-                your expertise, Alvey helps you make the connection.
+              <p className="text-white/80 text-xl mt-6 max-w-2xl mx-auto">
+                Students and parents across the region trust Alvey for structured, stress-free tutoring.
               </p>
             </div>
 
@@ -713,9 +774,43 @@ duration-300
                   to="/find-a-tutor"
                   search={{ level: "", subject: "" }}
                 >
-                  Find a Tutor
-                </Link>
-              </Button>
+                  <Link
+                    to="/find-a-tutor"
+                    search={{ level: "", subject: "", track: "igcse" }}
+                  >
+                    Find Tutor
+                  </Link>
+                </Button>
+
+                <Button
+                  asChild
+                  variant="outline"
+                  className="
+h-14
+px-10
+rounded-full
+border-2
+border-[#164E5E]
+bg-white/80
+backdrop-blur
+text-[#164E5E]
+font-semibold
+shadow-lg
+hover:bg-[#3D7F8F]
+hover:border-[#3D7F8F]
+hover:text-white
+hover:border-[#164E5E]
+hover:-translate-y-1
+transition-all
+duration-300
+"
+                >
+                  <Link to="/apply" search={{ track: undefined }}>
+                    Become Tutor
+                  </Link>
+                </Button>
+
+              </div>
 
               <Button
                 asChild
@@ -823,7 +918,7 @@ duration-300
                     Which subjects and exam boards does Alvey support?
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground leading-7 pb-5">
-                    Alvey currently focuses on IGCSE, AS &amp; A-Level, and selected university-level subjects.
+                    Alvey currently supports IGCSE, AS &amp; A Level, and Checkpoint courses across Cambridge (CIE), Pearson Edexcel, and AQA, as well as university-level courses for Effat University students.
                   </AccordionContent>
                 </AccordionItem>
 
@@ -984,6 +1079,7 @@ duration-300
                   search={{
                     level: "",
                     subject: "",
+                    track: "igcse",
                   }}
                   className="block hover:text-[#3D7F8F] dark:hover:text-[#6FD4D8] transition-colors"
                 >
@@ -992,6 +1088,7 @@ duration-300
 
                 <Link
                   to="/apply"
+                  search={{ track: undefined }}
                   className="block hover:text-[#3D7F8F] dark:hover:text-[#6FD4D8] transition-colors"
                 >
                   Become Tutor
@@ -1070,24 +1167,6 @@ duration-300
                 </a>
 
                 <a
-                  href="https://www.linkedin.com/company/alveyofficial"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block hover:text-[#3D7F8F] dark:hover:text-[#6FD4D8] transition-colors"
-                >
-                  LinkedIn
-                </a>
-
-                <a
-                  href="https://x.com/AlveyOfficialX"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block hover:text-[#3D7F8F] dark:hover:text-[#6FD4D8] transition-colors"
-                >
-                  X (Twitter)
-                </a>
-
-                <a
                   href="https://www.tiktok.com/@alveyofficialtt"
                   target="_blank"
                   rel="noreferrer"
@@ -1097,21 +1176,13 @@ duration-300
                 </a>
 
                 <a
-                  href="https://www.youtube.com/@AlveyOfficial"
+                  href="https://www.linkedin.com/company/alveyofficial"
                   target="_blank"
                   rel="noreferrer"
                   className="block hover:text-[#3D7F8F] dark:hover:text-[#6FD4D8] transition-colors"
                 >
-                  YouTube
+                  LinkedIn
                 </a>
-
-                <span className="block text-gray-400 dark:text-gray-500">
-                  Facebook (coming soon)
-                </span>
-
-                <span className="block text-gray-400 dark:text-gray-500">
-                  Reddit (coming soon)
-                </span>
 
               </div>
 

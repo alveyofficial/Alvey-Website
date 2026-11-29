@@ -18,6 +18,7 @@ import {
   DollarSign,
   Clock,
   FileCheck,
+  ExternalLink,
 } from "lucide-react";
 import { PageHeader, StatusBadge, EmptyState } from "@/components/portal-shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -40,9 +42,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { DataStore } from "@/lib/data-store";
+import { DataStore, normalizeCourseCode } from "@/lib/data-store";
 import type { TutorApplication } from "@/lib/data-store";
-import { firebase, getCurrentUser } from "@/integrations/firebase/client";
+import { firebase, getCurrentUser, db } from "@/integrations/firebase/client";
+import { doc, updateDoc, arrayUnion } from "firebase/firestore";
 
 function getVerifiedApplicantUid(app: Record<string, unknown>): string | null {
   return app.identityVerified === true &&
@@ -554,15 +557,116 @@ function AdminTutorApplications() {
   const [filterStatus, setFilterStatus] = useState("active"); // active = non-archived
   const [reviewing, setReviewing] = useState<TutorApplication | null>(null);
 
+  // Effat tab state
+  const [activeTab, setActiveTab] = useState<"igcse" | "effat">("igcse");
+  const [effatApplications, setEffatApplications] = useState<any[]>([]);
+  const [effatLoading, setEffatLoading] = useState(false);
+  const [effatSearch, setEffatSearch] = useState("");
+  const [approvingEffat, setApprovingEffat] = useState<string | null>(null);
+
   useEffect(() => {
     loadApplications();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "effat" && effatApplications.length === 0) {
+      loadEffatApplications();
+    }
+  }, [activeTab]);
 
   const loadApplications = async () => {
     setLoading(true);
     const data = await DataStore.getTutorApplicationsFromDB();
     setApplications(data);
     setLoading(false);
+  };
+
+  const loadEffatApplications = async () => {
+    setEffatLoading(true);
+    const data = await DataStore.getEffatTutorApplicationsFromDB();
+    setEffatApplications(data);
+    setEffatLoading(false);
+  };
+
+  const handleApproveEffat = async (app: any) => {
+    const id = (app.$id || app.id) as string;
+    if (!id) return;
+    setApprovingEffat(id);
+    try {
+      const name = (app.fullName || app.full_name || "Effat Tutor") as string;
+      const email = (app.email || app.effatEmail || "") as string;
+      const whatsapp = (app.whatsappNumber || app.phone || "") as string;
+      const languages = Array.isArray(app.languages) ? app.languages : (app.languagesSpoken || "Arabic, English").split(",").map((s: string) => s.trim()).filter(Boolean);
+
+      const effatCourses = ((app.courses ?? []) as any[]).map((c: any) => ({
+        courseCode: normalizeCourseCode(c.courseCode ?? ""),
+        courseTitle: c.courseTitle ?? "",
+        college: c.college ?? "",
+      }));
+
+      const existing = await DataStore.findTutorProfileByEmail(email);
+
+      if (existing) {
+        // Merge effat into tracks and append new courses (dedup by code)
+        const existingCodes = new Set((existing.courses ?? []).map((c: any) => c.courseCode));
+        const newCourses = effatCourses.filter((c) => !existingCodes.has(c.courseCode));
+        const profileId = existing.$id ?? existing.id;
+        await updateDoc(doc(db, "tutor_profiles", profileId), {
+          tracks: Array.from(new Set([...(existing.tracks ?? ["igcse"]), "effat"])),
+          effatRateSar: app.sarRate ?? null,
+          groupEffatRateSar: app.groupSarRate ?? null,
+          groups: !!app.openToGroups,
+          courses: [...(existing.courses ?? []), ...newCourses],
+        });
+        toast.success(`Merged "effat" into ${name}'s existing profile.`);
+      } else {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        await DataStore.saveTutor({
+          id: "effat_" + crypto.randomUUID().slice(0, 8),
+          slug,
+          name,
+          email,
+          phone: whatsapp,
+          languages,
+          subjects: [],
+          levels: [],
+          headline: "Effat University Tutor",
+          about: (app.bio ?? app.teachingExperience ?? "") as string,
+          avatar_url: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=164E5E&color=ffffff&size=256`,
+          hourly_rate: 0,
+          rating_avg: 5,
+          rating_count: 0,
+          years_experience: 0,
+          availability: "Contact for availability",
+          is_featured: false,
+          is_verified: true,
+          is_active: true,
+          tracks: ["effat"],
+          effatRateSar: app.sarRate ?? null,
+          groupEffatRateSar: app.groupSarRate ?? null,
+          groups: !!app.openToGroups,
+          courses: effatCourses,
+        });
+        toast.success(`Draft Effat tutor profile created for ${name}.`);
+      }
+
+      await DataStore.updateEffatTutorApplicationStatus(id, "approved");
+      await loadEffatApplications();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to approve application");
+    } finally {
+      setApprovingEffat(null);
+    }
+  };
+
+  const handleRejectEffat = async (id: string, name: string) => {
+    try {
+      await DataStore.updateEffatTutorApplicationStatus(id, "rejected");
+      toast.success(`${name} rejected and archived.`);
+      await loadEffatApplications();
+    } catch {
+      toast.error("Failed to reject application.");
+    }
   };
 
   const handleQuickApprove = async (app: Record<string, unknown>) => {
@@ -777,112 +881,275 @@ function AdminTutorApplications() {
         }
       />
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by name, email, or subject…"
-            className="pl-9"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="flex gap-2">
-          {["active", "all"].map((f) => (
-            <Button
-              key={f}
-              variant={filterStatus === f ? "default" : "outline"}
-              size="sm"
-              onClick={() => setFilterStatus(f)}
-              className="capitalize"
-            >
-              {f === "active" ? "Active" : "All"}
-            </Button>
-          ))}
-        </div>
-      </div>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "igcse" | "effat")} className="mb-6">
+        <TabsList>
+          <TabsTrigger value="igcse">IGCSE / A-Level</TabsTrigger>
+          <TabsTrigger value="effat" className="gap-1.5">
+            Effat University
+            {effatApplications.filter((a) => a.status === "pending").length > 0 && (
+              <Badge className="ml-1 h-5 px-1.5 text-xs bg-[#164E5E] text-white">
+                {effatApplications.filter((a) => a.status === "pending").length}
+              </Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="h-8 w-8 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
-        </div>
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon={FileText}
-          title="No Applications"
-          description="There are no tutor applications to review."
-        />
-      ) : (
-        <div className="space-y-3">
-          {visible.map((app) => {
-            const id = (app.$id || app.id) as string;
-            const name = (app.full_name || app.fullName || "Applicant") as string;
-            const email = (app.email || "") as string;
-            const subjects = Array.isArray(app.subjects)
-              ? (app.subjects as string[]).join(", ")
-              : String(app.subjectName || "");
-            const appliedDate = new Date(
-              (app.$createdAt || app.createdAt || app.created_at || Date.now()) as string,
-            ).toLocaleDateString();
+        {/* ── IGCSE Tab ── */}
+        <TabsContent value="igcse" className="mt-6">
+          {/* Filters */}
+          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name, email, or subject…"
+                className="pl-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-2">
+              {["active", "all"].map((f) => (
+                <Button
+                  key={f}
+                  variant={filterStatus === f ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setFilterStatus(f)}
+                  className="capitalize"
+                >
+                  {f === "active" ? "Active" : "All"}
+                </Button>
+              ))}
+            </div>
+          </div>
 
-            return (
-              <Card key={id}>
-                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-950/30 flex items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-sm shrink-0">
-                      {name
-                        .split(" ")
-                        .map((n) => n[0])
-                        .join("")
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-sm">{name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {email}
-                        {subjects ? ` · ${subjects}` : ""}
-                      </p>
-                      <p className="text-xs text-muted-foreground">Applied {appliedDate}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <StatusBadge status={(app.status || "pending") as string} />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={() => setReviewing(app)}
-                    >
-                      <Eye className="h-4 w-4" /> Review
-                    </Button>
-                    {(app.status === "pending" || app.status === "under_review" || !app.status) && (
-                      <>
-                        <Button
-                          size="sm"
-                          className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
-                          onClick={() => handleQuickApprove(app)}
-                        >
-                          <CheckCircle className="h-4 w-4" /> Accept
+          {loading ? (
+            <div className="flex justify-center py-12">
+              <div className="h-8 w-8 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
+            </div>
+          ) : visible.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title="No Applications"
+              description="There are no tutor applications to review."
+            />
+          ) : (
+            <div className="space-y-3">
+              {visible.map((app) => {
+                const id = (app.$id || app.id) as string;
+                const name = (app.full_name || app.fullName || "Applicant") as string;
+                const email = (app.email || "") as string;
+                const subjects = Array.isArray(app.subjects)
+                  ? (app.subjects as string[]).join(", ")
+                  : String(app.subjectName || "");
+                const appliedDate = new Date(
+                  (app.$createdAt || app.createdAt || app.created_at || Date.now()) as string,
+                ).toLocaleDateString();
+
+                return (
+                  <Card key={id}>
+                    <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-950/30 flex items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-sm shrink-0">
+                          {name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm">{name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {email}{subjects ? ` · ${subjects}` : ""}
+                          </p>
+                          <p className="text-xs text-muted-foreground">Applied {appliedDate}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <StatusBadge status={(app.status || "pending") as string} />
+                        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setReviewing(app)}>
+                          <Eye className="h-4 w-4" /> Review
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-red-600 gap-1.5"
-                          onClick={() => handleQuickReject(id)}
-                        >
-                          <XCircle className="h-4 w-4" /> Reject
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                        {(app.status === "pending" || app.status === "under_review" || !app.status) && (
+                          <>
+                            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 gap-1.5" onClick={() => handleQuickApprove(app)}>
+                              <CheckCircle className="h-4 w-4" /> Accept
+                            </Button>
+                            <Button variant="outline" size="sm" className="text-red-600 gap-1.5" onClick={() => handleQuickReject(id)}>
+                              <XCircle className="h-4 w-4" /> Reject
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ── Effat Tab ── */}
+        <TabsContent value="effat" className="mt-6">
+          <div className="relative mb-6">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name, email, or course…"
+              className="pl-9"
+              value={effatSearch}
+              onChange={(e) => setEffatSearch(e.target.value)}
+            />
+          </div>
+
+          {effatLoading ? (
+            <div className="flex justify-center py-12">
+              <div className="h-8 w-8 rounded-full border-4 border-[#164E5E] border-t-transparent animate-spin" />
+            </div>
+          ) : effatApplications.filter((a) => {
+              if (!effatSearch) return true;
+              const q = effatSearch.toLowerCase();
+              const name = (a.fullName || a.full_name || "").toLowerCase();
+              const email = (a.email || a.effatEmail || "").toLowerCase();
+              const courses = (a.courses ?? []).map((c: any) => `${c.courseCode} ${c.courseTitle}`).join(" ").toLowerCase();
+              return name.includes(q) || email.includes(q) || courses.includes(q);
+            }).length === 0 ? (
+            <EmptyState
+              icon={BookOpen}
+              title="No Effat Applications"
+              description="No Effat University tutor applications yet."
+            />
+          ) : (
+            <div className="space-y-4">
+              {effatApplications
+                .filter((a) => {
+                  if (!effatSearch) return true;
+                  const q = effatSearch.toLowerCase();
+                  const name = (a.fullName || a.full_name || "").toLowerCase();
+                  const email = (a.email || a.effatEmail || "").toLowerCase();
+                  const courses = (a.courses ?? []).map((c: any) => `${c.courseCode} ${c.courseTitle}`).join(" ").toLowerCase();
+                  return name.includes(q) || email.includes(q) || courses.includes(q);
+                })
+                .map((app) => {
+                  const id = (app.$id || app.id) as string;
+                  const name = (app.fullName || app.full_name || "Applicant") as string;
+                  const email = (app.email || app.effatEmail || "") as string;
+                  const appliedDate = new Date(
+                    (app._createdAt || app.$createdAt || app.createdAt || Date.now()) as string,
+                  ).toLocaleDateString();
+                  const isPending = app.status === "pending" || !app.status;
+                  const isApproved = app.status === "approved";
+                  const isApproving = approvingEffat === id;
+
+                  return (
+                    <Card key={id} className="overflow-hidden">
+                      <CardContent className="p-5 space-y-4">
+                        {/* Header row */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-full bg-[#164E5E]/10 dark:bg-[#164E5E]/30 flex items-center justify-center text-[#164E5E] dark:text-[#6FD4D8] font-bold text-sm shrink-0">
+                              {name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <p className="font-semibold text-sm">{name}</p>
+                                <Badge className="bg-[#164E5E] text-white text-xs">Effat</Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground">{email}</p>
+                              {app.whatsappNumber && (
+                                <p className="text-xs text-muted-foreground">WhatsApp: {app.whatsappNumber}</p>
+                              )}
+                              <p className="text-xs text-muted-foreground">Applied {appliedDate}</p>
+                            </div>
+                          </div>
+                          <StatusBadge status={(app.status || "pending") as string} />
+                        </div>
+
+                        {/* Courses */}
+                        {(app.courses ?? []).length > 0 && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Courses</p>
+                            <div className="space-y-2">
+                              {(app.courses as any[]).map((c: any, i: number) => (
+                                <div key={i} className="flex items-start justify-between gap-2 text-sm bg-muted/40 rounded-lg px-3 py-2">
+                                  <div>
+                                    <span className="font-mono font-semibold">{c.courseCode}</span>
+                                    <span className="text-muted-foreground"> — {c.courseTitle}</span>
+                                    <span className="text-xs text-muted-foreground ml-2">({c.college})</span>
+                                    {c.gradeAchieved && <span className="ml-2 font-semibold text-emerald-600">Grade: {c.gradeAchieved}</span>}
+                                    {c.professorName && <span className="text-xs text-muted-foreground ml-2">Prof. {c.professorName}</span>}
+                                  </div>
+                                  {c.proofUrl && (
+                                    <a href={c.proofUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline flex items-center gap-1 shrink-0">
+                                      View Proof <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Rate */}
+                        <div className="flex gap-4 text-sm">
+                          {app.sarRate && (
+                            <span className="text-muted-foreground">Rate: <strong>{app.sarRate} SAR/hr</strong></span>
+                          )}
+                          {app.openToGroups && app.groupSarRate && (
+                            <span className="text-muted-foreground">Group: <strong>{app.groupSarRate} SAR/person</strong></span>
+                          )}
+                          {app.openToGroups && <Badge variant="outline" className="text-xs">Small Group Available</Badge>}
+                        </div>
+
+                        {/* Teaching experience */}
+                        {app.teachingExperience && (
+                          <p className="text-xs text-muted-foreground line-clamp-2">{app.teachingExperience}</p>
+                        )}
+
+                        {/* Actions */}
+                        <div className="flex gap-2 pt-1 flex-wrap">
+                          {isApproved ? (
+                            <Button size="sm" disabled variant="outline" className="gap-1.5 text-emerald-600">
+                              <CheckCircle className="h-4 w-4" /> Approved ✓
+                            </Button>
+                          ) : isPending ? (
+                            <>
+                              <Button
+                                size="sm"
+                                className="bg-[#164E5E] hover:bg-[#3D7F8F] text-white gap-1.5"
+                                onClick={() => handleApproveEffat(app)}
+                                disabled={isApproving}
+                              >
+                                {isApproving ? (
+                                  <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                                ) : (
+                                  <CheckCircle className="h-4 w-4" />
+                                )}
+                                Approve & Create Draft Profile
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-red-600 gap-1.5"
+                                onClick={() => handleRejectEffat(id, name)}
+                                disabled={isApproving}
+                              >
+                                <XCircle className="h-4 w-4" /> Reject
+                              </Button>
+                            </>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-red-600 gap-1.5"
+                              onClick={() => handleRejectEffat(id, name)}
+                            >
+                              <XCircle className="h-4 w-4" /> Reject
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
 
       {reviewing && (
         <ReviewModal

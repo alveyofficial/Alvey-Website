@@ -46,6 +46,7 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminStudentsRouteImport } from './routes/_authenticated/admin/students'
 import { Route as AuthenticatedAdminTutorApplicationsRouteImport } from './routes/_authenticated/admin/tutor-applications'
 import { Route as AuthenticatedAdminTutorApplicationsArchivedRouteImport } from './routes/_authenticated/admin/tutor-applications-archived'
+import { Route as AuthenticatedAdminCourseRequestsRouteImport } from './routes/_authenticated/admin/course-requests'
 import { Route as AuthenticatedAdminTutorsRouteImport } from './routes/_authenticated/admin/tutors'
 import { Route as AuthenticatedRecruitmentIndexRouteImport } from './routes/_authenticated/recruitment/index'
 import { Route as AuthenticatedRecruitmentActivityRouteImport } from './routes/_authenticated/recruitment/activity'
@@ -287,6 +288,13 @@ const AuthenticatedAdminTutorApplicationsArchivedRoute =
   AuthenticatedAdminTutorApplicationsArchivedRouteImport.update({
     id: '/admin/tutor-applications-archived',
     path: '/admin/tutor-applications-archived',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+
+const AuthenticatedAdminCourseRequestsRoute =
+  AuthenticatedAdminCourseRequestsRouteImport.update({
+    id: '/admin/course-requests',
+    path: '/admin/course-requests',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedAdminTutorsRoute =
@@ -591,6 +599,7 @@ export interface FileRoutesByFullPath {
   '/admin/students': typeof AuthenticatedAdminStudentsRoute
   '/admin/tutor-applications': typeof AuthenticatedAdminTutorApplicationsRoute
   '/admin/tutor-applications-archived': typeof AuthenticatedAdminTutorApplicationsArchivedRoute
+  '/admin/course-requests': typeof AuthenticatedAdminCourseRequestsRoute
   '/admin/tutors': typeof AuthenticatedAdminTutorsRoute
   '/recruitment/activity': typeof AuthenticatedRecruitmentActivityRoute
   '/recruitment/applications': typeof AuthenticatedRecruitmentApplicationsRoute
@@ -673,6 +682,7 @@ export interface FileRoutesByTo {
   '/admin/students': typeof AuthenticatedAdminStudentsRoute
   '/admin/tutor-applications': typeof AuthenticatedAdminTutorApplicationsRoute
   '/admin/tutor-applications-archived': typeof AuthenticatedAdminTutorApplicationsArchivedRoute
+  '/admin/course-requests': typeof AuthenticatedAdminCourseRequestsRoute
   '/admin/tutors': typeof AuthenticatedAdminTutorsRoute
   '/recruitment/activity': typeof AuthenticatedRecruitmentActivityRoute
   '/recruitment/applications': typeof AuthenticatedRecruitmentApplicationsRoute
@@ -759,6 +769,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/students': typeof AuthenticatedAdminStudentsRoute
   '/_authenticated/admin/tutor-applications': typeof AuthenticatedAdminTutorApplicationsRoute
   '/_authenticated/admin/tutor-applications-archived': typeof AuthenticatedAdminTutorApplicationsArchivedRoute
+  '/_authenticated/admin/course-requests': typeof AuthenticatedAdminCourseRequestsRoute
   '/_authenticated/admin/tutors': typeof AuthenticatedAdminTutorsRoute
   '/_authenticated/recruitment/activity': typeof AuthenticatedRecruitmentActivityRoute
   '/_authenticated/recruitment/applications': typeof AuthenticatedRecruitmentApplicationsRoute
@@ -844,6 +855,7 @@ export interface FileRouteTypes {
     | '/admin/students'
     | '/admin/tutor-applications'
     | '/admin/tutor-applications-archived'
+    | '/admin/course-requests'
     | '/admin/tutors'
     | '/recruitment/activity'
     | '/recruitment/applications'
@@ -926,6 +938,7 @@ export interface FileRouteTypes {
     | '/admin/students'
     | '/admin/tutor-applications'
     | '/admin/tutor-applications-archived'
+    | '/admin/course-requests'
     | '/admin/tutors'
     | '/recruitment/activity'
     | '/recruitment/applications'
@@ -1011,6 +1024,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/students'
     | '/_authenticated/admin/tutor-applications'
     | '/_authenticated/admin/tutor-applications-archived'
+    | '/_authenticated/admin/course-requests'
     | '/_authenticated/admin/tutors'
     | '/_authenticated/recruitment/activity'
     | '/_authenticated/recruitment/applications'
@@ -1337,6 +1351,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/tutor-applications-archived'
       fullPath: '/admin/tutor-applications-archived'
       preLoaderRoute: typeof AuthenticatedAdminTutorApplicationsArchivedRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin/course-requests': {
+      id: '/_authenticated/admin/course-requests'
+      path: '/admin/course-requests'
+      fullPath: '/admin/course-requests'
+      preLoaderRoute: typeof AuthenticatedAdminCourseRequestsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/admin/tutors': {
@@ -1684,6 +1705,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdminStudentsRoute: typeof AuthenticatedAdminStudentsRoute
   AuthenticatedAdminTutorApplicationsRoute: typeof AuthenticatedAdminTutorApplicationsRoute
   AuthenticatedAdminTutorApplicationsArchivedRoute: typeof AuthenticatedAdminTutorApplicationsArchivedRoute
+  AuthenticatedAdminCourseRequestsRoute: typeof AuthenticatedAdminCourseRequestsRoute
   AuthenticatedAdminTutorsRoute: typeof AuthenticatedAdminTutorsRoute
   AuthenticatedRecruitmentActivityRoute: typeof AuthenticatedRecruitmentActivityRoute
   AuthenticatedRecruitmentApplicationsRoute: typeof AuthenticatedRecruitmentApplicationsRoute
@@ -1747,6 +1769,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedAdminTutorApplicationsRoute,
   AuthenticatedAdminTutorApplicationsArchivedRoute:
     AuthenticatedAdminTutorApplicationsArchivedRoute,
+  AuthenticatedAdminCourseRequestsRoute: AuthenticatedAdminCourseRequestsRoute,
   AuthenticatedAdminTutorsRoute: AuthenticatedAdminTutorsRoute,
   AuthenticatedRecruitmentActivityRoute: AuthenticatedRecruitmentActivityRoute,
   AuthenticatedRecruitmentApplicationsRoute:

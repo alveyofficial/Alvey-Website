@@ -226,7 +226,10 @@ function AdminChats() {
                               <button
                                 key={fid}
                                 type="button"
-                                onClick={() => downloadAttachment(fid, m.fileNames?.[i] || "attachment")}
+                                onClick={async () => {
+                                  const url = await DataStore.getFileDownloadUrl(BUCKET, fid);
+                                  if (url) window.open(url, "_blank", "noopener,noreferrer");
+                                }}
                                 className={`flex items-center gap-1.5 text-xs underline ${
                                   isStudent ? "text-blue-600" : "text-blue-100"
                                 }`}

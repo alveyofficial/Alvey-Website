@@ -30,6 +30,7 @@ import {
   BookMarked,
   Video,
   CreditCard,
+  Inbox,
 } from "lucide-react";
 
 type Role =
@@ -146,6 +147,11 @@ const adminNav: NavItem[] = [
     name: "↳ Archived Tutor Apps",
     href: "/admin/tutor-applications-archived",
     icon: Archive,
+  },
+  {
+    name: "Course Requests",
+    href: "/admin/course-requests",
+    icon: Inbox,
   },
   {
     name: "Recruitment Applications",

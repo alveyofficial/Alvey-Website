@@ -1,14 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import {
-  GraduationCap,
-  Mail,
-  Instagram,
-  Linkedin,
-  Youtube,
-  MessageSquare,
-  Twitter,
-  Facebook,
-} from "lucide-react";
+import { GraduationCap, Mail, Instagram, Linkedin } from "lucide-react";
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -54,8 +45,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-sm leading-relaxed max-w-sm text-slate-400">
-              Connecting ambitious students with certified Ivy League, Oxbridge, and elite level
-              tutors globally. We make elite learning personal, trusted, and digital.
+              Verified tutors who've aced the exact subjects and courses you're taking — backed by supervised sessions and real accountability.
             </p>
 
             {/* Socials */}
@@ -70,6 +60,22 @@ export function Footer() {
                 <Instagram className="h-4 w-4" />
               </a>
               <a
+                href="https://www.tiktok.com/@alveyofficialtt"
+                target="_blank"
+                rel="noreferrer"
+                className="bg-slate-800 hover:bg-blue-600 hover:text-white p-2 rounded-lg transition-all text-slate-400"
+                aria-label="TikTok"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="h-4 w-4 inline-block"
+                >
+                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.84a8.17 8.17 0 0 0 4.78 1.52V6.9a4.85 4.85 0 0 1-1.01-.21z" />
+                </svg>
+              </a>
+              <a
                 href="https://www.linkedin.com/company/alveyofficial"
                 target="_blank"
                 rel="noreferrer"
@@ -78,39 +84,6 @@ export function Footer() {
               >
                 <Linkedin className="h-4 w-4" />
               </a>
-              <a
-                href="https://x.com/AlveyOfficialX"
-                target="_blank"
-                rel="noreferrer"
-                className="bg-slate-800 hover:bg-blue-600 hover:text-white p-2 rounded-lg transition-all text-slate-400"
-                aria-label="Twitter"
-              >
-                <Twitter className="h-4 w-4" />
-              </a>
-              <a
-                href="https://www.tiktok.com/@alveyofficialtt"
-                target="_blank"
-                rel="noreferrer"
-                className="bg-slate-800 hover:bg-blue-600 hover:text-white p-2 rounded-lg transition-all text-slate-400"
-                aria-label="TikTok"
-              >
-                <MessageSquare className="h-4 w-4" />
-              </a>
-              <a
-                href="https://www.youtube.com/@AlveyOfficial"
-                target="_blank"
-                rel="noreferrer"
-                className="bg-slate-800 hover:bg-blue-600 hover:text-white p-2 rounded-lg transition-all text-slate-400"
-                aria-label="YouTube"
-              >
-                <Youtube className="h-4 w-4" />
-              </a>
-              <span
-                className="bg-slate-800 p-2 rounded-lg transition-all text-slate-500 cursor-not-allowed"
-                aria-label="Facebook coming soon"
-              >
-                <Facebook className="h-4 w-4" />
-              </span>
             </div>
           </div>
 

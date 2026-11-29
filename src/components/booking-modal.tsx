@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { DataStore, Tutor } from "@/lib/data-store";
 import { getCurrentUser } from "@/integrations/firebase/client";
@@ -20,10 +21,14 @@ interface BookingModalProps {
   tutor: Tutor;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  track?: "igcse" | "effat";
 }
 
-export function BookingModal({ tutor, open, onOpenChange }: BookingModalProps) {
+export function BookingModal({ tutor, open, onOpenChange, track }: BookingModalProps) {
   const navigate = useNavigate();
+
+  const isEffat =
+    track === "effat" || (tutor.tracks ?? ["igcse"]).includes("effat");
 
   const [preferredDate, setPreferredDate] = useState("");
   const [preferredTime, setPreferredTime] = useState("");
@@ -44,10 +49,24 @@ export function BookingModal({ tutor, open, onOpenChange }: BookingModalProps) {
     return () => { active = false; };
   }, [open, tutor.authUserId, tutor.id]);
 
+  // Effat-specific state
+  const [selectedCourse, setSelectedCourse] = useState("");
+  const [sessionFormat, setSessionFormat] = useState<"one_on_one" | "group">("one_on_one");
+
   const today = new Date().toISOString().split("T")[0];
+
+  const effatRate =
+    sessionFormat === "group"
+      ? (tutor.groupEffatRateSar ?? tutor.effatRateSar ?? 0)
+      : (tutor.effatRateSar ?? 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isEffat && !selectedCourse) {
+      toast.error("Please select a course.");
+      return;
+    }
 
     const user = await getCurrentUser();
     if (!user) {
@@ -79,6 +98,7 @@ export function BookingModal({ tutor, open, onOpenChange }: BookingModalProps) {
         preferredDate,
         preferredTime,
         coverNote,
+        ...(isEffat ? { courseCode: selectedCourse, sessionFormat } : {}),
       });
 
       setSuccess({ ref: booking.referenceCode });
@@ -91,12 +111,13 @@ export function BookingModal({ tutor, open, onOpenChange }: BookingModalProps) {
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
-    // Reset form when closing
     if (!nextOpen) {
       setPreferredDate("");
       setPreferredTime("");
       setCoverNote("");
       setSuccess(null);
+      setSelectedCourse("");
+      setSessionFormat("one_on_one");
     }
     onOpenChange(nextOpen);
   };
@@ -129,8 +150,140 @@ export function BookingModal({ tutor, open, onOpenChange }: BookingModalProps) {
               Done
             </Button>
           </div>
+        ) : isEffat ? (
+          /* ── Effat booking form ── */
+          <form onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-lg font-bold">
+                <Calendar className="h-5 w-5 text-[#3D7F8F]" />
+                Book a Session with {tutor.name.split(" ")[0]}
+              </DialogTitle>
+            </DialogHeader>
+
+            <div className="mt-5 space-y-4">
+              {/* Course selection */}
+              <div className="space-y-1.5">
+                <Label htmlFor="bm-course">
+                  Which course do you need help with?{" "}
+                  <span className="text-destructive">*</span>
+                </Label>
+                <Select value={selectedCourse} onValueChange={setSelectedCourse} required>
+                  <SelectTrigger id="bm-course">
+                    <SelectValue placeholder="Select a course..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(tutor.courses ?? []).map((c) => (
+                      <SelectItem key={c.courseCode} value={c.courseCode}>
+                        {c.courseCode} — {c.courseTitle}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Session type toggle — only when tutor offers groups */}
+              {tutor.groups && (
+                <div className="space-y-1.5">
+                  <Label>Session Type</Label>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant={sessionFormat === "one_on_one" ? "default" : "outline"}
+                      className={`flex-1 rounded-xl ${sessionFormat === "one_on_one" ? "bg-[#164E5E] text-white hover:bg-[#3D7F8F]" : ""}`}
+                      onClick={() => setSessionFormat("one_on_one")}
+                    >
+                      1-on-1
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={sessionFormat === "group" ? "default" : "outline"}
+                      className={`flex-1 rounded-xl ${sessionFormat === "group" ? "bg-[#164E5E] text-white hover:bg-[#3D7F8F]" : ""}`}
+                      onClick={() => setSessionFormat("group")}
+                    >
+                      Small Group (2–3)
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Date & time */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="bm-date">Preferred Date</Label>
+                  <Input
+                    id="bm-date"
+                    type="date"
+                    min={today}
+                    value={preferredDate}
+                    onChange={(e) => setPreferredDate(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="bm-time">Preferred Time</Label>
+                  <Input
+                    id="bm-time"
+                    type="time"
+                    value={preferredTime}
+                    onChange={(e) => setPreferredTime(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Cover note */}
+              <div className="space-y-1.5">
+                <Label htmlFor="bm-note">What do you want to cover?</Label>
+                <Textarea
+                  id="bm-note"
+                  rows={3}
+                  placeholder="Topics, upcoming exam, specific concepts..."
+                  value={coverNote}
+                  onChange={(e) => setCoverNote(e.target.value)}
+                />
+              </div>
+
+              {/* Pricing breakdown */}
+              <div className="bg-muted/50 rounded-xl p-4 text-sm space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Session rate</span>
+                  <span className="font-semibold">{effatRate} SAR/hr</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Platform booking fee</span>
+                  <span className="font-semibold">5 SAR</span>
+                </div>
+                <div className="border-t pt-1 mt-1 flex justify-between font-bold">
+                  <span>Total per session</span>
+                  <span>{effatRate + 5} SAR</span>
+                </div>
+                <p className="text-xs text-muted-foreground pt-1">
+                  The 5 SAR booking fee goes to Alvey and does not affect the tutor's payout.
+                </p>
+              </div>
+            </div>
+
+            <DialogFooter className="mt-6">
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-xl"
+                onClick={() => handleOpenChange(false)}
+                disabled={submitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="rounded-xl bg-[#164E5E] hover:bg-[#3D7F8F] text-white"
+                disabled={submitting || !preferredDate || !preferredTime || !selectedCourse}
+              >
+                {submitting ? "Submitting…" : "Request Booking"}
+              </Button>
+            </DialogFooter>
+          </form>
         ) : (
-          /* ── Booking form ── */
+          /* ── Standard IGCSE booking form (unchanged) ── */
           <form onSubmit={handleSubmit}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-lg font-bold">

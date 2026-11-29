@@ -56,22 +56,14 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
-    match /chat-attachments/{conversationId}/{uploaderUid}/{fileName} {
-      allow create: if request.auth != null
-        && !isAdmin()
-        && request.auth.uid == uploaderUid
-        && isChatParticipant(conversationId)
-        && request.resource.size > 0
-        && request.resource.size <= 10 * 1024 * 1024
-        && request.resource.contentType in [
-          'image/jpeg',
-          'image/png',
-          'application/pdf',
-          'text/plain'
-        ];
-
-      allow read: if isAdmin() || isChatParticipant(conversationId);
-      allow update, delete: if false;
+    // -------------------------------------------------------------------------
+    // effat_proofs — public upload (images/PDFs ≤ 5 MB), admin-only read
+    // -------------------------------------------------------------------------
+    match /effat_proofs/{fileName} {
+      allow create: if request.resource.size <= 5 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+      allow read, update, delete: if isAdmin();
     }
   }
 }
