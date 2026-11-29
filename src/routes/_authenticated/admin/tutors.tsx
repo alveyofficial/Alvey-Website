@@ -10,6 +10,7 @@ import {
   Save,
   AlertTriangle,
   Loader2,
+  X,
 } from "lucide-react";
 
 import { PageHeader, EmptyState } from "@/components/portal-shared";
@@ -46,7 +47,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 
 import { toast } from "sonner";
-import { DataStore, Tutor } from "@/lib/data-store";
+import { DataStore, Tutor, normalizeCourseCode } from "@/lib/data-store";
 import { firebase, getCurrentUser } from "@/integrations/firebase/client";
 
 export const Route = createFileRoute("/_authenticated/admin/tutors")({
@@ -1087,6 +1088,37 @@ function ManageTutorModal({
   const [featured, setFeatured] =
     useState(tutor.is_featured ?? false);
 
+  // EFFAT
+  const [tracks, setTracks] = useState<string[]>(tutor.tracks ?? ["igcse"]);
+  const [effatRateSar, setEffatRateSar] = useState(String(tutor.effatRateSar ?? ""));
+  const [groupEffatRateSar, setGroupEffatRateSar] = useState(String(tutor.groupEffatRateSar ?? ""));
+  const [groups, setGroups] = useState(tutor.groups ?? false);
+  const [courses, setCourses] = useState<{ courseCode: string; courseTitle: string; college: string }[]>(
+    tutor.courses ?? []
+  );
+
+  const isEffatTrack = tracks.includes("effat");
+
+  const toggleTrack = (track: string) => {
+    setTracks((prev) =>
+      prev.includes(track) ? prev.filter((t) => t !== track) : [...prev, track]
+    );
+  };
+
+  const addCourse = () => {
+    if (courses.length < 20) {
+      setCourses((prev) => [...prev, { courseCode: "", courseTitle: "", college: "" }]);
+    }
+  };
+
+  const removeCourse = (idx: number) => {
+    setCourses((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const updateCourse = (idx: number, field: "courseCode" | "courseTitle" | "college", value: string) => {
+    setCourses((prev) => prev.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
+  };
+
   const handleSave = async () => {
     setSaving(true);
 
@@ -1189,6 +1221,18 @@ function ManageTutorModal({
 
         is_featured:
           featured,
+
+        // EFFAT
+        tracks,
+        effatRateSar: effatRateSar ? parseFloat(effatRateSar) : null,
+        groupEffatRateSar: groupEffatRateSar ? parseFloat(groupEffatRateSar) : null,
+        groups,
+        courses: courses
+          .filter((c) => c.courseCode && c.courseTitle)
+          .map((c) => ({
+            ...c,
+            courseCode: normalizeCourseCode(c.courseCode),
+          })),
       });
       toast.success("Tutor profile updated successfully.");
 
@@ -1515,6 +1559,117 @@ function ManageTutorModal({
                   ))}
                 </RadioGroup>
               </Field>
+
+              {/* ── Tracks & Effat Settings ── */}
+              <div className="border rounded-2xl p-5 space-y-5 bg-muted/20">
+                <h3 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">Tracks & Effat Settings</h3>
+
+                <div className="flex gap-6">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <Checkbox
+                      checked={tracks.includes("igcse")}
+                      onCheckedChange={() => toggleTrack("igcse")}
+                    />
+                    <span className="text-sm font-medium">IGCSE / A-Level</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <Checkbox
+                      checked={tracks.includes("effat")}
+                      onCheckedChange={() => toggleTrack("effat")}
+                    />
+                    <span className="text-sm font-medium">Effat University</span>
+                  </label>
+                </div>
+
+                {isEffatTrack && (
+                  <div className="space-y-5 pt-2">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label="Effat Hourly Rate (SAR)">
+                        <Input
+                          type="number"
+                          min="0"
+                          placeholder="e.g. 60"
+                          value={effatRateSar}
+                          onChange={(e) => setEffatRateSar(e.target.value)}
+                        />
+                      </Field>
+                    </div>
+
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <Checkbox
+                        checked={groups}
+                        onCheckedChange={(c) => setGroups(c === true)}
+                      />
+                      <span className="text-sm font-medium">Offers Small Group Sessions (2–3 students)</span>
+                    </label>
+
+                    {groups && (
+                      <Field label="Group Rate per person (SAR)">
+                        <Input
+                          type="number"
+                          min="0"
+                          placeholder="e.g. 40"
+                          value={groupEffatRateSar}
+                          onChange={(e) => setGroupEffatRateSar(e.target.value)}
+                        />
+                      </Field>
+                    )}
+
+                    {/* Courses list editor */}
+                    <div className="space-y-3">
+                      <p className="text-sm font-medium">Effat Courses</p>
+                      {courses.map((course, idx) => (
+                        <div key={idx} className="flex gap-2 items-start">
+                          <div className="grid gap-2 sm:grid-cols-3 flex-1">
+                            <Input
+                              placeholder="Course Code"
+                              value={course.courseCode}
+                              onChange={(e) => updateCourse(idx, "courseCode", e.target.value)}
+                              onBlur={(e) => updateCourse(idx, "courseCode", normalizeCourseCode(e.target.value))}
+                            />
+                            <Input
+                              placeholder="Course Title"
+                              value={course.courseTitle}
+                              onChange={(e) => updateCourse(idx, "courseTitle", e.target.value)}
+                            />
+                            <Select
+                              value={course.college}
+                              onValueChange={(v) => updateCourse(idx, "college", v)}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="College" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {[
+                                  "College of Business",
+                                  "College of Engineering",
+                                  "College of Architecture & Design",
+                                  "College of Humanities & Social Sciences",
+                                  "General / University Core Courses",
+                                ].map((c) => (
+                                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeCourse(idx)}
+                            className="text-muted-foreground hover:text-destructive transition-colors mt-2"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                      {courses.length < 20 && (
+                        <Button type="button" variant="outline" size="sm" onClick={addCourse} className="gap-1.5">
+                          <Plus className="h-4 w-4" /> Add Course
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </TabsContent>
 
             {/* PRICING */}
@@ -2340,13 +2495,17 @@ function AdminTutors() {
                           </div>
 
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="truncate text-sm font-semibold">
                                 {tutor.name}
                               </p>
 
                               {tutor.is_verified && (
                                 <CheckCircle className="h-4 w-4 shrink-0 text-primary" />
+                              )}
+
+                              {(tutor.tracks ?? ["igcse"]).includes("effat") && (
+                                <Badge className="bg-[#164E5E] text-white text-xs h-5 px-1.5">Effat</Badge>
                               )}
                             </div>
 

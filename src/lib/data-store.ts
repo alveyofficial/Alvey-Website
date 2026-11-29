@@ -4350,6 +4350,8 @@ export const DataStore = {
     preferredDate: string;
     preferredTime: string;
     coverNote: string;
+    courseCode?: string;
+    sessionFormat?: "one_on_one" | "group";
   }): Promise<Booking> => {
     const referenceCode = generateBookingRef();
     const now = new Date().toISOString();
@@ -4363,6 +4365,8 @@ export const DataStore = {
       preferredDate: params.preferredDate,
       preferredTime: params.preferredTime,
       coverNote: params.coverNote,
+      courseCode: params.courseCode ?? null,
+      sessionFormat: params.sessionFormat ?? null,
       status: 'pending_tutor' as BookingStatus,
       referenceCode,
       receiptUrl: null,
@@ -4848,6 +4852,25 @@ export const DataStore = {
       courseCode: normalizeCourseCode(payload.courseCode),
       createdAt: new Date().toISOString(),
     });
+  },
+
+  findTutorProfileByEmail: async (email: string): Promise<any | null> => {
+    if (!email) return null;
+    try {
+      const byContact = await listDocuments(COLLECTIONS.TUTOR_PROFILES, [
+        Query.equal('contactEmail', email),
+        Query.limit(1),
+      ]);
+      if (byContact.length > 0) return byContact[0];
+    } catch { }
+    try {
+      const byEmail = await listDocuments(COLLECTIONS.TUTOR_PROFILES, [
+        Query.equal('email', email),
+        Query.limit(1),
+      ]);
+      if (byEmail.length > 0) return byEmail[0];
+    } catch { }
+    return null;
   },
 
   getEffatTutorApplicationsFromDB: async (): Promise<any[]> => {
