@@ -772,15 +772,11 @@ duration-300
               >
                 <Link
                   to="/find-a-tutor"
-                  search={{ level: "", subject: "" }}
+                  search={{ level: "", subject: "", track: "igcse" }}
                 >
-                  <Link
-                    to="/find-a-tutor"
-                    search={{ level: "", subject: "", track: "igcse" }}
-                  >
-                    Find Tutor
-                  </Link>
-                </Button>
+                  Find Tutor
+                </Link>
+              </Button>
 
                 <Button
                   asChild
