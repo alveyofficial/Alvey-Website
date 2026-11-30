@@ -30,16 +30,6 @@ export const Route = createFileRoute("/_public/")({
 
 const FALLBACK_LEVELS = [
   {
-    name: "Primary",
-    description: "Primary school level subjects. (Kindergarten to grade 5-6)",
-    slug: "primary",
-  },
-  {
-    name: "Lower Secondary",
-    description: "Checkpoints (Grades 6-8)",
-    slug: "middle school",
-  },
-  {
     name: "IGCSE/GCSE",
     description: "High-school (Grades 9 & 10)",
     slug: "high school",
@@ -50,24 +40,9 @@ const FALLBACK_LEVELS = [
     slug: "College",
   },
   {
-    name: "Test Prep",
-    description: "SAT/ACT/IELTS/TOEFL etc",
-    slug: "Test Prep",
-  },
-  {
     name: "University",
-    description: "Bachelor's/Master's/PhD",
+    description: "Effat University courses",
     slug: "university",
-  },
-  {
-    name: "Professional Certificates",
-    description: "ACCA/CFA/PMP/AWS etc",
-    slug: "professional",
-  },
-  {
-    name: "Languages",
-    description: "Languages",
-    slug: "Languages",
   },
 ];
 type Level = {
@@ -300,13 +275,23 @@ duration-300
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-8">
               <div className="space-y-4 max-w-2xl">
                 <span className="inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-widest">
-                  Now Available
+                  We now have...
                 </span>
                 <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
                   Tutoring for Effat University Students
                 </h2>
                 <p className="text-white/80 text-base md:text-lg leading-relaxed">
-                  Get matched with verified tutors who know your exact courses — sessions priced in SAR.
+                  Hire a tutor now and make that difficult course super easy!
+                </p>
+                <p className="text-white/60 text-sm">
+                  Think you can tutor Effat students?{" "}
+                  <Link
+                    to="/apply"
+                    search={{ track: "effat" }}
+                    className="underline hover:text-white transition-colors"
+                  >
+                    Apply here
+                  </Link>
                 </p>
               </div>
               <div className="shrink-0">

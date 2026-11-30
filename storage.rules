@@ -57,10 +57,11 @@ service firebase.storage {
     }
 
     // -------------------------------------------------------------------------
-    // effat_proofs — public upload (images/PDFs ≤ 5 MB), admin-only read
+    // effat_proofs — authenticated upload (images/PDFs ≤ 5 MB), admin-only read
     // -------------------------------------------------------------------------
     match /effat_proofs/{fileName} {
-      allow create: if request.resource.size <= 5 * 1024 * 1024
+      allow create: if request.auth != null
+        && request.resource.size <= 5 * 1024 * 1024
         && (request.resource.contentType.matches('image/.*')
             || request.resource.contentType == 'application/pdf');
       allow read, update, delete: if isAdmin();

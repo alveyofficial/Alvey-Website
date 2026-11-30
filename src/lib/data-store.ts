@@ -586,18 +586,17 @@ async function listDocuments(collectionId: string, queries: string[] = []): Prom
         const token = await user.getIdTokenResult(false);
         adminClaim = token.claims.admin === true;
       } catch (tokenError) {
-        console.error("Auth claim diagnostic failed:", tokenError);
+        console.debug("Auth claim diagnostic failed:", tokenError);
       }
     }
 
-    console.error("[DataStore] Firestore read diagnostic:", {
+    console.debug("[DataStore] Firestore read diagnostic:", {
       collection: collectionId,
       projectId: db.app.options.projectId,
       signedIn: !!user,
       adminClaim,
       errorCode: (error as { code?: string })?.code,
       errorMessage: (error as Error)?.message,
-      fullError: error,
     });
 
     return [];

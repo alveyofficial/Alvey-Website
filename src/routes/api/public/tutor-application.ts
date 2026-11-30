@@ -93,25 +93,43 @@ export const Route = createFileRoute("/api/public/tutor-application")({
             return json({ error: "Full name and email are required." }, 400);
           }
 
+          if (submitted.track === "effat" && !applicant) {
+            return json({ error: "Sign in to submit an Effat tutor application." }, 401);
+          }
+
+          if (submitted.track === "effat") {
+            if (typeof submitted.effatEmail !== "string" || !submitted.effatEmail.trim()) {
+              return json({ error: "Effat University email is required." }, 400);
+            }
+            if (!Array.isArray(submitted.courses) || submitted.courses.length === 0) {
+              return json({ error: "At least one course is required." }, 400);
+            }
+          }
+
           const { adminDb } = await import("@/lib/firebase-admin");
-          const ref = adminDb.collection("tutor_applications").doc();
+          const isEffat = submitted.track === "effat";
+          const collectionName = isEffat ? "effat_tutor_applications" : "tutor_applications";
+          const ref = adminDb.collection(collectionName).doc();
           const now = new Date().toISOString();
           const record: Record<string, unknown> = {
             ...submitted,
             applicantUserId: applicant?.uid ?? null,
-            identityVerified: Boolean(applicant),
             status: "pending",
-            isDeleted: false,
+            _createdAt: now,
             createdAt: now,
             updatedAt: now,
-            _createdAt: now,
           };
 
+          // IGCSE track: add identity linking fields (not needed for Effat which always requires auth)
           let linkToken: string | undefined;
-          if (!applicant) {
-            linkToken = randomBytes(32).toString("base64url");
-            record.identityLinkTokenHash = hashLinkToken(linkToken);
-            record.identityLinkExpiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+          if (!isEffat) {
+            record.identityVerified = Boolean(applicant);
+            record.isDeleted = false;
+            if (!applicant) {
+              linkToken = randomBytes(32).toString("base64url");
+              record.identityLinkTokenHash = hashLinkToken(linkToken);
+              record.identityLinkExpiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+            }
           }
 
           await ref.create(record);

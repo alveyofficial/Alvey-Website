@@ -797,13 +797,9 @@ function EffatForm({
     setLoading(true);
     try {
       const languages = languagesSpoken.split(",").map((l) => l.trim()).filter(Boolean);
-      const currentUser = await getCurrentUser();
 
       const payload = {
         track: "effat",
-        status: "pending",
-        _createdAt: new Date().toISOString(),
-        applicantUserId: currentUser?.id ?? null,
         email,
         fullName,
         dateOfBirth,
@@ -826,9 +822,22 @@ function EffatForm({
         agreedToTerms,
       };
 
-      const { doc: _doc, setDoc: _setDoc } = await import("firebase/firestore");
-      const { db: _db } = await import("@/integrations/firebase/client");
-      await _setDoc(_doc(_db, "effat_tutor_applications", crypto.randomUUID()), payload);
+      // Submit via server API endpoint (admin SDK writes to effat_tutor_applications)
+      const { getIdToken } = await import("firebase/auth");
+      const { auth: _auth } = await import("@/integrations/firebase/client");
+      const idToken = await getIdToken(_auth.currentUser!);
+      const res = await fetch("/api/public/tutor-application", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ action: "submit", application: payload }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to submit application");
+      }
 
       onSuccess();
       window.scrollTo({ top: 0, behavior: "smooth" });
