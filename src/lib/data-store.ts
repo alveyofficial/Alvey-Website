@@ -583,7 +583,7 @@ async function listDocuments(collectionId: string, queries: string[] = []): Prom
 
     if (user) {
       try {
-        const token = await user.getIdTokenResult(true);
+        const token = await user.getIdTokenResult(false);
         adminClaim = token.claims.admin === true;
       } catch (tokenError) {
         console.error("Auth claim diagnostic failed:", tokenError);
