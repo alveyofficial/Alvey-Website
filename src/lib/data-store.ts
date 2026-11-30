@@ -563,6 +563,21 @@ async function listDocuments(collectionId: string, queries: string[] = []): Prom
       ...d.data(),
     }));
   } catch (error) {
+    const code = (error as { code?: string })?.code ?? "";
+    const isPermissionDenied =
+      typeof code === "string" && code.includes("permission-denied");
+
+    // Expected for signed-out visitors on collections restricted by rules —
+    // not an actionable error, so don't spam the console or force a token
+    // refresh (which adds latency) for it.
+    if (isPermissionDenied) {
+      console.debug("[DataStore] Firestore read skipped (permission-denied):", {
+        collection: collectionId,
+        signedIn: !!auth.currentUser,
+      });
+      return [];
+    }
+
     const user = auth.currentUser;
     let adminClaim: boolean | null = null;
 
@@ -3372,6 +3387,35 @@ export const DataStore = {
     await upsertDocument(COLLECTIONS.LESSONS, id, { status });
   },
 
+  rescheduleLesson: async (id: string, startsAt: string, endsAt: string): Promise<void> => {
+    await upsertDocument(COLLECTIONS.LESSONS, id, {
+      startsAt,
+      endsAt,
+      updatedAt: new Date().toISOString(),
+    });
+
+    // Notify participants about the reschedule.
+    try {
+      const lesson = await getDocument(COLLECTIONS.LESSONS, id);
+      if (lesson) {
+        const participants: string[] = [];
+        if (lesson.tutorId) participants.push(lesson.tutorId);
+        if (lesson.studentId) participants.push(lesson.studentId);
+        for (const uid of participants) {
+          await DataStore.createNotification({
+            user_id: uid,
+            type: "lesson_rescheduled",
+            title: "Lesson rescheduled",
+            body: `Your lesson on ${new Date(startsAt).toLocaleString()} has been rescheduled. Please check your schedule.`,
+            link: "/schedule",
+          });
+        }
+      }
+    } catch (notifyErr) {
+      console.warn("Failed to send reschedule notifications:", notifyErr);
+    }
+  },
+
   cancelLesson: async (id: string): Promise<void> => {
     await upsertDocument(COLLECTIONS.LESSONS, id, { status: "cancelled" });
   },
@@ -5165,7 +5209,9 @@ export const DataStore = {
     examDate?: string;
     track: 'igcse' | 'effat';
   }): Promise<void> => {
-    await createDocument(COLLECTIONS.COURSE_REQUESTS, {
+    const { addDoc, collection, serverTimestamp } = await import("firebase/firestore");
+    const { db } = await import("@/integrations/firebase/client");
+    await addDoc(collection(db, "course_requests"), {
       ...payload,
       courseCode: normalizeCourseCode(payload.courseCode),
       createdAt: new Date().toISOString(),

@@ -1,5 +1,5 @@
-import { createFileRoute, useSearch, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { createFileRoute, useSearch, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +18,7 @@ import { Loader2, X, Plus, ArrowLeft, CheckCircle2, GraduationCap, BookOpen } fr
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { seoMeta, seoLinks } from "@/lib/seo";
-import { DataStore, normalizeCourseCode } from "@/lib/data-store";
+import { normalizeCourseCode } from "@/lib/data-store";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 
 export const Route = createFileRoute("/_public/apply")({
@@ -78,6 +78,16 @@ const GRADES = ["A+", "A", "B+", "B", "B-", "C+", "C"];
 // ── Main component ────────────────────────────────────────────────────────────
 function Apply() {
   const searchParams = useSearch({ from: "/_public/apply" });
+  const navigate = useNavigate();
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    getCurrentUser().then((user) => {
+      setIsLoggedIn(!!user);
+      setAuthChecked(true);
+    });
+  }, []);
 
   const [view, setView] = useState<View>(() => {
     if (searchParams.track === "effat") return "effat";
@@ -87,6 +97,75 @@ function Apply() {
 
   const [igcseSuccess, setIgcseSuccess] = useState(false);
   const [effatSuccess, setEffatSuccess] = useState(false);
+
+  // ── Shared personal fields (survive back/forth between tracks) ──────────────
+  const [sharedEmail, setSharedEmail] = useState("");
+  const [sharedFullName, setSharedFullName] = useState("");
+  const [sharedDateOfBirth, setSharedDateOfBirth] = useState("");
+  const [sharedLanguagesSpoken, setSharedLanguagesSpoken] = useState("");
+  const [sharedTeachingExperience, setSharedTeachingExperience] = useState("");
+  const [sharedBio, setSharedBio] = useState("");
+  const [sharedAgreedToTerms, setSharedAgreedToTerms] = useState(false);
+
+  // ── IGCSE-specific fields ───────────────────────────────────────────────────
+  const [igcsePhoneNumber, setIgcsePhoneNumber] = useState("");
+  const [igcseDiscordUsername, setIgcseDiscordUsername] = useState("");
+  const [igcseHighestQualification, setIgcseHighestQualification] = useState("");
+  const [igcseHighestQualificationLink, setIgcseHighestQualificationLink] = useState("");
+  const [igcseCountryOfResidence, setIgcseCountryOfResidence] = useState("");
+  const [igcseSubjectName, setIgcseSubjectName] = useState("");
+  const [igcseSubjectCode, setIgcseSubjectCode] = useState("");
+  const [igcseExamBoard, setIgcseExamBoard] = useState("");
+  const [igcseTeachingLevel, setIgcseTeachingLevel] = useState("");
+  const [igcseExamResultSummary, setIgcseExamResultSummary] = useState("");
+  const [igcseResultDocumentLink, setIgcseResultDocumentLink] = useState("");
+  const [igcseTeachingFormat, setIgcseTeachingFormat] = useState("online");
+  const [igcseOneOnOneRateUsd, setIgcseOneOnOneRateUsd] = useState("0");
+  const [igcseGroupRateUsd, setIgcseGroupRateUsd] = useState("0");
+  const [igcseMaxGroupStudents, setIgcseMaxGroupStudents] = useState("0");
+  const [igcseWeeklyClassesPerStudent, setIgcseWeeklyClassesPerStudent] = useState("0");
+  const [igcseClassDurationMinutes, setIgcseClassDurationMinutes] = useState("60");
+  const [igcseTestimonial, setIgcseTestimonial] = useState("");
+  const [igcseVideoLink, setIgcseVideoLink] = useState("");
+
+  // ── Effat-specific fields ───────────────────────────────────────────────────
+  const [effatWhatsappNumber, setEffatWhatsappNumber] = useState("");
+  const [effatEmail, setEffatEmail] = useState("");
+  const [effatEmailError, setEffatEmailError] = useState("");
+  const [effatCourses, setEffatCourses] = useState<CourseBlock[]>([emptyBlock()]);
+  const [effatSarRate, setEffatSarRate] = useState("");
+  const [effatOpenToGroups, setEffatOpenToGroups] = useState(false);
+  const [effatGroupSarRate, setEffatGroupSarRate] = useState("");
+
+  if (!authChecked) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-32 text-center">
+        <div className="mx-auto h-10 w-10 rounded-full border-4 border-[#164E5E]/20 border-t-[#164E5E] animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-32 text-center space-y-6">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="h-16 w-16 rounded-full bg-[#164E5E]/10 flex items-center justify-center mx-auto mb-6">
+            <GraduationCap className="h-8 w-8 text-[#164E5E]" />
+          </div>
+          <h1 className="text-3xl font-extrabold mb-3 tracking-tight">Sign in to apply</h1>
+          <p className="text-muted-foreground mb-8">
+            You need to be signed in to submit a tutor application.
+          </p>
+          <Button
+            className="h-12 px-10 rounded-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white font-semibold"
+            onClick={() => navigate({ to: "/auth" })}
+          >
+            Sign In
+          </Button>
+        </motion.div>
+      </div>
+    );
+  }
 
   if (igcseSuccess) {
     return (
@@ -132,6 +211,34 @@ function Apply() {
       <IgcseForm
         onBack={() => setView("chooser")}
         onSuccess={() => setIgcseSuccess(true)}
+        // shared
+        email={sharedEmail} setEmail={setSharedEmail}
+        fullName={sharedFullName} setFullName={setSharedFullName}
+        dateOfBirth={sharedDateOfBirth} setDateOfBirth={setSharedDateOfBirth}
+        languagesSpoken={sharedLanguagesSpoken} setLanguagesSpoken={setSharedLanguagesSpoken}
+        teachingExperience={sharedTeachingExperience} setTeachingExperience={setSharedTeachingExperience}
+        bio={sharedBio} setBio={setSharedBio}
+        agreedToTerms={sharedAgreedToTerms} setAgreedToTerms={setSharedAgreedToTerms}
+        // igcse-specific
+        phoneNumber={igcsePhoneNumber} setPhoneNumber={setIgcsePhoneNumber}
+        discordUsername={igcseDiscordUsername} setDiscordUsername={setIgcseDiscordUsername}
+        highestQualification={igcseHighestQualification} setHighestQualification={setIgcseHighestQualification}
+        highestQualificationLink={igcseHighestQualificationLink} setHighestQualificationLink={setIgcseHighestQualificationLink}
+        countryOfResidence={igcseCountryOfResidence} setCountryOfResidence={setIgcseCountryOfResidence}
+        subjectName={igcseSubjectName} setSubjectName={setIgcseSubjectName}
+        subjectCode={igcseSubjectCode} setSubjectCode={setIgcseSubjectCode}
+        examBoard={igcseExamBoard} setExamBoard={setIgcseExamBoard}
+        teachingLevel={igcseTeachingLevel} setTeachingLevel={setIgcseTeachingLevel}
+        examResultSummary={igcseExamResultSummary} setExamResultSummary={setIgcseExamResultSummary}
+        resultDocumentLink={igcseResultDocumentLink} setResultDocumentLink={setIgcseResultDocumentLink}
+        teachingFormat={igcseTeachingFormat} setTeachingFormat={setIgcseTeachingFormat}
+        oneOnOneRateUsd={igcseOneOnOneRateUsd} setOneOnOneRateUsd={setIgcseOneOnOneRateUsd}
+        groupRateUsd={igcseGroupRateUsd} setGroupRateUsd={setIgcseGroupRateUsd}
+        maxGroupStudents={igcseMaxGroupStudents} setMaxGroupStudents={setIgcseMaxGroupStudents}
+        weeklyClassesPerStudent={igcseWeeklyClassesPerStudent} setWeeklyClassesPerStudent={setIgcseWeeklyClassesPerStudent}
+        classDurationMinutes={igcseClassDurationMinutes} setClassDurationMinutes={setIgcseClassDurationMinutes}
+        testimonial={igcseTestimonial} setTestimonial={setIgcseTestimonial}
+        videoLink={igcseVideoLink} setVideoLink={setIgcseVideoLink}
       />
     );
   }
@@ -140,6 +247,22 @@ function Apply() {
     <EffatForm
       onBack={() => setView("chooser")}
       onSuccess={() => setEffatSuccess(true)}
+      // shared
+      email={sharedEmail} setEmail={setSharedEmail}
+      fullName={sharedFullName} setFullName={setSharedFullName}
+      dateOfBirth={sharedDateOfBirth} setDateOfBirth={setSharedDateOfBirth}
+      languagesSpoken={sharedLanguagesSpoken} setLanguagesSpoken={setSharedLanguagesSpoken}
+      teachingExperience={sharedTeachingExperience} setTeachingExperience={setSharedTeachingExperience}
+      bio={sharedBio} setBio={setSharedBio}
+      agreedToTerms={sharedAgreedToTerms} setAgreedToTerms={setSharedAgreedToTerms}
+      // effat-specific
+      whatsappNumber={effatWhatsappNumber} setWhatsappNumber={setEffatWhatsappNumber}
+      effatEmail={effatEmail} setEffatEmail={setEffatEmail}
+      effatEmailError={effatEmailError} setEffatEmailError={setEffatEmailError}
+      courses={effatCourses} setCourses={setEffatCourses}
+      sarRate={effatSarRate} setSarRate={setEffatSarRate}
+      openToGroups={effatOpenToGroups} setOpenToGroups={setEffatOpenToGroups}
+      groupSarRate={effatGroupSarRate} setGroupSarRate={setEffatGroupSarRate}
     />
   );
 }
@@ -211,36 +334,71 @@ function TrackChooser({ onSelect }: { onSelect: (v: "igcse" | "effat") => void }
   );
 }
 
-// ── IGCSE form (existing, unchanged logic) ───────────────────────────────────
-function IgcseForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () => void }) {
-  const [loading, setLoading] = useState(false);
+// ── IGCSE form props ──────────────────────────────────────────────────────────
+interface IgcseFormProps {
+  onBack: () => void;
+  onSuccess: () => void;
+  // shared
+  email: string; setEmail: (v: string) => void;
+  fullName: string; setFullName: (v: string) => void;
+  dateOfBirth: string; setDateOfBirth: (v: string) => void;
+  languagesSpoken: string; setLanguagesSpoken: (v: string) => void;
+  teachingExperience: string; setTeachingExperience: (v: string) => void;
+  bio: string; setBio: (v: string) => void;
+  agreedToTerms: boolean; setAgreedToTerms: (v: boolean) => void;
+  // igcse-specific
+  phoneNumber: string; setPhoneNumber: (v: string) => void;
+  discordUsername: string; setDiscordUsername: (v: string) => void;
+  highestQualification: string; setHighestQualification: (v: string) => void;
+  highestQualificationLink: string; setHighestQualificationLink: (v: string) => void;
+  countryOfResidence: string; setCountryOfResidence: (v: string) => void;
+  subjectName: string; setSubjectName: (v: string) => void;
+  subjectCode: string; setSubjectCode: (v: string) => void;
+  examBoard: string; setExamBoard: (v: string) => void;
+  teachingLevel: string; setTeachingLevel: (v: string) => void;
+  examResultSummary: string; setExamResultSummary: (v: string) => void;
+  resultDocumentLink: string; setResultDocumentLink: (v: string) => void;
+  teachingFormat: string; setTeachingFormat: (v: string) => void;
+  oneOnOneRateUsd: string; setOneOnOneRateUsd: (v: string) => void;
+  groupRateUsd: string; setGroupRateUsd: (v: string) => void;
+  maxGroupStudents: string; setMaxGroupStudents: (v: string) => void;
+  weeklyClassesPerStudent: string; setWeeklyClassesPerStudent: (v: string) => void;
+  classDurationMinutes: string; setClassDurationMinutes: (v: string) => void;
+  testimonial: string; setTestimonial: (v: string) => void;
+  videoLink: string; setVideoLink: (v: string) => void;
+}
 
-  const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [discordUsername, setDiscordUsername] = useState("");
-  const [highestQualification, setHighestQualification] = useState("");
-  const [highestQualificationLink, setHighestQualificationLink] = useState("");
-  const [countryOfResidence, setCountryOfResidence] = useState("");
-  const [languagesSpoken, setLanguagesSpoken] = useState("");
-  const [subjectName, setSubjectName] = useState("");
-  const [subjectCode, setSubjectCode] = useState("");
-  const [examBoard, setExamBoard] = useState("");
-  const [teachingLevel, setTeachingLevel] = useState("");
-  const [examResultSummary, setExamResultSummary] = useState("");
-  const [resultDocumentLink, setResultDocumentLink] = useState("");
-  const [teachingExperience, setTeachingExperience] = useState("");
-  const [teachingFormat, setTeachingFormat] = useState("online");
-  const [oneOnOneRateUsd, setOneOnOneRateUsd] = useState("0");
-  const [groupRateUsd, setGroupRateUsd] = useState("0");
-  const [maxGroupStudents, setMaxGroupStudents] = useState("0");
-  const [weeklyClassesPerStudent, setWeeklyClassesPerStudent] = useState("0");
-  const [classDurationMinutes, setClassDurationMinutes] = useState("60");
-  const [testimonial, setTestimonial] = useState("");
-  const [videoLink, setVideoLink] = useState("");
-  const [bio, setBio] = useState("");
-  const [agreedToTerms, setAgreedToTerms] = useState(false);
+// ── IGCSE form ────────────────────────────────────────────────────────────────
+function IgcseForm({
+  onBack, onSuccess,
+  email, setEmail,
+  fullName, setFullName,
+  dateOfBirth, setDateOfBirth,
+  languagesSpoken, setLanguagesSpoken,
+  teachingExperience, setTeachingExperience,
+  bio, setBio,
+  agreedToTerms, setAgreedToTerms,
+  phoneNumber, setPhoneNumber,
+  discordUsername, setDiscordUsername,
+  highestQualification, setHighestQualification,
+  highestQualificationLink, setHighestQualificationLink,
+  countryOfResidence, setCountryOfResidence,
+  subjectName, setSubjectName,
+  subjectCode, setSubjectCode,
+  examBoard, setExamBoard,
+  teachingLevel, setTeachingLevel,
+  examResultSummary, setExamResultSummary,
+  resultDocumentLink, setResultDocumentLink,
+  teachingFormat, setTeachingFormat,
+  oneOnOneRateUsd, setOneOnOneRateUsd,
+  groupRateUsd, setGroupRateUsd,
+  maxGroupStudents, setMaxGroupStudents,
+  weeklyClassesPerStudent, setWeeklyClassesPerStudent,
+  classDurationMinutes, setClassDurationMinutes,
+  testimonial, setTestimonial,
+  videoLink, setVideoLink,
+}: IgcseFormProps) {
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -293,33 +451,22 @@ function IgcseForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
         isDeleted: false,
       };
 
-      const { doc: _doc, setDoc: _setDoc } = await import("firebase/firestore");
-      const { db: _db } = await import("@/integrations/firebase/client");
-      await _setDoc(_doc(_db, "tutor_applications", crypto.randomUUID()), {
-        ...payload,
-        _createdAt: new Date().toISOString(),
+      // Submit via server API endpoint (admin SDK writes to tutor_applications)
+      const idToken = await (await import("firebase/auth")).getIdToken(
+        (await import("@/integrations/firebase/client")).auth.currentUser!
+      );
+      const res = await fetch("/api/public/tutor-application", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ action: "submit", application: payload }),
       });
-
-      try {
-        const notifyUrl = (import.meta as any).env?.VITE_NOTIFICATIONS_FUNCTION_URL;
-        if (notifyUrl) {
-          await fetch(notifyUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              type: "tutor_application",
-              fullName,
-              email,
-              discordUsername,
-              countryOfResidence,
-              subjectName,
-              teachingLevel,
-              teachingFormat,
-              highestQualification,
-            }),
-          });
-        }
-      } catch { /* non-fatal */ }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to submit application");
+      }
 
       onSuccess();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -535,33 +682,47 @@ function IgcseForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
   );
 }
 
+// ── Effat form props ──────────────────────────────────────────────────────────
+interface EffatFormProps {
+  onBack: () => void;
+  onSuccess: () => void;
+  // shared
+  email: string; setEmail: (v: string) => void;
+  fullName: string; setFullName: (v: string) => void;
+  dateOfBirth: string; setDateOfBirth: (v: string) => void;
+  languagesSpoken: string; setLanguagesSpoken: (v: string) => void;
+  teachingExperience: string; setTeachingExperience: (v: string) => void;
+  bio: string; setBio: (v: string) => void;
+  agreedToTerms: boolean; setAgreedToTerms: (v: boolean) => void;
+  // effat-specific
+  whatsappNumber: string; setWhatsappNumber: (v: string) => void;
+  effatEmail: string; setEffatEmail: (v: string) => void;
+  effatEmailError: string; setEffatEmailError: (v: string) => void;
+  courses: CourseBlock[]; setCourses: (v: CourseBlock[]) => void;
+  sarRate: string; setSarRate: (v: string) => void;
+  openToGroups: boolean; setOpenToGroups: (v: boolean) => void;
+  groupSarRate: string; setGroupSarRate: (v: string) => void;
+}
+
 // ── Effat form ────────────────────────────────────────────────────────────────
-function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () => void }) {
+function EffatForm({
+  onBack, onSuccess,
+  email, setEmail,
+  fullName, setFullName,
+  dateOfBirth, setDateOfBirth,
+  languagesSpoken, setLanguagesSpoken,
+  teachingExperience, setTeachingExperience,
+  bio, setBio,
+  agreedToTerms, setAgreedToTerms,
+  whatsappNumber, setWhatsappNumber,
+  effatEmail, setEffatEmail,
+  effatEmailError, setEffatEmailError,
+  courses, setCourses,
+  sarRate, setSarRate,
+  openToGroups, setOpenToGroups,
+  groupSarRate, setGroupSarRate,
+}: EffatFormProps) {
   const [loading, setLoading] = useState(false);
-
-  // Section 1
-  const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [whatsappNumber, setWhatsappNumber] = useState("");
-  const [effatEmail, setEffatEmail] = useState("");
-  const [effatEmailError, setEffatEmailError] = useState("");
-  const [languagesSpoken, setLanguagesSpoken] = useState("");
-
-  // Section 2 — courses
-  const [courses, setCourses] = useState<CourseBlock[]>([emptyBlock()]);
-
-  // Section 3
-  const [teachingExperience, setTeachingExperience] = useState("");
-  const [bio, setBio] = useState("");
-
-  // Section 4
-  const [sarRate, setSarRate] = useState("");
-  const [openToGroups, setOpenToGroups] = useState(false);
-  const [groupSarRate, setGroupSarRate] = useState("");
-
-  // Section 5
-  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   const effatEmailPattern = /@effat\.edu\.sa$|@effatuniversity\.edu\.sa$/i;
 
@@ -579,7 +740,7 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
   };
 
   const updateCourse = (idx: number, field: keyof CourseBlock, value: any) => {
-    setCourses((prev) => prev.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
+    setCourses(courses.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
   };
 
   const uploadProof = async (idx: number, file: File) => {
@@ -603,11 +764,11 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
   };
 
   const addCourse = () => {
-    if (courses.length < 4) setCourses((prev) => [...prev, emptyBlock()]);
+    if (courses.length < 4) setCourses([...courses, emptyBlock()]);
   };
 
   const removeCourse = (idx: number) => {
-    setCourses((prev) => prev.filter((_, i) => i !== idx));
+    setCourses(courses.filter((_, i) => i !== idx));
   };
 
   const sarRateNum = parseFloat(sarRate) || 0;
@@ -823,7 +984,9 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
                 </div>
                 <div>
                   <Label>Grade Proof (transcript or result screenshot) <span className="text-destructive">*</span></Label>
-                  <p className="text-xs text-muted-foreground mb-2">PDF or image, max 5 MB.</p>
+                  <p className="text-xs text-muted-foreground mb-2">
+                    Open Banner → Student Services → Student Records → Final Grades → select the semester you took the course → screenshot the full page showing your name, student ID, semester, and your grade in the course row. Example: for Financial Accounting, the screenshot should show your name top-right, your student ID, the semester, and the grade (e.g. A+) next to the course. PDF or image, max 5 MB.
+                  </p>
                   {course.proofUrl ? (
                     <div className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
                       <CheckCircle2 className="h-4 w-4" />
@@ -907,7 +1070,7 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
                   <span className="text-emerald-600 dark:text-emerald-400">{Math.floor(sarRateNum * 0.75)} SAR</span>
                 </div>
                 <p className="text-xs text-muted-foreground pt-1">
-                  Students pay an additional <strong>5 SAR booking fee</strong> directly to Alvey — this does not affect your payout.
+                  The 25% commission covers platform maintenance, payment processing, and tutor support.
                 </p>
               </div>
             )}
@@ -936,6 +1099,23 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
                   value={groupSarRate}
                   onChange={(e) => setGroupSarRate(e.target.value)}
                 />
+                {/* Group payout preview */}
+                {parseFloat(groupSarRate) > 0 && (
+                  <div className="bg-muted/50 rounded-xl p-4 text-sm space-y-1.5 mt-3">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Group rate per person</span>
+                      <span className="font-medium">{parseFloat(groupSarRate)} SAR/hr</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Platform commission (25%)</span>
+                      <span className="font-medium text-destructive">−{Math.floor(parseFloat(groupSarRate) * 0.25)} SAR</span>
+                    </div>
+                    <div className="border-t pt-1.5 flex justify-between font-bold">
+                      <span>You receive per person</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">{Math.floor(parseFloat(groupSarRate) * 0.75)} SAR</span>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -952,7 +1132,7 @@ function EffatForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: () =>
               <li>• Attempting to avoid the platform fees by taking students off platform is not allowed.</li>
             </ul>
             <p className="text-sm text-muted-foreground pt-1">
-              Please also review the <Link to="/terms-of-service" className="underline hover:text-foreground">Alvey Terms of Service</Link> and <Link to="/privacy-policy" className="underline hover:text-foreground">Privacy Policy</Link>.
+              Please also review the <a href="/terms-of-service" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Alvey Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Privacy Policy</a>.
             </p>
             <div className="flex items-center space-x-2 pt-2">
               <Checkbox

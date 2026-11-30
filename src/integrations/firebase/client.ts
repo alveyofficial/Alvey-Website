@@ -67,7 +67,7 @@ const firebaseConfig = {
   storageBucket: readEnv("VITE_FIREBASE_STORAGE_BUCKET", "alvey-website.firebasestorage.app"),
   messagingSenderId: readEnv("VITE_FIREBASE_MESSAGING_SENDER_ID", "1020096383368"),
   appId: readEnv("VITE_FIREBASE_APP_ID", "1:1020096383368:web:5aacf2315e30648042923d"),
-  measurementId: readEnv("VITE_FIREBASE_MEASUREMENT_ID", "G-JPFY32QJR1"),
+  measurementId: readEnv("VITE_FIREBASE_MEASUREMENT_ID", "G-Y5V8ZFVPQ4"),
 };
 
 // ---------------------------------------------------------------------------

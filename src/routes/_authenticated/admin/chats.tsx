@@ -227,7 +227,7 @@ function AdminChats() {
                                 key={fid}
                                 type="button"
                                 onClick={async () => {
-                                  const url = await DataStore.getFileDownloadUrl(BUCKET, fid);
+                                  const url = await DataStore.getFileDownloadUrl("", fid);
                                   if (url) window.open(url, "_blank", "noopener,noreferrer");
                                 }}
                                 className={`flex items-center gap-1.5 text-xs underline ${

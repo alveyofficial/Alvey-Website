@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,8 +26,18 @@ export const Route = createFileRoute("/_public/work-with-us")({
 });
 
 function WorkWithUs() {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    getCurrentUser().then((user) => {
+      setIsLoggedIn(!!user);
+      setAuthChecked(true);
+    });
+  }, []);
 
   const [fullName, setFullName] = useState("");
   const [discordUsername, setDiscordUsername] = useState("");
@@ -68,11 +78,6 @@ function WorkWithUs() {
           ? otherEducation
           : currentEducationLevel;
       const currentUser = await getCurrentUser();
-
-      if (!currentUser?.id) {
-        toast.error("Please sign in before submitting a recruitment application.");
-        return;
-      }
       const now = new Date().toISOString();
       const { doc: _wDoc, setDoc: _wSetDoc } = await import("firebase/firestore");
       const { db: _wDb } = await import("@/integrations/firebase/client");
@@ -95,7 +100,7 @@ function WorkWithUs() {
         createdAt: now,
         updatedAt: now,
         _createdAt: now,
-        applicantUserId: currentUser.id,
+        applicantUserId: currentUser?.id ?? null,
       });
 
       // TODO: trigger website-notifications Cloud Function when deployed
@@ -118,6 +123,33 @@ function WorkWithUs() {
       setLoading(false);
     }
   };
+
+  if (!authChecked) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-32 text-center">
+        <div className="mx-auto h-10 w-10 rounded-full border-4 border-[#164E5E]/20 border-t-[#164E5E] animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-32 text-center space-y-6">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          <h1 className="text-3xl font-extrabold mb-3 tracking-tight">Sign in to apply</h1>
+          <p className="text-muted-foreground mb-8">
+            You need to be signed in to submit a Work With Us application.
+          </p>
+          <Button
+            className="h-12 px-10 rounded-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white font-semibold"
+            onClick={() => navigate({ to: "/auth" })}
+          >
+            Sign In
+          </Button>
+        </motion.div>
+      </div>
+    );
+  }
 
   if (success) {
     return (
