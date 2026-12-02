@@ -14,7 +14,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 
-const VALID_ROLES = ["student", "tutor", "staff", "admin", "recruitment", "staff_recruitment",
+const VALID_ROLES = ["student", "tutor", "staff", "admin", "website", "recruitment", "staff_recruitment",
 ] as const;
 type ValidRole = (typeof VALID_ROLES)[number];
 

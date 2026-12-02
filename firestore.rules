@@ -20,6 +20,17 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.admin == true;
     }
 
+    // Website Managers have limited application-management permissions.
+    function isWebsiteManager() {
+      return isSignedIn() && (
+        request.auth.token.role == 'website' ||
+        (
+          request.auth.token.roles is list &&
+          request.auth.token.roles.hasAny(['website'])
+        )
+      );
+    }
+
     // Role-based claim helpers — set via set-admin-claim API or set-admin.mjs
     function isTutor() {
       return isSignedIn() && request.auth.token.role == 'tutor';
@@ -462,26 +473,29 @@ service cloud.firestore {
           && parts[3].size() > 0;
       }
 
+      function attachmentPreview(fileName) {
+        let preview = '📎 ' + fileName;
+        return preview.substring(0, 80);
+      }
+
       function isValidMessageSummaryAfterCreate(conversation) {
         let conversationAfter = getAfter(messageConversationPath()).data;
+        let isText = request.resource.data.body.size() > 0;
+        let previewValid = isText
+          ? conversationAfter.lastMessagePreview == request.resource.data.body.substring(0, 80)
+          : request.resource.data.fileNames.size() == 1
+            && conversationAfter.lastMessagePreview == attachmentPreview(request.resource.data.fileNames[0]);
+        let studentValid = request.resource.data.senderRole == 'student'
+          && conversation.studentId == request.auth.uid
+          && conversationAfter.tutorUnreadCount == conversation.get('tutorUnreadCount', 0) + 1;
+        let tutorValid = request.resource.data.senderRole == 'tutor'
+          && isTutorParticipant(conversation)
+          && conversationAfter.studentUnreadCount == conversation.get('studentUnreadCount', 0) + 1;
+
         return conversationAfter.lastMessageId == messageId
           && conversationAfter.lastMessageAt == request.time
-          && ((request.resource.data.senderRole == 'student'
-              && conversation.studentId == request.auth.uid
-              && conversationAfter.tutorUnreadCount == conversation.get('tutorUnreadCount', 0) + 1
-              && ((request.resource.data.body.size() > 0
-                  && conversationAfter.lastMessagePreview == request.resource.data.body.substring(0, 80))
-                || (request.resource.data.body.size() == 0
-                  && request.resource.data.fileNames.size() == 1
-                  && conversationAfter.lastMessagePreview == ('📎 ' + request.resource.data.fileNames[0]).substring(0, 80))))
-            || (request.resource.data.senderRole == 'tutor'
-              && isTutorParticipant(conversation)
-              && conversationAfter.studentUnreadCount == conversation.get('studentUnreadCount', 0) + 1
-              && ((request.resource.data.body.size() > 0
-                  && conversationAfter.lastMessagePreview == request.resource.data.body.substring(0, 80))
-                || (request.resource.data.body.size() == 0
-                  && request.resource.data.fileNames.size() == 1
-                  && conversationAfter.lastMessagePreview == ('📎 ' + request.resource.data.fileNames[0]).substring(0, 80))));
+          && previewValid
+          && (studentValid || tutorValid);
       }
 
       function senderIsStudent(conversation) {
@@ -776,18 +790,20 @@ service cloud.firestore {
     // effat_tutor_applications — public create, admin read/update/delete
     // -------------------------------------------------------------------------
     match /effat_tutor_applications/{appId} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || isWebsiteManager();
       allow create: if true;
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() || isWebsiteManager();
+      allow delete: if isAdmin();
     }
 
     // -------------------------------------------------------------------------
     // course_requests — public create, admin read/update/delete
     // -------------------------------------------------------------------------
     match /course_requests/{reqId} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || isWebsiteManager();
       allow create: if true;
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() || isWebsiteManager();
+      allow delete: if isAdmin();
     }
 
     // -------------------------------------------------------------------------

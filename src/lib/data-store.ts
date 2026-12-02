@@ -388,7 +388,7 @@ const COLLECTIONS = {
 
 export async function grantUserRoleClaim(
   uid: string,
-  role: "tutor" | "recruitment" | "staff_recruitment"
+  role: "tutor" | "website" | "recruitment" | "staff_recruitment"
 ) {
   const adminUser = auth.currentUser;
   if (!adminUser) throw new Error("No authenticated user");
@@ -2408,6 +2408,7 @@ export const DataStore = {
   assignUserRole: async (userId: string, role: UserRole): Promise<void> => {
     if (
       role === "tutor" ||
+      role === "website" ||
       role === "recruitment" ||
       role === "staff_recruitment"
     ) {
@@ -3319,9 +3320,9 @@ export const DataStore = {
           const student = students.find((s) => s.id === lesson.student_id);
           const tutor = lesson.tutor_auth_user_id
             ? tutors.find((t) => t.id === lesson.tutor_id && t.authUserId === lesson.tutor_auth_user_id)
-              || (lesson.tutor_id === lesson.tutor_auth_user_id
-                ? tutors.find((t) => t.authUserId === lesson.tutor_auth_user_id)
-                : undefined)
+            || (lesson.tutor_id === lesson.tutor_auth_user_id
+              ? tutors.find((t) => t.authUserId === lesson.tutor_auth_user_id)
+              : undefined)
             : tutors.find((t) => t.id === lesson.tutor_id || t.authUserId === lesson.tutor_id);
           return {
             ...lesson,
@@ -3941,21 +3942,21 @@ export const DataStore = {
       return docs.filter((doc: any) => doc.isDeleted !== true && doc.is_deleted !== true)
         .sort((a: any, b: any) => String(a.startsAt || a.starts_at || "").localeCompare(String(b.startsAt || b.starts_at || "")))
         .map((doc: any) => {
-        const lesson = mapLessonDoc(doc);
-        const tutor = lesson.tutor_auth_user_id
-          ? tutors.find((t) => t.id === lesson.tutor_id && t.authUserId === lesson.tutor_auth_user_id)
+          const lesson = mapLessonDoc(doc);
+          const tutor = lesson.tutor_auth_user_id
+            ? tutors.find((t) => t.id === lesson.tutor_id && t.authUserId === lesson.tutor_auth_user_id)
             || (lesson.tutor_id === lesson.tutor_auth_user_id
               ? tutors.find((t) => t.authUserId === lesson.tutor_auth_user_id)
               : undefined)
-          : tutors.find((t) => t.id === lesson.tutor_id || t.authUserId === lesson.tutor_id);
-        return {
-          ...lesson,
-          tutor_id: tutor?.id || lesson.tutor_id,
-          tutor_auth_user_id: lesson.tutor_auth_user_id || tutor?.authUserId || "",
-          tutorName: tutor?.name || "Tutor",
-          tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
-        };
-      });
+            : tutors.find((t) => t.id === lesson.tutor_id || t.authUserId === lesson.tutor_id);
+          return {
+            ...lesson,
+            tutor_id: tutor?.id || lesson.tutor_id,
+            tutor_auth_user_id: lesson.tutor_auth_user_id || tutor?.authUserId || "",
+            tutorName: tutor?.name || "Tutor",
+            tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
+          };
+        });
     } catch (error) {
       console.error("Failed to load lessons for student:", error);
       throw error;
@@ -5208,12 +5209,12 @@ export const DataStore = {
     examDate?: string;
     track: 'igcse' | 'effat';
   }): Promise<void> => {
-    const { addDoc, collection, serverTimestamp } = await import("firebase/firestore");
-    const { db } = await import("@/integrations/firebase/client");
-    await addDoc(collection(db, "course_requests"), {
-      ...payload,
+    await addDoc(collection(db, COLLECTIONS.COURSE_REQUESTS), {
+      ...Object.fromEntries(
+        Object.entries(payload).filter(([, value]) => value !== undefined)
+      ),
       courseCode: normalizeCourseCode(payload.courseCode),
-      createdAt: new Date().toISOString(),
+      _createdAt: new Date().toISOString(),
     });
   },
 

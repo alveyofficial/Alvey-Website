@@ -1,5 +1,10 @@
 import { createFileRoute, useSearch, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -292,14 +297,14 @@ function TrackChooser({ onSelect }: { onSelect: (v: "igcse" | "effat") => void }
         >
           <button
             onClick={() => onSelect("igcse")}
-            className="w-full text-left bg-card border-2 border-border hover:border-[#164E5E] rounded-3xl p-8 shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1 group"
+            className="w-full text-left bg-card border-2 border-border hover:border-[#164E5E] rounded-3xl p-8 shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1 group track-card track-card--igcse"
           >
             <div className="h-12 w-12 rounded-2xl bg-[#164E5E]/10 dark:bg-[#164E5E]/30 flex items-center justify-center mb-5 group-hover:bg-[#164E5E] transition-colors">
               <GraduationCap className="h-6 w-6 text-[#164E5E] group-hover:text-white transition-colors" />
             </div>
             <h2 className="text-xl font-bold mb-2">IGCSE / A-Level Tutor</h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              Teach the subjects you excelled in — IGCSE, AS, and A-Level curricula across Cambridge, Edexcel, and AQA.
+              Teach the subjects you excelled in, IGCSE, AS, and A-Level curricula across Cambridge, Edexcel, and AQA.
             </p>
             <div className="mt-6 text-sm font-semibold text-[#164E5E] dark:text-[#6FD4D8]">
               Apply now →
@@ -315,16 +320,16 @@ function TrackChooser({ onSelect }: { onSelect: (v: "igcse" | "effat") => void }
         >
           <button
             onClick={() => onSelect("effat")}
-            className="w-full text-left bg-gradient-to-br from-[#164E5E] to-[#3D7F8F] text-white rounded-3xl p-8 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group"
+            className="w-full text-left bg-card text-foreground border-2 border-border hover:border-[#164E5E] hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white active:bg-gradient-to-br active:from-[#164E5E] active:to-[#3D7F8F] rounded-3xl p-8 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group track-card track-card--effat"
           >
-            <div className="h-12 w-12 rounded-2xl bg-white/20 flex items-center justify-center mb-5">
-              <BookOpen className="h-6 w-6 text-white" />
+            <div className="h-12 w-12 rounded-2xl bg-[#164E5E]/10 group-hover:bg-white/20 group-active:bg-white/20 flex items-center justify-center mb-5 transition-colors">
+              <BookOpen className="h-6 w-6 text-[#164E5E] group-hover:text-white group-active:text-white transition-colors" />
             </div>
             <h2 className="text-xl font-bold mb-2">Effat University Tutor</h2>
-            <p className="text-white/80 text-sm leading-relaxed">
-              Help fellow Effat students in courses you aced — sessions booked per-session in SAR, no monthly commitments.
+            <p className="text-muted-foreground group-hover:text-white/80 group-active:text-white/80 text-sm leading-relaxed transition-colors">
+              Help fellow Effat students in courses you aced, sessions booked per-session in SAR, no monthly commitments.
             </p>
-            <div className="mt-6 text-sm font-semibold text-white/90">
+            <div className="mt-6 text-sm font-semibold text-[#164E5E] group-hover:text-white/90 group-active:text-white/90 transition-colors">
               Apply now →
             </div>
           </button>
@@ -698,7 +703,7 @@ interface EffatFormProps {
   whatsappNumber: string; setWhatsappNumber: (v: string) => void;
   effatEmail: string; setEffatEmail: (v: string) => void;
   effatEmailError: string; setEffatEmailError: (v: string) => void;
-  courses: CourseBlock[]; setCourses: (v: CourseBlock[]) => void;
+  courses: CourseBlock[]; setCourses: Dispatch<SetStateAction<CourseBlock[]>>;
   sarRate: string; setSarRate: (v: string) => void;
   openToGroups: boolean; setOpenToGroups: (v: boolean) => void;
   groupSarRate: string; setGroupSarRate: (v: string) => void;
@@ -740,23 +745,37 @@ function EffatForm({
   };
 
   const updateCourse = (idx: number, field: keyof CourseBlock, value: any) => {
-    setCourses(courses.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
+    setCourses((currentCourses) =>
+      currentCourses.map((c, i) =>
+        i === idx ? { ...c, [field]: value } : c
+      )
+    );
   };
-
   const uploadProof = async (idx: number, file: File) => {
     if (file.size > 5 * 1024 * 1024) {
       toast.error("File must be under 5 MB.");
       return;
     }
+
     updateCourse(idx, "proofFile", file);
     updateCourse(idx, "uploading", true);
+
     try {
-      const path = `effat_proofs/${crypto.randomUUID()}-${file.name}`;
+      const user = await getCurrentUser();
+
+      if (!user) {
+        throw new Error("User must be signed in to upload proof.");
+      }
+
+      const path = `effat_proofs/${user.id}/${crypto.randomUUID()}-${file.name}`;
       const ref = storageRef(storage, path);
+
       await uploadBytes(ref, file);
       const url = await getDownloadURL(ref);
+
       updateCourse(idx, "proofUrl", url);
     } catch (err) {
+      console.error("Effat proof upload failed:", err);
       toast.error("Upload failed. Please try again.");
     } finally {
       updateCourse(idx, "uploading", false);
@@ -866,7 +885,7 @@ function EffatForm({
         </div>
         <h1 className="text-4xl font-extrabold mb-4 tracking-tight">Effat Tutor Application</h1>
         <p className="text-lg text-muted-foreground">
-          Help fellow Effat students in courses you aced. Sessions are booked per-session — no monthly commitments.
+          Help fellow Effat students in courses you aced. Sessions are booked per-session, no monthly commitments.
         </p>
       </div>
 

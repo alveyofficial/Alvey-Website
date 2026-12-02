@@ -238,3 +238,103 @@ h6 {
     transparent 4px
   );
 }
+
+/* Converging light rays for tutor track cards */
+.track-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.track-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+.track-card::before,
+.track-card::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 76px;
+  width: 50%;
+  height: 76px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.track-card::before {
+  left: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%);
+}
+
+.track-card::after {
+  right: 0;
+  transform: scaleX(0);
+  transform-origin: right center;
+  clip-path: polygon(100% 0, 0 42%, 0 58%, 100% 100%);
+}
+
+.track-card--igcse::before,
+.track-card--igcse::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(22, 78, 94, 0.75),
+    rgba(61, 127, 143, 1)
+  );
+}
+
+.track-card--effat::before,
+.track-card--effat::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.22),
+    rgba(180, 245, 255, 0.8)
+  );
+}
+
+.track-card:hover::before,
+.track-card:hover::after,
+.track-card:focus-visible::before,
+.track-card:focus-visible::after {
+  opacity: 1;
+  animation: converge-light 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.track-card:hover::after,
+.track-card:focus-visible::after {
+  animation-delay: 80ms;
+}
+
+@keyframes converge-light {
+  from {
+    transform: scaleX(0);
+    filter: blur(5px);
+  }
+  to {
+    transform: scaleX(1);
+    filter: blur(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-card::before,
+  .track-card::after {
+    animation: none !important;
+    transition: none;
+  }
+
+  .track-card:hover::before,
+  .track-card:hover::after,
+  .track-card:focus-visible::before,
+  .track-card:focus-visible::after {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+\n

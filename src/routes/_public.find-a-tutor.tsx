@@ -105,7 +105,8 @@ function IgcseRequestForm({ prefill }: { prefill?: string }) {
       setName("");
       setEmail("");
       setWhatsapp("");
-    } catch {
+    } catch (error) {
+      console.error("[EffatRequestForm] Submission failed:", error);
       toast.error("Something went wrong. Please try again.");
     } finally {
       setSubmitting(false);
@@ -190,14 +191,15 @@ function EffatRequestForm() {
         whatsapp: whatsapp.trim() || undefined,
         track: "effat",
       });
-      toast.success("Request sent! We'll match you with a tutor soon.");
+      toast.success("Request submitted! We'll find a tutor for that course soon.");
       setCourseCode("");
       setCourseTitle("");
       setCollege("");
       setName("");
       setEmail("");
       setWhatsapp("");
-    } catch {
+    } catch (error) {
+      console.error("[EffatRequestForm] Submission failed:", error);
       toast.error("Something went wrong. Please try again.");
     } finally {
       setSubmitting(false);
@@ -571,7 +573,7 @@ function FindATutorPage() {
                   IGCSE / AS &amp; A-Level
                 </h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Get matched with a verified specialist for your subject and exam board.
+                  Find a tutor who knows your subject and exam board, and can help you feel more confident heading into your exams.
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#164E5E] group-hover:translate-x-1 transition-transform">
@@ -593,13 +595,23 @@ function FindATutorPage() {
                   Effat University
                 </h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Find a tutor for your specific Effat courses — priced in SAR.
+                  Taking an Effat course? Find someone who knows the course and can help make even the trickiest topics easier to understand.
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#164E5E] group-hover:translate-x-1 transition-transform">
                 Browse Effat tutors →
               </span>
             </button>
+          </div>
+
+          {/* Full-width striped ALVEY wordmark */}
+          <div
+            aria-hidden="true"
+            className="fixed bottom-0 left-1/2 z-0 flex w-[95vw] max-w-none -translate-x-1/2 select-none items-center overflow-hidden px-2 sm:px-4"
+          >
+            <span className="block w-full text-center whitespace-nowrap text-[clamp(4rem,23vw,18rem)] font-black italic leading-[0.85] tracking-[0.04em] text-transparent bg-clip-text bg-[repeating-linear-gradient(to_bottom,#164E5E_0px,#164E5E_1px,transparent_1px,transparent_9px)] dark:bg-[repeating-linear-gradient(to_bottom,#7FB4BE_0px,#7FB4BE_1px,transparent_1px,transparent_9px)]">
+              ALVEY
+            </span>
           </div>
         </div>
       </>
@@ -1177,130 +1189,130 @@ function FindATutorPage() {
 
           {/* Tutors Grid Results */}
           <div ref={tutorGridRef}>
-          {isLoading ? (
-            <div className="min-h-[55vh] w-full flex items-center justify-center">
-              <div className="text-center space-y-5">
-                <div className="mx-auto h-12 w-12 rounded-full border-4 border-[#164E5E]/20 border-t-[#164E5E] dark:border-[#6FD4D8]/20 dark:border-t-[#6FD4D8] animate-spin" />
-                <div>
-                  <h2 className="text-2xl font-bold text-[#164E5E] dark:text-[#6FD4D8]">
-                    Eeee please waittttt 😭
-                  </h2>
-                  <p className="mt-2 text-muted-foreground">The tutors are loading... trust me!</p>
+            {isLoading ? (
+              <div className="min-h-[55vh] w-full flex items-center justify-center">
+                <div className="text-center space-y-5">
+                  <div className="mx-auto h-12 w-12 rounded-full border-4 border-[#164E5E]/20 border-t-[#164E5E] dark:border-[#6FD4D8]/20 dark:border-t-[#6FD4D8] animate-spin" />
+                  <div>
+                    <h2 className="text-2xl font-bold text-[#164E5E] dark:text-[#6FD4D8]">
+                      Eeee please waittttt 😭
+                    </h2>
+                    <p className="mt-2 text-muted-foreground">The tutors are loading... trust me!</p>
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : filteredTutors.length === 0 ? (
-            <div className="space-y-8">
-              <div className="min-h-[30vh] w-full flex items-center justify-center">
-                <div className="text-center">
-                  <h2 className="text-xl font-bold">No tutors found</h2>
-                  <p className="mt-2 text-muted-foreground">Try changing your search or filters.</p>
+            ) : filteredTutors.length === 0 ? (
+              <div className="space-y-8">
+                <div className="min-h-[30vh] w-full flex items-center justify-center">
+                  <div className="text-center">
+                    <h2 className="text-xl font-bold">No tutors found</h2>
+                    <p className="mt-2 text-muted-foreground">Try changing your search or filters.</p>
+                  </div>
                 </div>
+                {/* Inline request form — pre-fills search query */}
+                <IgcseRequestForm prefill={searchQuery || undefined} />
               </div>
-              {/* Inline request form — pre-fills search query */}
-              <IgcseRequestForm prefill={searchQuery || undefined} />
-            </div>
-          ) : (
-            <div className="space-y-8">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {filteredTutors.map((tutor) => (
-                  <Card
-                    key={tutor.id}
-                    className="rounded-2xl overflow-hidden hover:shadow-lg hover:border-[#6FD4D8] transition-all duration-200 flex flex-col h-full bg-background border border-border/80"
-                  >
-                    <CardHeader className="flex flex-row gap-4 items-start p-5">
-                      <img
-                        src={tutor.avatar_url}
-                        alt={tutor.name}
-                        className="h-14 w-14 rounded-xl object-cover shrink-0 border border-slate-100 dark:border-slate-800"
-                      />
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 m-0">
-                            {tutor.name}
-                          </CardTitle>
-                          {tutor.is_verified && (
-                            <CheckCircle className="h-4 w-4 text-[#3D7F8F] fill-blue-50 shrink-0" />
-                          )}
-                          {tutor.is_featured && (
-                            <Award className="h-4 w-4 text-amber-500 shrink-0" />
-                          )}
-                        </div>
-                        <div className="flex items-center gap-3 text-xs font-semibold">
-                          <div className="flex items-center gap-1 text-amber-500">
-                            {tutor.rating_count > 0 ? (
-                              <>
-                                <Star className="h-3.5 w-3.5 fill-amber-500" />
-                                <span>{tutor.rating_avg.toFixed(2)}/5</span>
-                                <span className="text-muted-foreground font-normal">
-                                  ({tutor.rating_count} {tutor.rating_count === 1 ? "review" : "reviews"})
-                                </span>
-                              </>
-                            ) : (
-                              <span className="text-muted-foreground font-normal">No reviews</span>
+            ) : (
+              <div className="space-y-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {filteredTutors.map((tutor) => (
+                    <Card
+                      key={tutor.id}
+                      className="rounded-2xl overflow-hidden hover:shadow-lg hover:border-[#6FD4D8] transition-all duration-200 flex flex-col h-full bg-background border border-border/80"
+                    >
+                      <CardHeader className="flex flex-row gap-4 items-start p-5">
+                        <img
+                          src={tutor.avatar_url}
+                          alt={tutor.name}
+                          className="h-14 w-14 rounded-xl object-cover shrink-0 border border-slate-100 dark:border-slate-800"
+                        />
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5">
+                            <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 m-0">
+                              {tutor.name}
+                            </CardTitle>
+                            {tutor.is_verified && (
+                              <CheckCircle className="h-4 w-4 text-[#3D7F8F] fill-blue-50 shrink-0" />
+                            )}
+                            {tutor.is_featured && (
+                              <Award className="h-4 w-4 text-amber-500 shrink-0" />
                             )}
                           </div>
-                          <span className="text-muted-foreground">•</span>
-                          <span className="text-[#164E5E] dark:text-[#6FD4D8]">
-                            {tutor.years_experience} yrs experience
-                          </span>
+                          <div className="flex items-center gap-3 text-xs font-semibold">
+                            <div className="flex items-center gap-1 text-amber-500">
+                              {tutor.rating_count > 0 ? (
+                                <>
+                                  <Star className="h-3.5 w-3.5 fill-amber-500" />
+                                  <span>{tutor.rating_avg.toFixed(2)}/5</span>
+                                  <span className="text-muted-foreground font-normal">
+                                    ({tutor.rating_count} {tutor.rating_count === 1 ? "review" : "reviews"})
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-muted-foreground font-normal">No reviews</span>
+                              )}
+                            </div>
+                            <span className="text-muted-foreground">•</span>
+                            <span className="text-[#164E5E] dark:text-[#6FD4D8]">
+                              {tutor.years_experience} yrs experience
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    </CardHeader>
+                      </CardHeader>
 
-                    <CardContent className="px-5 pb-5 pt-0 space-y-4 flex-1 flex flex-col justify-between">
-                      <div className="space-y-2">
-                        <h4 className="text-xs font-semibold text-[#164E5E] uppercase tracking-wider">
-                          {tutor.headline}
-                        </h4>
-                        <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">
-                          {tutor.about}
-                        </p>
-                      </div>
-                      <div className="space-y-2 pt-2">
-                        <div className="flex flex-wrap gap-1">
-                          {tutor.subjects.map((sub) => (
-                            <Badge key={sub} variant="secondary" className="text-[10px] font-medium px-2 py-0.5 rounded-md">
-                              {sub}
-                            </Badge>
-                          ))}
-                          {tutor.levels.map((lvl) => (
-                            <Badge key={lvl} variant="outline" className="text-[10px] font-medium px-2 py-0.5 rounded-md">
-                              {lvl}
-                            </Badge>
-                          ))}
+                      <CardContent className="px-5 pb-5 pt-0 space-y-4 flex-1 flex flex-col justify-between">
+                        <div className="space-y-2">
+                          <h4 className="text-xs font-semibold text-[#164E5E] uppercase tracking-wider">
+                            {tutor.headline}
+                          </h4>
+                          <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">
+                            {tutor.about}
+                          </p>
                         </div>
-                        <div className="flex justify-between items-center text-xs border-t border-slate-100 dark:border-slate-800/60 pt-3">
-                          <span className="text-muted-foreground">Languages: {tutor.languages.join(", ")}</span>
-                          <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm">
-                            ${tutor.hourly_rate}/hr
-                          </span>
+                        <div className="space-y-2 pt-2">
+                          <div className="flex flex-wrap gap-1">
+                            {tutor.subjects.map((sub) => (
+                              <Badge key={sub} variant="secondary" className="text-[10px] font-medium px-2 py-0.5 rounded-md">
+                                {sub}
+                              </Badge>
+                            ))}
+                            {tutor.levels.map((lvl) => (
+                              <Badge key={lvl} variant="outline" className="text-[10px] font-medium px-2 py-0.5 rounded-md">
+                                {lvl}
+                              </Badge>
+                            ))}
+                          </div>
+                          <div className="flex justify-between items-center text-xs border-t border-slate-100 dark:border-slate-800/60 pt-3">
+                            <span className="text-muted-foreground">Languages: {tutor.languages.join(", ")}</span>
+                            <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm">
+                              ${tutor.hourly_rate}/hr
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    </CardContent>
+                      </CardContent>
 
-                    <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 grid grid-cols-2 gap-2">
-                      <Button asChild variant="ghost" size="sm" className="w-full text-xs font-medium rounded-lg">
-                        <Link to="/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
-                          View Profile
-                        </Link>
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
-                        onClick={() => setBookingTutor(tutor)}
-                      >
-                        Contact &amp; Book
-                      </Button>
-                    </CardFooter>
-                  </Card>
-                ))}
+                      <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 grid grid-cols-2 gap-2">
+                        <Button asChild variant="ghost" size="sm" className="w-full text-xs font-medium rounded-lg">
+                          <Link to="/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
+                            View Profile
+                          </Link>
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
+                          onClick={() => setBookingTutor(tutor)}
+                        >
+                          Contact &amp; Book
+                        </Button>
+                      </CardFooter>
+                    </Card>
+                  ))}
+                </div>
+
+                {/* Don't see your subject? — always show below results */}
+                <IgcseRequestForm />
               </div>
-
-              {/* Don't see your subject? — always show below results */}
-              <IgcseRequestForm />
-            </div>
-          )}
+            )}
           </div>
         </main>
       </div>

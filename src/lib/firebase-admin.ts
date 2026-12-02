@@ -6,7 +6,13 @@
  * SETUP: Firebase Console → Project Settings → Service Accounts → Generate new key.
  * Set the full JSON content (minified) as FIREBASE_SERVICE_ACCOUNT_JSON in your env.
  */
-import { getApps, initializeApp, cert, type App } from 'firebase-admin/app';
+import {
+  getApps,
+  initializeApp,
+  cert,
+  applicationDefault,
+  type App,
+} from "firebase-admin/app";
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
@@ -14,20 +20,32 @@ let _adminApp: App | null = null;
 
 function getAdminApp(): App {
   if (_adminApp) return _adminApp;
+
   const existing = getApps();
   if (existing.length > 0) {
     _adminApp = existing[0];
     return _adminApp;
   }
+
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!serviceAccountJson) {
-    throw new Error(
-      'FIREBASE_SERVICE_ACCOUNT_JSON env var is not set. ' +
-      'Download a service account key from Firebase Console → Project Settings → Service Accounts.',
-    );
+
+  if (serviceAccountJson) {
+    const serviceAccount = JSON.parse(serviceAccountJson);
+
+    _adminApp = initializeApp({
+      credential: cert(serviceAccount),
+      projectId: serviceAccount.project_id || "alvey-website",
+    });
+  } else {
+    _adminApp = initializeApp({
+      credential: applicationDefault(),
+      projectId:
+        process.env.GCLOUD_PROJECT ||
+        process.env.GOOGLE_CLOUD_PROJECT ||
+        "alvey-website",
+    });
   }
-  const serviceAccount = JSON.parse(serviceAccountJson);
-  _adminApp = initializeApp({ credential: cert(serviceAccount) });
+
   return _adminApp;
 }
 
