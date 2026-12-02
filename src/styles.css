@@ -212,3 +212,29 @@ h6 {
   color: white;
 }
 
+.text-striped {
+  font-family: "Manrope", sans-serif;
+  font-style: normal;
+  font-weight: 800;
+  background-image: repeating-linear-gradient(
+    0deg,
+    #164E5E 0px,
+    #164E5E 2px,
+    transparent 2px,
+    transparent 4px
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.dark .text-striped {
+  background-image: repeating-linear-gradient(
+    0deg,
+    #6FD4D8 0px,
+    #6FD4D8 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}

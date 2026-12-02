@@ -30,17 +30,17 @@ export const Route = createFileRoute("/_public/")({
 
 const FALLBACK_LEVELS = [
   {
-    name: "IGCSE/GCSE",
+    name: "IGCSE",
     description: "High-school (Grades 9 & 10)",
     slug: "high school",
   },
   {
-    name: "AS/A-Levels",
+    name: "A-Levels",
     description: "Grades 11 & 12",
     slug: "College",
   },
   {
-    name: "University",
+    name: "Effat",
     description: "Effat University courses",
     slug: "university",
   },
@@ -54,34 +54,11 @@ function Index() {
   const [platformReviews, setPlatformReviews] = useState<PlatformReview[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const reviewsScrollRef = useRef<HTMLDivElement | null>(null);
-  const [levels, setLevels] = useState<Level[]>([]);
-  const [levelsLoading, setLevelsLoading] = useState(true);
+  const [levels] = useState<Level[]>(FALLBACK_LEVELS);
+  const levelsLoading = false;
   const [showAllStudentFaqs, setShowAllStudentFaqs] = useState(false);
   const [showAllTutorFaqs, setShowAllTutorFaqs] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const docs = await DataStore.getSubjectCategories();
-        console.log(docs);
-        if (docs.length > 0) {
-          const categories: Level[] = docs.map((doc) => ({
-            name: doc.name,
-            description: doc.description,
-            slug: doc.slug,
-          }));
-
-          setLevels(categories);
-        } else {
-          setLevels(FALLBACK_LEVELS);
-        }
-      } catch {
-        setLevels(FALLBACK_LEVELS);
-      } finally {
-        setLevelsLoading(false);
-      }
-    })();
-  }, []);
 
   const fadeInUp = {
     hidden: { opacity: 0, y: 30 },
@@ -357,9 +334,14 @@ duration-300
           variants={fadeInUp}
           className="text-center mb-16"
         >
-          <h2 className="text-4xl font-bold mb-4 tracking-tight">Browse by Academic Level</h2>
+          <h2 className="text-4xl font-bold mb-4 tracking-tight">
+            Find a Tutor for{" "}
+            <span className="text-striped">
+              Your Level
+            </span>
+          </h2>
           <p className="text-lg text-muted-foreground">
-            Find specialists for your specific educational journey
+            Explore tutors who can help you reach your academic goals.
           </p>
         </motion.div>
         <motion.div
@@ -453,23 +435,23 @@ duration-300
             {[
               {
                 num: "01",
-                title: "Browse",
+                title: "Find Tutors",
                 desc: "Search tutors by subject and level. Its easy.. Trust me!"
               },
               {
                 num: "02",
-                title: "Compare",
+                title: "Compare Them!",
                 desc: "Read tutor profiles and reviews. Be judgy, its fun!"
               },
               {
                 num: "03",
-                title: "Connect",
+                title: "Choose the Best One...",
                 desc: "Contact us and schedule a demo. Test us and the tutor.."
               },
               {
                 num: "04",
-                title: "Flex",
-                desc: "Now that you easily got a tutor, Flex to your friends know about us!"
+                title: "FLLLEXXX!!!",
+                desc: "Now that you easily got a tutor, Flex to your friends about us!"
               }
             ].map((step) => (
               <Card
@@ -676,7 +658,7 @@ duration-300
             </div>
           )}
 
-        {/* Review CTA */}
+          {/* Review CTA */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             whileInView={{ opacity: 1, y: 0 }}
