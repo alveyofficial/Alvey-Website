@@ -21,6 +21,10 @@ export default defineConfig({
     nitro({
       preset: "node-server",
       serveStatic: true,
+      routeRules: {
+        "/sw.js": { headers: { "cache-control": "no-store" } },
+        "/manifest.webmanifest": { headers: { "cache-control": "no-store" } },
+      },
       rolldownConfig: {
         external: [/^firebase-admin(\/|$)/],
       },

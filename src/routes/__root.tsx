@@ -76,7 +76,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      {
+        name: "viewport",
+        content:
+          "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover",
+      },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "Alvey" },
+      { name: "theme-color", content: "#245a72" },
       // Fallback title / description — individual routes override these
       { title: "Alvey | Find the Right Tutor" },
       {
@@ -117,18 +126,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
       {
         rel: "icon",
-        href: "/favicon%20A.png",
-        type: "image/png",
-      },
-      {
-        rel: "apple-touch-icon",
-        href: "/favicon%20A.png",
-      },
-      {
-        rel: "icon",
         href: "/favicon.ico",
         type: "image/x-icon",
       },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icon-192.png" },
     ],
     // Site-wide JSON-LD: Organization + WebSite
     scripts: [
@@ -204,6 +206,16 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   // Firebase connectivity is verified implicitly by the SDK on first auth/firestore call.
+
+  // Register the service worker in production only (never in dev, where it
+  // would fight the dev server's HMR websocket).
+  useEffect(() => {
+    if (import.meta.env.PROD && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch((err) => {
+        console.warn("sw registration failed:", err);
+      });
+    }
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -57,7 +57,7 @@ export function usePushNotifications(): UsePushNotificationsResult {
 
       // Register the service worker and get the FCM token
       const registration = await navigator.serviceWorker.register(
-        "/firebase-messaging-sw.js",
+        "/sw.js",
       );
 
       const vapidKey = (import.meta as ImportMeta & { env?: Record<string, string | undefined> })
