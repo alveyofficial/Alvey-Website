@@ -29,6 +29,11 @@ import {
 } from "firebase/storage";
 import { db, storage, auth, getCurrentUser } from "@/integrations/firebase/client";
 import type { UserRole } from "@/lib/user-role";
+import type { BlogPostingSlots } from "@/lib/blog-slots";
+
+export interface BlogPostingSlotsConfig extends BlogPostingSlots {
+  updatedAt?: string;
+}
 
 
 export interface Tutor {
@@ -380,6 +385,7 @@ const COLLECTIONS = {
   SCHEDULES: "schedules",
   ASSIGNMENTS: "student_tutor_assignments",
   BLOG_POSTS: "blog_posts",
+  BLOG_SETTINGS: "blog_settings",
   BOOKINGS: "bookings",
   PAYMENTS: "payments",
   EFFAT_TUTOR_APPLICATIONS: 'effat_tutor_applications',
@@ -2678,6 +2684,64 @@ export const DataStore = {
   deleteBlogPost: async (id: string): Promise<void> => {
     await deleteDocument(COLLECTIONS.BLOG_POSTS, id);
   },
+
+  getScheduledBlogPosts: async (): Promise<BlogPost[]> => {
+    try {
+      const docs = await listDocuments(COLLECTIONS.BLOG_POSTS, [
+        Query.equal("status", "scheduled"),
+      ]);
+      return docs as unknown as BlogPost[];
+    } catch (err) {
+      console.error("Failed to get scheduled blog posts:", err);
+      return [];
+    }
+  },
+
+  getBlogPostingSlots: async (): Promise<BlogPostingSlotsConfig | null> => {
+    try {
+      const doc = await getDocument(COLLECTIONS.BLOG_SETTINGS, "posting_slots");
+      if (!doc) return null;
+
+      const slots = Array.isArray(doc.slots)
+        ? doc.slots
+            .map((slot: any) => ({
+              day: safeNumber(slot?.day, 0),
+              time: safeString(slot?.time),
+            }))
+            .filter(
+              (slot: { day: number; time: string }) =>
+                slot.day >= 1 && slot.day <= 7 && /^\d{2}:\d{2}$/.test(slot.time)
+            )
+        : [];
+
+      return {
+        slots,
+        timezone: safeString(doc.timezone, "UTC"),
+        updatedAt: safeString(doc.updatedAt) || undefined,
+      };
+    } catch (err) {
+      console.error("Failed to get blog posting slots:", err);
+      return null;
+    }
+  },
+
+  saveBlogPostingSlots: async (config: BlogPostingSlotsConfig): Promise<void> => {
+    const slots = (config.slots || [])
+      .map((slot) => ({
+        day: safeNumber(slot?.day, 0),
+        time: safeString(slot?.time),
+      }))
+      .filter(
+        (slot) => slot.day >= 1 && slot.day <= 7 && /^\d{2}:\d{2}$/.test(slot.time)
+      );
+
+    await upsertDocument(COLLECTIONS.BLOG_SETTINGS, "posting_slots", {
+      slots,
+      timezone: safeString(config.timezone, "UTC"),
+      updatedAt: new Date().toISOString(),
+    });
+  },
+
   // --- REVIEWS ---
   submitReview: async (review: {
     student_id: string;
