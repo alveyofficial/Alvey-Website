@@ -1,7 +1,15 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getCurrentUser, firebase } from "@/integrations/firebase/client";
+import {
+  getCurrentUser,
+  firebase,
+  app,
+  completeOAuthRedirect,
+  signInWithDiscordToken,
+  friendlyAuthError,
+} from "@/integrations/firebase/client";
 import type { NormalizedUser } from "@/integrations/firebase/client";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { DataStore } from "@/lib/data-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -125,19 +133,90 @@ function AuthPage() {
   const [displayName, setDisplayName] = useState("");
   const [showSignInPassword, setShowSignInPassword] = useState(false);
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState<string | null>(null);
 
-  // Redirect if already logged in
+  // Mount effect: finish OAuth/custom-token sign-ins, then fall back to a
+  // plain already-logged-in redirect.
   useEffect(() => {
+    let cancelled = false;
+
     (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const dct = params.get("dct");
+      const errorParam = params.get("error");
+
+      if (errorParam) {
+        toast.error(decodeURIComponent(errorParam));
+        // Clean the query string so the toast doesn't re-fire on refresh.
+        window.history.replaceState({}, "", window.location.pathname);
+        return;
+      }
+
+      if (dct) {
+        setPendingMessage("Completing sign-in…");
+        try {
+          const { user, error } = await signInWithDiscordToken(dct);
+          if (error) throw error;
+          if (!user) throw new Error("Discord sign-in returned no user.");
+          if (cancelled) return;
+          await ensureUserRecord(user.displayName ?? "");
+          const roles = await DataStore.getUserRoles(user.id);
+          redirectByRole(roles, navigate);
+          toast.success("Welcome to Alvey!");
+        } catch (err) {
+          console.error(err);
+          toast.error(friendlyAuthError(err));
+        } finally {
+          if (!cancelled) setPendingMessage(null);
+        }
+        return;
+      }
+
+      try {
+        const { user, error } = await completeOAuthRedirect();
+        if (error) {
+          // Real OAuth failures (unauthorized domain, disabled provider, …)
+          const code = (error as { code?: string }).code ?? "";
+          if (
+            code === "auth/unauthorized-domain" ||
+            code === "auth/operation-not-allowed" ||
+            code === "auth/invalid-oauth-provider" ||
+            code === "auth/invalid-credential"
+          ) {
+            toast.error(friendlyAuthError(error));
+          } else {
+            console.warn("getRedirectResult:", error);
+          }
+        } else if (user) {
+          setPendingMessage("Signing you in…");
+          try {
+            await ensureUserRecord(user.displayName ?? "");
+            const roles = await DataStore.getUserRoles(user.id);
+            redirectByRole(roles, navigate);
+            toast.success("Welcome to Alvey!");
+          } finally {
+            if (!cancelled) setPendingMessage(null);
+          }
+          return;
+        }
+      } catch (err) {
+        console.error(err);
+        toast.error(friendlyAuthError(err));
+      }
+
+      // Plain already-logged-in redirect (only when nothing above handled it)
       const user = await getCurrentUser();
-      if (user) {
+      if (user && !cancelled) {
         await ensureUserRecord();
-        const uid = user.id;
-        const roles = await DataStore.getUserRoles(uid);
+        const roles = await DataStore.getUserRoles(user.id);
         redirectByRole(roles, navigate);
       }
     })();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -197,20 +276,36 @@ function AuthPage() {
     firebase.auth.signInWithOAuth("google", { redirect_uri: `${origin}/auth` });
   };
 
-  const handleLinkedIn = () => {
-    const origin = window.location.origin;
-    firebase.auth.signInWithOAuth("linkedin", { redirect_uri: `${origin}/auth` });
-  };
-
-  const handleDiscord = () => {
-    const origin = window.location.origin;
-    firebase.auth.signInWithOAuth("discord", { redirect_uri: `${origin}/auth` });
+  const handleDiscord = async () => {
+    setLoading(true);
+    try {
+      // Callables live in us-central1 by default — keep it explicit.
+      const discordFn = httpsCallable(getFunctions(app, "us-central1"), "discordAuthUrl");
+      const res = await discordFn();
+      const url = (res.data as { url?: string })?.url;
+      if (!url) throw new Error("Discord sign-in is not configured.");
+      window.location.assign(url);
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err?.message || "Couldn't start Discord sign-in.");
+      setLoading(false);
+    }
   };
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
     <div className="min-h-dvh flex items-center justify-center bg-background px-4 py-12 relative">
+      {/* Pending OAuth / custom-token sign-in overlay */}
+      {pendingMessage && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+          <div className="text-center space-y-3">
+            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
+            <p className="text-sm text-muted-foreground">{pendingMessage}</p>
+          </div>
+        </div>
+      )}
+
       {/* Theme toggle — top-right corner */}
       <button
         onClick={toggleTheme}
@@ -386,18 +481,6 @@ function AuthPage() {
                   />
                 </svg>
                 Continue with Google
-              </Button>
-
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={handleLinkedIn}
-                disabled={loading}
-              >
-                <span className="mr-2 flex h-5 w-5 items-center justify-center rounded bg-[#0A66C2] text-xs font-bold text-white">
-                  in
-                </span>
-                Continue with LinkedIn (wait this doesnt work...)
               </Button>
 
               <Button

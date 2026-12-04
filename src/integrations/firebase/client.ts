@@ -10,6 +10,10 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import {
   getAuth,
+  setPersistence,
+  browserLocalPersistence,
+  getRedirectResult,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut as firebaseSignOut,
@@ -80,9 +84,18 @@ function getFirebaseApp(): FirebaseApp {
   return initializeApp(firebaseConfig);
 }
 
-const app = getFirebaseApp();
+export const app = getFirebaseApp();
 
 export const auth = getAuth(app);
+
+// Persist the auth session in the browser so OAuth/redirect flows and
+// refreshes keep the user signed in. Skipped during SSR (no window).
+if (typeof window !== "undefined") {
+  setPersistence(auth, browserLocalPersistence).catch((err) => {
+    console.warn("Failed to set auth persistence:", err);
+  });
+}
+
 export const db = getFirestore(app);
 
 if (import.meta.env.DEV && import.meta.env.VITE_USE_FIRESTORE_EMULATOR === "true") {
@@ -142,22 +155,74 @@ export async function getCurrentUser(): Promise<NormalizedUser | null> {
 // OAuth provider map
 // ---------------------------------------------------------------------------
 
-function getOAuthProvider(provider: string) {
+function getOAuthProvider(provider: "google" | "discord") {
   switch (provider) {
     case "google":
       return new GoogleAuthProvider();
-    case "apple":
-      return new OAuthProvider("apple.com");
-    case "microsoft":
-      return new OAuthProvider("microsoft.com");
     case "discord":
-      // Discord is not a built-in Firebase OAuth provider.
-      // Use a custom OAuthProvider if you add it in the Firebase console.
+      // Discord sign-in goes through the auth-discord Cloud Function
+      // (custom-token flow), not a built-in Firebase OAuth provider.
       return new OAuthProvider("discord.com");
-    case "linkedin":
-      return new OAuthProvider("linkedin.com");
     default:
       throw new Error(`Unsupported OAuth provider: ${provider}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Friendly auth error mapping
+// ---------------------------------------------------------------------------
+
+export function friendlyAuthError(error: unknown): string {
+  const code =
+    (error as { code?: string } | null)?.code ?? "";
+  switch (code) {
+    case "auth/unauthorized-domain":
+      return "This domain isn't authorized in Firebase Auth yet.";
+    case "auth/operation-not-allowed":
+      return "This sign-in method isn't enabled in the Firebase console.";
+    case "auth/invalid-oauth-provider":
+      return "That provider isn't configured.";
+    default:
+      return error instanceof Error ? error.message : String(error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// OAuth redirect / custom-token flows
+// ---------------------------------------------------------------------------
+
+/**
+ * Completes a `signInWithRedirect` flow (e.g. Google) if one is pending.
+ * Returns the signed-in user, or an error — never throws.
+ */
+export async function completeOAuthRedirect(): Promise<{
+  user: NormalizedUser | null;
+  error: unknown;
+}> {
+  try {
+    const credential = await getRedirectResult(auth);
+    if (!credential) return { user: null, error: null };
+    emitAuthChange(credential.user);
+    return { user: normalizeUser(credential.user), error: null };
+  } catch (error) {
+    return { user: null, error };
+  }
+}
+
+/**
+ * Signs in with the custom token minted by the auth-discord Cloud Function
+ * after a successful Discord OAuth callback (?dct= token).
+ */
+export async function signInWithDiscordToken(token: string): Promise<{
+  user: NormalizedUser | null;
+  error: unknown;
+}> {
+  try {
+    const credential = await signInWithCustomToken(auth, token);
+    emitAuthChange(credential.user);
+    return { user: normalizeUser(credential.user), error: null };
+  } catch (error) {
+    return { user: null, error };
   }
 }
 
@@ -309,7 +374,7 @@ export const firebase = {
     },
 
     async signInWithOAuth(
-      provider: "google" | "apple" | "microsoft" | "discord" | "linkedin",
+      provider: "google" | "discord",
       _opts?: { redirect_uri?: string; extraParams?: Record<string, string> },
     ) {
       try {
