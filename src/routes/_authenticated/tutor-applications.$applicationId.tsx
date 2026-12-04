@@ -111,7 +111,7 @@ function TutorApplicationPage() {
     };
 
     return (
-      <main className="min-h-screen bg-background p-6 flex items-center justify-center">
+      <main className="min-h-dvh bg-background p-6 flex items-center justify-center">
         <div className="max-w-lg w-full rounded-xl border border-border p-8 text-center space-y-3">
           <h1 className="text-xl font-semibold">
             {pageState === "denied" ? "Access Denied" :
@@ -133,7 +133,7 @@ function TutorApplicationPage() {
   const entries = Object.entries(application ?? {});
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8">
+    <main className="min-h-dvh bg-background px-4 py-8">
       <div className="max-w-4xl mx-auto space-y-6">
         <header className="space-y-2">
           <p className="text-sm text-muted-foreground">

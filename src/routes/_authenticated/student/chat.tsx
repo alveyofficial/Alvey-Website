@@ -200,7 +200,7 @@ function StudentChat() {
   if (loadError) return <ErrorState message="Could not load conversations." onRetry={() => window.location.reload()} />;
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] gap-0 border rounded-xl overflow-hidden">
+    <div className="flex h-[calc(100dvh-8rem)] gap-0 border rounded-xl overflow-hidden">
       {/* Sidebar */}
       <div className="w-72 shrink-0 border-r flex flex-col bg-card">
         <div className="px-4 py-3 border-b">

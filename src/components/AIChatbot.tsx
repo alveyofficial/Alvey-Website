@@ -184,7 +184,7 @@ export function AIChatbot() {
       {!isOpen && (
         <Button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-50"
+          className="fixed bottom-6 right-6 pb-safe pr-safe h-14 w-14 rounded-full shadow-lg z-50 select-none"
           size="icon"
           aria-label="Open AI Assistant"
         >
@@ -194,7 +194,7 @@ export function AIChatbot() {
 
       {isOpen && (
         <Card
-          className="fixed bottom-6 right-6 w-[calc(100vw-3rem)] sm:w-[380px] shadow-2xl flex flex-col z-50 max-h-[600px]"
+          className="fixed bottom-6 right-6 pb-safe pr-safe w-[calc(100vw-3rem)] sm:w-[380px] shadow-2xl flex flex-col z-50 max-h-[600px] select-none"
           style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
         >
           <CardHeader

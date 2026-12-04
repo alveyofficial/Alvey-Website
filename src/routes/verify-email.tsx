@@ -74,7 +74,7 @@ function VerifyEmailPage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4 py-12">
+    <div className="min-h-dvh flex items-center justify-center bg-background px-4 py-12">
       <Card className="w-full max-w-md text-center">
         <CardHeader>
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full">

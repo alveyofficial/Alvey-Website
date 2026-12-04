@@ -100,7 +100,7 @@ function ResetPasswordPage() {
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4 py-12 relative">
+    <div className="min-h-dvh flex items-center justify-center bg-background px-4 py-12 relative">
       {/* Theme toggle */}
       <button
         onClick={toggleTheme}

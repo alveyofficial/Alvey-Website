@@ -259,7 +259,7 @@ function AuthLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-dvh flex items-center justify-center">
         <div className="relative">
           <div className="h-10 w-10 rounded-full border-4 border-blue-600/20" />
           <div className="absolute inset-0 h-10 w-10 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />

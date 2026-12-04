@@ -41,7 +41,7 @@ export function PushNotificationPrompt() {
   };
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-slate-800 border rounded-xl shadow-lg px-4 py-3 flex items-center gap-3 max-w-sm w-full">
+    <div className="fixed bottom-4 pb-safe left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-slate-800 border rounded-xl shadow-lg px-4 py-3 flex items-center gap-3 max-w-sm w-full select-none">
       <Bell className="h-5 w-5 text-blue-600 shrink-0" aria-hidden="true" />
       <p className="flex-1 text-sm text-foreground">
         Stay updated with lesson reminders and announcements

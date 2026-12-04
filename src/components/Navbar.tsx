@@ -140,7 +140,7 @@ export function Navbar() {
   ];
 
   return (
-    <nav className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
+    <nav className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/60 pt-safe select-none">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2.5 group">
@@ -247,7 +247,7 @@ export function Navbar() {
           )}
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="text-muted-foreground hover:text-foreground p-1.5 focus:outline-none focus:ring-2 focus:ring-[#3D7F8F] rounded-lg"
+            className="text-muted-foreground hover:text-foreground p-1.5 focus:outline-none focus:ring-2 focus:ring-[#3D7F8F] rounded-lg select-none"
             aria-label="Toggle Navigation Menu"
           >
             {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}

@@ -80,7 +80,7 @@ function AdminChats() {
         </p>
       </div>
 
-      <div className="flex h-[calc(100vh-13rem)] min-h-[500px] border rounded-xl overflow-hidden">
+      <div className="flex h-[calc(100dvh-13rem)] min-h-[500px] border rounded-xl overflow-hidden">
         {/* Conversation list */}
         <div className="w-80 shrink-0 border-r flex flex-col bg-card">
           <div className="px-4 py-3 border-b">

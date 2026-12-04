@@ -196,11 +196,11 @@ export function PortalLayout({
     }`;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
       {/* Sidebar: compact icons on tablet, expandable on desktop. */}
       <aside
         aria-label="Portal navigation"
-        className={`hidden h-screen shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex ${
+        className={`hidden h-dvh shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex select-none ${
           isCollapsed ? "w-[72px]" : "w-[72px] lg:w-64"
         }`}
       >
@@ -287,8 +287,8 @@ export function PortalLayout({
         </footer>
       </aside>
 
-      <div className="flex h-screen min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4 md:hidden">
+      <div className="flex h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4 pt-safe select-none md:hidden">
           <Link to="/" aria-label="Alvey home" className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
               <GraduationCap className="h-4 w-4" />
@@ -331,7 +331,7 @@ export function PortalLayout({
           inert={!isMobileMenuOpen}
           tabIndex={-1}
           onKeyDown={keepFocusInDrawer}
-          className={`fixed bottom-0 left-0 top-14 z-50 flex w-[min(20rem,85vw)] flex-col border-r border-border bg-card text-card-foreground shadow-xl transition-transform duration-200 md:hidden ${
+          className={`fixed bottom-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-50 flex w-[min(20rem,85vw)] flex-col border-r border-border bg-card text-card-foreground shadow-xl transition-transform duration-200 pb-safe select-none md:hidden ${
             isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -388,7 +388,7 @@ export function PortalLayout({
                 aria-label="Dark mode"
                 title={isDark ? "Switch to light mode" : "Switch to dark mode"}
                 onClick={toggleTheme}
-                className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="inline-flex h-9 select-none items-center gap-2 rounded-md border border-border bg-card px-2.5 text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 {isDark ? <Moon className="h-4 w-4" aria-hidden="true" /> : <Sun className="h-4 w-4" aria-hidden="true" />}
                 <span
