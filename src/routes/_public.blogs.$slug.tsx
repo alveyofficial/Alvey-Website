@@ -6,6 +6,7 @@ import {
   Clock,
   BookOpen,
 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 import { DataStore, type BlogPost } from "@/lib/data-store";
 import { seoMeta, seoLinks } from "@/lib/seo";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_public/blogs/$slug")({
   loader: async ({ params }) => {
     try {
-      const posts = await DataStore.getBlogPosts();
+      const posts = await DataStore.getBlogPosts(true);
 
       const post =
         posts.find(
@@ -24,13 +25,13 @@ export const Route = createFileRoute("/_public/blogs/$slug")({
 
       const relatedPosts = post
         ? posts
-            .filter(
-              (item) =>
-                item.status === "published" &&
-                item.$id !== post.$id &&
-                item.category === post.category,
-            )
-            .slice(0, 3)
+          .filter(
+            (item) =>
+              item.status === "published" &&
+              item.$id !== post.$id &&
+              item.category === post.category,
+          )
+          .slice(0, 3)
         : [];
 
       return { post, relatedPosts };
@@ -164,8 +165,8 @@ function BlogPostPage() {
 
         {/* Content */}
         <div className={`${post.image ? "mt-12" : "mt-10"} mx-auto max-w-3xl`}>
-          <div className="prose prose-lg dark:prose-invert max-w-none whitespace-pre-wrap leading-8">
-            {post.content}
+          <div className="prose prose-lg dark:prose-invert max-w-none leading-8 break-words">
+            <ReactMarkdown>{post.content}</ReactMarkdown>
           </div>
         </div>
 

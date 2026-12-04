@@ -121,9 +121,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
 
-      allow create: if isAdmin()
-        || (isOwner(userId)
-            && request.resource.data.role == 'student');
+      allow create: if isAdmin() || (isOwner(userId) && request.resource.data.role == 'guest');
 
       allow update: if isAdmin()
         || (isOwner(userId)

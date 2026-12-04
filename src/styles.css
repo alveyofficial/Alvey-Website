@@ -174,11 +174,9 @@ h6 {
     top: calc(-1 * var(--section-blend-height, 4rem));
     height: var(--section-blend-height, 4rem);
     pointer-events: none;
-    background: linear-gradient(
-      to bottom,
-      transparent 0%,
-      var(--section-blend-color, transparent) 100%
-    );
+    background: linear-gradient(to bottom,
+        transparent 0%,
+        var(--section-blend-color, transparent) 100%);
   }
 }
 
@@ -216,13 +214,11 @@ h6 {
   font-family: "Manrope", sans-serif;
   font-style: normal;
   font-weight: 800;
-  background-image: repeating-linear-gradient(
-    0deg,
-    #164E5E 0px,
-    #164E5E 2px,
-    transparent 2px,
-    transparent 4px
-  );
+  background-image: repeating-linear-gradient(0deg,
+      #164E5E 0px,
+      #164E5E 2px,
+      transparent 2px,
+      transparent 4px);
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
@@ -230,13 +226,11 @@ h6 {
 }
 
 .dark .text-striped {
-  background-image: repeating-linear-gradient(
-    0deg,
-    #6FD4D8 0px,
-    #6FD4D8 2px,
-    transparent 2px,
-    transparent 4px
-  );
+  background-image: repeating-linear-gradient(0deg,
+      #6FD4D8 0px,
+      #6FD4D8 2px,
+      transparent 2px,
+      transparent 4px);
 }
 
 /* Converging light rays for tutor track cards */
@@ -246,7 +240,7 @@ h6 {
   overflow: hidden;
 }
 
-.track-card > * {
+.track-card>* {
   position: relative;
   z-index: 2;
 }
@@ -280,22 +274,18 @@ h6 {
 
 .track-card--igcse::before,
 .track-card--igcse::after {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(22, 78, 94, 0.75),
-    rgba(61, 127, 143, 1)
-  );
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(255, 255, 255, 0.22),
+      rgba(180, 245, 255, 0.8));
 }
 
 .track-card--effat::before,
 .track-card--effat::after {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.22),
-    rgba(180, 245, 255, 0.8)
-  );
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(255, 255, 255, 0.22),
+      rgba(180, 245, 255, 0.8));
 }
 
 .track-card:hover::before,
@@ -316,6 +306,7 @@ h6 {
     transform: scaleX(0);
     filter: blur(5px);
   }
+
   to {
     transform: scaleX(1);
     filter: blur(1px);
@@ -323,6 +314,7 @@ h6 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .track-card::before,
   .track-card::after {
     animation: none !important;
@@ -337,4 +329,3 @@ h6 {
     transform: scaleX(1);
   }
 }
-\n

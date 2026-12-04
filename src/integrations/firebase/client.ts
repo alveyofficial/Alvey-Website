@@ -226,7 +226,7 @@ export const firebase = {
           await setDoc(doc(db, "users", credential.user.uid), {
             email: credential.user.email,
             displayName,
-            role: "student",
+            role: "guest",
             createdAt: serverTimestamp(),
           });
         } catch (firestoreErr) {

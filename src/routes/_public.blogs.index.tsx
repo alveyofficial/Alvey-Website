@@ -12,6 +12,17 @@ import { DataStore, type BlogPost } from "@/lib/data-store";
 import { seoMeta, seoLinks } from "@/lib/seo";
 import { Input } from "@/components/ui/input";
 
+function getPlainText(content: string): string {
+  return content
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[#>*_~`]/g, "")
+    .replace(/^\s*[-+]\s+/gm, "")
+    .replace(/^\s*\d+\.\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 export const Route = createFileRoute("/_public/blogs/")({
   head: () => ({
     meta: seoMeta({
@@ -48,7 +59,7 @@ function BlogsPage() {
   const [newsletterMessage, setNewsletterMessage] = useState("");
 
   useEffect(() => {
-    DataStore.getBlogPosts()
+    DataStore.getBlogPosts(true)
       .then(setPosts)
       .catch((error) => {
         console.error("Failed to load blog posts:", error);
@@ -82,7 +93,7 @@ function BlogsPage() {
       const matchesSearch =
         !query ||
         post.title.toLowerCase().includes(query) ||
-        post.content.toLowerCase().includes(query);
+        getPlainText(post.content).toLowerCase().includes(query);
 
       return matchesCategory && matchesSearch;
     });
@@ -394,7 +405,7 @@ function BlogCard({ post }: { post: BlogPost }) {
           </h3>
 
           <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">
-            {post.content}
+            {getPlainText(post.content)}
           </p>
 
           <div className="mt-5 flex items-center justify-between text-sm">
@@ -468,7 +479,7 @@ function CategorySection({
                 </h3>
 
                 <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
-                  {post.content}
+                  {getPlainText(post.content)}
                 </p>
               </div>
             </Link>

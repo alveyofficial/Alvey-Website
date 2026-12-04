@@ -288,8 +288,10 @@ function TrackChooser({ onSelect }: { onSelect: (v: "igcse" | "effat") => void }
         </p>
       </motion.div>
 
+
+
+      {/* IGCSE card */}
       <div className="grid sm:grid-cols-2 gap-6">
-        {/* IGCSE card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -297,20 +299,24 @@ function TrackChooser({ onSelect }: { onSelect: (v: "igcse" | "effat") => void }
         >
           <button
             onClick={() => onSelect("igcse")}
-            className="w-full text-left bg-card border-2 border-border hover:border-[#164E5E] rounded-3xl p-8 shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1 group track-card track-card--igcse"
+            className="w-full text-left bg-card text-foreground border-2 border-border hover:border-[#164E5E] hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white active:bg-gradient-to-br active:from-[#164E5E] active:to-[#3D7F8F] rounded-3xl p-8 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group track-card track-card--igcse"
           >
-            <div className="h-12 w-12 rounded-2xl bg-[#164E5E]/10 dark:bg-[#164E5E]/30 flex items-center justify-center mb-5 group-hover:bg-[#164E5E] transition-colors">
-              <GraduationCap className="h-6 w-6 text-[#164E5E] group-hover:text-white transition-colors" />
+            <div className="h-12 w-12 rounded-2xl bg-[#164E5E]/10 group-hover:bg-white/20 group-active:bg-white/20 flex items-center justify-center mb-5 transition-colors">
+              <GraduationCap className="h-6 w-6 text-[#164E5E] group-hover:text-white group-active:text-white transition-colors" />
             </div>
+
             <h2 className="text-xl font-bold mb-2">IGCSE / A-Level Tutor</h2>
-            <p className="text-muted-foreground text-sm leading-relaxed">
+
+            <p className="text-muted-foreground group-hover:text-white/80 group-active:text-white/80 text-sm leading-relaxed transition-colors">
               Teach the subjects you excelled in, IGCSE, AS, and A-Level curricula across Cambridge, Edexcel, and AQA.
             </p>
-            <div className="mt-6 text-sm font-semibold text-[#164E5E] dark:text-[#6FD4D8]">
+
+            <div className="mt-6 text-sm font-semibold text-[#164E5E] dark:text-[#6FD4D8] group-hover:text-white/90 group-active:text-white/90 transition-colors">
               Apply now →
             </div>
           </button>
         </motion.div>
+
 
         {/* Effat card */}
         <motion.div
@@ -336,6 +342,7 @@ function TrackChooser({ onSelect }: { onSelect: (v: "igcse" | "effat") => void }
         </motion.div>
       </div>
     </div>
+
   );
 }
 

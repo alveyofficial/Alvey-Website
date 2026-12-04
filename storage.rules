@@ -37,9 +37,6 @@ service firebase.storage {
     }
 
     match /booking-receipts/{bookingId}/{fileName} {
-
-      // Only the student who owns the booking can upload,
-      // and only while payment is awaiting verification.
       allow create: if isBookingStudent(bookingId)
         && bookingData(bookingId).status == 'awaiting_payment'
         && request.resource.size <= 10 * 1024 * 1024
@@ -49,27 +46,42 @@ service firebase.storage {
           'application/pdf'
         ];
 
-      // The booking's student and admins can view its receipt.
       allow read: if isBookingStudent(bookingId) || isAdmin();
-
-      // No replacing or deleting uploaded receipts through the client.
       allow update, delete: if false;
     }
 
-    // -------------------------------------------------------------------------
-    // effat_proofs — authenticated upload (images/PDFs ≤ 5 MB), admin-only read
-    // -------------------------------------------------------------------------
-    // Legacy flat paths: preserve admin access to previously uploaded proofs.
-match /effat_proofs/{fileName} {
-  allow read: if isAdmin();
-  allow write: if false;
-}
+    // Blog images: public viewing, admin-only uploads.
+    match /blog-images/{userId}/{fileName} {
+      allow read: if true;
 
-// New UID-scoped proof uploads.
-match /effat_proofs/{userId}/{fileName} {
-  allow create: if request.auth != null && request.auth.uid == userId && request.resource.size <= 5 * 1024 * 1024 && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
-  allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
-  allow update, delete: if false;
-   }
+      allow create: if isAdmin()
+        && request.auth.uid == userId
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+
+      allow update, delete: if false;
+    }
+
+    // Legacy flat paths: preserve admin access to previously uploaded proofs.
+    match /effat_proofs/{fileName} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // New UID-scoped proof uploads.
+    match /effat_proofs/{userId}/{fileName} {
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size <= 5 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('image/.*')
+          || request.resource.contentType == 'application/pdf'
+        );
+
+      allow read: if request.auth != null
+        && (request.auth.uid == userId || isAdmin());
+
+      allow update, delete: if false;
+    }
   }
 }

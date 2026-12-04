@@ -2627,9 +2627,13 @@ export const DataStore = {
     });
   },
   // --- BLOGSS ---
-  getBlogPosts: async (): Promise<BlogPost[]> => {
+  getBlogPosts: async (publishedOnly = false): Promise<BlogPost[]> => {
     try {
-      const docs = await listDocuments(COLLECTIONS.BLOG_POSTS);
+      const queries = publishedOnly
+        ? [Query.equal("status", "published")]
+        : [];
+
+      const docs = await listDocuments(COLLECTIONS.BLOG_POSTS, queries);
       return docs as unknown as BlogPost[];
     } catch (err) {
       console.error("Failed to get blog posts:", err);
@@ -4563,6 +4567,32 @@ export const DataStore = {
     await uploadBytes(fileRef, file);
     const url = await getDownloadURL(fileRef);
     return { fileId: fileRef.fullPath, url };
+  },
+
+  uploadBlogImage: async (
+    file: File,
+    userId: string,
+  ): Promise<{ fileId: string; url: string }> => {
+    if (!file.type.startsWith("image/")) {
+      throw new Error("Please select an image.");
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("Blog images must be smaller than 5 MB.");
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const fileRef = storageRef(
+      storage,
+      `blog-images/${userId}/${crypto.randomUUID()}-${safeName}`,
+    );
+
+    await uploadBytes(fileRef, file, { contentType: file.type });
+
+    return {
+      fileId: fileRef.fullPath,
+      url: await getDownloadURL(fileRef),
+    };
   },
 
   getFilePreviewUrl: async (_bucketId: string, fileId: string, _width = 256): Promise<string> => {

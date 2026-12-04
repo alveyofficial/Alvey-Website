@@ -16,7 +16,7 @@
  * Sends a formatted Discord embed to DISCORD_WEBHOOK_URL.
  * Sends a confirmation email to the submitter via Resend.
  */
-
+const crypto = require("crypto");
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
@@ -694,5 +694,199 @@ exports.onRecruitmentApplicationStatusUpdated = onDocumentUpdated(
       event.params.applicationId,
       after
     );
+  }
+);
+
+
+const BLOG_DELIVERY_COLLECTION = "blog_newsletter_deliveries";
+const BLOG_SITE_URL = "https://alvey.study";
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]);
+}
+
+async function sendBlogNewsletter(postId, post) {
+  const apiKey = resendApiKey.value();
+
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is not configured");
+  }
+
+  if (!post.title || !post.slug) {
+    logger.warn("Skipping blog newsletter: missing title or slug", { postId });
+    return;
+  }
+
+  const subscribersSnapshot = await adminDb
+    .collection("newsletter_subscribers")
+    .where("status", "==", "subscribed")
+    .get();
+
+  const articleUrl = `${BLOG_SITE_URL}/blogs/${encodeURIComponent(post.slug)}`;
+  const title = escapeHtml(post.title);
+  const category = escapeHtml(post.category || "Alvey Blog");
+  const excerpt = escapeHtml(
+    String(post.content || "")
+      .replace(/[#*_`>\[\]()!]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 280)
+  );
+
+  for (const subscriber of subscribersSnapshot.docs) {
+    const email = subscriber.data().email;
+
+    if (typeof email !== "string" || !email.includes("@")) continue;
+
+    const deliveryRef = adminDb
+      .collection(BLOG_DELIVERY_COLLECTION)
+      .doc(`${postId}_${subscriber.id}`);
+
+    const claimed = await adminDb.runTransaction(async (transaction) => {
+      const previous = await transaction.get(deliveryRef);
+
+      if (previous.exists && previous.data().status === "sent") {
+        return false;
+      }
+
+      const leaseUntil = previous.data()?.leaseUntil?.toMillis?.() || 0;
+
+      if (
+        previous.exists &&
+        previous.data().status === "processing" &&
+        leaseUntil > Date.now()
+      ) {
+        return false;
+      }
+
+      transaction.set(deliveryRef, {
+        status: "processing",
+        postId,
+        subscriberId: subscriber.id,
+        leaseUntil: Timestamp.fromMillis(Date.now() + DELIVERY_LEASE_MS),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
+      return true;
+    });
+
+    if (!claimed) continue;
+
+    const unsubscribeToken = crypto.randomBytes(32).toString("hex");
+    const unsubscribeTokenHash = crypto
+      .createHash("sha256")
+      .update(unsubscribeToken)
+      .digest("hex");
+
+    const tokenRef = adminDb
+      .collection("newsletter_unsubscribe_tokens")
+      .doc(unsubscribeTokenHash);
+
+    const unsubscribeUrl =
+      `${BLOG_SITE_URL}/api/public/newsletter/unsubscribe?token=${unsubscribeToken}`;
+
+    try {
+      await tokenRef.set({
+        subscriberId: subscriber.id,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: "Alvey <noreply@alvey.study>",
+          to: [email],
+          subject: `New on the Alvey Blog: ${post.title}`,
+          html: `
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172b36">
+              <p style="color:#164e5e;font-weight:bold">ALVEY BLOG · ${category}</p>
+              <h1>${title}</h1>
+              <p>${excerpt}${excerpt.length >= 280 ? "..." : ""}</p>
+              <p>
+                <a href="${articleUrl}" style="display:inline-block;background:#164e5e;color:white;padding:12px 20px;text-decoration:none;border-radius:6px">
+                  Read article
+                </a>
+              </p>
+              <hr />
+              <p style="font-size:12px;color:#667">
+                You're receiving this because you subscribed to Alvey blog updates.
+                <a href="${unsubscribeUrl}">Unsubscribe</a>
+              </p>
+            </div>
+          `,
+        }),
+      });
+
+      if (!response.ok) {
+        const details = await response.text();
+        throw new Error(`Resend HTTP ${response.status}: ${details}`);
+      }
+
+      await deliveryRef.update({
+        status: "sent",
+        sentAt: FieldValue.serverTimestamp(),
+        leaseUntil: FieldValue.delete(),
+      });
+    } catch (error) {
+      await Promise.all([
+        deliveryRef.delete().catch(() => { }),
+        tokenRef.delete().catch(() => { }),
+      ]);
+
+      logger.error("Blog newsletter delivery failed", {
+        postId,
+        subscriberId: subscriber.id,
+        message: error.message,
+      });
+    }
+  }
+
+  logger.info("Blog newsletter processing completed", {
+    postId,
+    subscriberCount: subscribersSnapshot.size,
+  });
+}
+
+exports.onBlogPostCreated = onDocumentCreated(
+  {
+    document: "blog_posts/{postId}",
+    region: "me-central1",
+    secrets: [resendApiKey],
+    retry: true,
+  },
+  async (event) => {
+    const post = event.data?.data();
+    if (!post || post.status !== "published") return;
+
+    await sendBlogNewsletter(event.params.postId, post);
+  }
+);
+
+exports.onBlogPostPublished = onDocumentUpdated(
+  {
+    document: "blog_posts/{postId}",
+    region: "me-central1",
+    secrets: [resendApiKey],
+    retry: true,
+  },
+  async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+
+    if (before.status === "published" || after.status !== "published") {
+      return;
+    }
+
+    await sendBlogNewsletter(event.params.postId, after);
   }
 );

@@ -883,7 +883,12 @@ function AdminTutorApplications() {
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "igcse" | "effat")} className="mb-6">
         <TabsList>
-          <TabsTrigger value="igcse">IGCSE / A-Level</TabsTrigger>
+          <TabsTrigger
+            value="igcse"
+            className="hover:bg-[#164E5E]/10 hover:text-[#164E5E] dark:hover:bg-[#164E5E]/30 dark:hover:text-[#6FD4D8]"
+          >
+            IGCSE / A-Level
+          </TabsTrigger>
           <TabsTrigger value="effat" className="gap-1.5">
             Effat University
             {effatApplications.filter((a) => a.status === "pending").length > 0 && (
@@ -1001,13 +1006,13 @@ function AdminTutorApplications() {
               <div className="h-8 w-8 rounded-full border-4 border-[#164E5E] border-t-transparent animate-spin" />
             </div>
           ) : effatApplications.filter((a) => {
-              if (!effatSearch) return true;
-              const q = effatSearch.toLowerCase();
-              const name = (a.fullName || a.full_name || "").toLowerCase();
-              const email = (a.email || a.effatEmail || "").toLowerCase();
-              const courses = (a.courses ?? []).map((c: any) => `${c.courseCode} ${c.courseTitle}`).join(" ").toLowerCase();
-              return name.includes(q) || email.includes(q) || courses.includes(q);
-            }).length === 0 ? (
+            if (!effatSearch) return true;
+            const q = effatSearch.toLowerCase();
+            const name = (a.fullName || a.full_name || "").toLowerCase();
+            const email = (a.email || a.effatEmail || "").toLowerCase();
+            const courses = (a.courses ?? []).map((c: any) => `${c.courseCode} ${c.courseTitle}`).join(" ").toLowerCase();
+            return name.includes(q) || email.includes(q) || courses.includes(q);
+          }).length === 0 ? (
             <EmptyState
               icon={BookOpen}
               title="No Effat Applications"

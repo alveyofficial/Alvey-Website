@@ -70,6 +70,49 @@ type View = "auth" | "forgot" | "forgot-sent" | "verify-email";
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+type AuthAction = "sign-in" | "sign-up";
+
+function getAuthErrorMessage(error: unknown, action: AuthAction): string {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String(error.code)
+      : "";
+
+  const messages: Record<string, string> = {
+    "auth/invalid-email": "Please enter a valid email address.",
+    "auth/network-request-failed":
+      "Network error. Check your internet connection and try again.",
+    "auth/too-many-requests":
+      "Too many attempts. Please wait a while before trying again.",
+    "auth/user-disabled":
+      "This account has been disabled. Please contact support.",
+    "auth/operation-not-allowed":
+      "This sign-in method is currently unavailable.",
+    "auth/invalid-api-key":
+      "Authentication is temporarily unavailable. Please contact support.",
+    "auth/internal-error":
+      "Something went wrong on our server. Please try again.",
+    "auth/email-already-in-use":
+      "An account with this email already exists. Try signing in instead.",
+    "auth/weak-password":
+      "Your password is too weak. Please choose a stronger password.",
+    "auth/missing-password":
+      "Please enter your password.",
+    "auth/invalid-credential":
+      "Incorrect email or password. Please check your credentials.",
+    "auth/wrong-password":
+      "Incorrect email or password. Please try again.",
+    "auth/user-not-found":
+      "Incorrect email or password. Please check your credentials.",
+  };
+
+  if (messages[code]) return messages[code];
+
+  return action === "sign-in"
+    ? "We couldn't sign you in. Please try again."
+    : "We couldn't create your account. Please try again.";
+}
+
 function AuthPage() {
   const navigate = useNavigate();
   const { isDark, toggleTheme } = useTheme();
@@ -111,43 +154,43 @@ function AuthPage() {
       const roles = await DataStore.getUserRoles(uid);
       redirectByRole(roles, navigate);
       toast.success("Yippiee Welcome backk!!");
-    } catch (err: any) {
-      console.error(err);
-      toast.error(err?.message || "Are you typing too fast? Invalid email or password! :(");
+    } catch (err: unknown) {
+      console.error("Sign-in failed:", err);
+      toast.error(getAuthErrorMessage(err, "sign-in"));
     } finally {
       setLoading(false);
     }
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
-  e.preventDefault();
-  setLoading(true);
+    e.preventDefault();
+    setLoading(true);
 
-  try {
-    const name = displayName.trim() || email.split("@")[0];
+    try {
+      const name = displayName.trim() || email.split("@")[0];
 
-    const { error } = await firebase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { display_name: name },
-        emailRedirectTo: `${window.location.origin}/verify-email`,
-      },
-    });
+      const { error } = await firebase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: name },
+          emailRedirectTo: `${window.location.origin}/verify-email`,
+        },
+      });
 
-    if (error) throw error;
+      if (error) throw error;
 
-    await ensureUserRecord(name);
+      await ensureUserRecord(name);
 
-    toast.success("Account created! Check your email to verify your account.");
-    setView("verify-email");
-  } catch (err: any) {
-    console.error(err);
-    toast.error(err?.message || "Failed to create account.");
-  } finally {
-    setLoading(false);
-  }
-};
+      toast.success("Account created! Check your email to verify your account.");
+      setView("verify-email");
+    } catch (err: unknown) {
+      console.error("Sign-up failed:", err);
+      toast.error(getAuthErrorMessage(err, "sign-up"));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleGoogle = () => {
     const origin = window.location.origin;

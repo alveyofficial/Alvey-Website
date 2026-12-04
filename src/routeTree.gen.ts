@@ -93,6 +93,7 @@ import { Route as ApiPublicTutorApplicationRouteImport } from './routes/api/publ
 import { Route as AuthenticatedStudentClassroomLessonIdRouteImport } from './routes/_authenticated/student/classroom.$lessonId'
 import { Route as AuthenticatedTutorClassroomLessonIdRouteImport } from './routes/_authenticated/tutor/classroom.$lessonId'
 import { Route as ApiPublicNewsletterSubscribeRouteImport } from './routes/api/public/newsletter/subscribe'
+import { Route as ApiPublicNewsletterUnsubscribeRouteImport } from './routes/api/public/newsletter/unsubscribe'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -562,6 +563,12 @@ const ApiPublicNewsletterSubscribeRoute =
     path: '/api/public/newsletter/subscribe',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicNewsletterUnsubscribeRoute =
+  ApiPublicNewsletterUnsubscribeRouteImport.update({
+    id: '/api/public/newsletter/unsubscribe',
+    path: '/api/public/newsletter/unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
@@ -646,6 +653,7 @@ export interface FileRoutesByFullPath {
   '/student/classroom/$lessonId': typeof AuthenticatedStudentClassroomLessonIdRoute
   '/tutor/classroom/$lessonId': typeof AuthenticatedTutorClassroomLessonIdRoute
   '/api/public/newsletter/subscribe': typeof ApiPublicNewsletterSubscribeRoute
+  '/api/public/newsletter/unsubscribe': typeof ApiPublicNewsletterUnsubscribeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PublicIndexRoute
@@ -729,6 +737,7 @@ export interface FileRoutesByTo {
   '/student/classroom/$lessonId': typeof AuthenticatedStudentClassroomLessonIdRoute
   '/tutor/classroom/$lessonId': typeof AuthenticatedTutorClassroomLessonIdRoute
   '/api/public/newsletter/subscribe': typeof ApiPublicNewsletterSubscribeRoute
+  '/api/public/newsletter/unsubscribe': typeof ApiPublicNewsletterUnsubscribeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -816,6 +825,7 @@ export interface FileRoutesById {
   '/_authenticated/student/classroom/$lessonId': typeof AuthenticatedStudentClassroomLessonIdRoute
   '/_authenticated/tutor/classroom/$lessonId': typeof AuthenticatedTutorClassroomLessonIdRoute
   '/api/public/newsletter/subscribe': typeof ApiPublicNewsletterSubscribeRoute
+  '/api/public/newsletter/unsubscribe': typeof ApiPublicNewsletterUnsubscribeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -902,6 +912,7 @@ export interface FileRouteTypes {
     | '/student/classroom/$lessonId'
     | '/tutor/classroom/$lessonId'
     | '/api/public/newsletter/subscribe'
+    | '/api/public/newsletter/unsubscribe'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -985,6 +996,7 @@ export interface FileRouteTypes {
     | '/student/classroom/$lessonId'
     | '/tutor/classroom/$lessonId'
     | '/api/public/newsletter/subscribe'
+    | '/api/public/newsletter/unsubscribe'
   id:
     | '__root__'
     | '/_authenticated'
@@ -1071,6 +1083,7 @@ export interface FileRouteTypes {
     | '/_authenticated/student/classroom/$lessonId'
     | '/_authenticated/tutor/classroom/$lessonId'
     | '/api/public/newsletter/subscribe'
+    | '/api/public/newsletter/unsubscribe'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1089,6 +1102,7 @@ export interface RootRouteChildren {
   ApiPublicStatsRoute: typeof ApiPublicStatsRoute
   ApiPublicTutorApplicationRoute: typeof ApiPublicTutorApplicationRoute
   ApiPublicNewsletterSubscribeRoute: typeof ApiPublicNewsletterSubscribeRoute
+  ApiPublicNewsletterUnsubscribeRoute: typeof ApiPublicNewsletterUnsubscribeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1681,6 +1695,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicNewsletterSubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/newsletter/unsubscribe': {
+      id: '/api/public/newsletter/unsubscribe'
+      path: '/api/public/newsletter/unsubscribe'
+      fullPath: '/api/public/newsletter/unsubscribe'
+      preLoaderRoute: typeof ApiPublicNewsletterUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1879,6 +1900,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicStatsRoute: ApiPublicStatsRoute,
   ApiPublicTutorApplicationRoute: ApiPublicTutorApplicationRoute,
   ApiPublicNewsletterSubscribeRoute: ApiPublicNewsletterSubscribeRoute,
+  ApiPublicNewsletterUnsubscribeRoute: ApiPublicNewsletterUnsubscribeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

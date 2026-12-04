@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Plus,
@@ -7,7 +8,16 @@ import {
   Trash2,
   Save,
   Star,
+  Bold,
+  Italic,
+  Heading2,
+  List,
+  ListOrdered,
+  Quote,
+  Link as LinkIcon,
+  ImagePlus,
 } from "lucide-react";
+import { auth } from "@/integrations/firebase/client"
 import { PageHeader, EmptyState } from "@/components/portal-shared";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,7 +39,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { firebase, getCurrentUser } from "@/integrations/firebase/client";
+import { firebase } from "@/integrations/firebase/client";
 import { DataStore, type BlogPost } from "@/lib/data-store";
 
 export const Route = createFileRoute("/_authenticated/admin/blogs")({
@@ -51,6 +61,10 @@ function AdminBlogs() {
   const [showEditor, setShowEditor] = useState(false);
   const [editing, setEditing] = useState<BlogPost | null>(null);
   const [saving, setSaving] = useState(false);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
 
   const [form, setForm] = useState({
     title: "",
@@ -122,7 +136,30 @@ function AdminBlogs() {
 
     setShowEditor(true);
   };
+  const insertMarkdown = (before: string, after = before) => {
+    const textarea = contentRef.current;
+    if (!textarea) return;
 
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = form.content.slice(start, end);
+    const replacement = selected || "text";
+    const updated =
+      form.content.slice(0, start) +
+      before +
+      replacement +
+      after +
+      form.content.slice(end);
+
+    setForm((current) => ({ ...current, content: updated }));
+
+    requestAnimationFrame(() => {
+      textarea.focus();
+      const selectionStart = start + before.length;
+      const selectionEnd = selectionStart + replacement.length;
+      textarea.setSelectionRange(selectionStart, selectionEnd);
+    });
+  };
   const handleSave = async () => {
     if (!form.title.trim()) {
       toast.error("Title is required");
@@ -170,18 +207,16 @@ function AdminBlogs() {
         title: form.title.trim(),
         slug: form.slug.trim().replace(/^\/+|\/+$/g, ""),
         content: form.content,
-        image: form.image.trim() || undefined,
+        ...(form.image.trim() && { image: form.image.trim() }),
         category: form.category,
         readTime: form.readTime.trim(),
         status: form.status,
-        scheduledAt:
-          form.status === "scheduled"
-            ? new Date(form.scheduledAt).toISOString()
-            : undefined,
-        publishedAt:
-          form.status === "published"
-            ? editing?.publishedAt || new Date().toISOString()
-            : undefined,
+        ...(form.status === "scheduled" && {
+          scheduledAt: new Date(form.scheduledAt).toISOString(),
+        }),
+        ...(form.status === "published" && {
+          publishedAt: editing?.publishedAt || new Date().toISOString(),
+        }),
         authorId,
         authorName,
         isFeatured: form.isFeatured,
@@ -284,13 +319,12 @@ function AdminBlogs() {
                   </span>
 
                   <span
-                    className={`text-xs font-medium px-2.5 py-1 rounded-full ${
-                      post.status === "published"
-                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400"
-                        : post.status === "scheduled"
-                          ? "bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400"
-                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400"
-                    }`}
+                    className={`text-xs font-medium px-2.5 py-1 rounded-full ${post.status === "published"
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400"
+                      : post.status === "scheduled"
+                        ? "bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400"
+                        : "bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400"
+                      }`}
                   >
                     {post.status}
                   </span>
@@ -419,39 +453,233 @@ function AdminBlogs() {
             </div>
 
             {/* Image */}
-            <div className="space-y-2">
-              <Label>Image URL</Label>
+            <div className="space-y-3">
+              <Label>Featured Image</Label>
+
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+
+                  if (!file.type.match(/^image\/(jpeg|png|webp|gif)$/)) {
+                    toast.error("Choose a JPG, PNG, WEBP, or GIF image.");
+                    e.target.value = "";
+                    return;
+                  }
+
+                  if (file.size > 5 * 1024 * 1024) {
+                    toast.error("Image must be smaller than 5 MB.");
+                    e.target.value = "";
+                    return;
+                  }
+
+                  setUploadingImage(true);
+
+                  try {
+                    const { data } = await firebase.auth.getUser();
+                    const userId = data.user?.id;
+
+                    if (!userId) throw new Error("You must be logged in.");
+                    const token = await auth.currentUser?.getIdTokenResult(true);
+
+                    console.log("BLOG UPLOAD AUTH CHECK:", {
+                      firebaseUid: auth.currentUser?.uid,
+                      pathUserId: userId,
+                      adminClaim: token?.claims.admin,
+                      roleClaim: token?.claims.role,
+                    });
+                    const uploaded = await DataStore.uploadBlogImage(
+                      file,
+                      userId,
+                    );
+
+                    setForm((current) => ({
+                      ...current,
+                      image: uploaded.url,
+                    }));
+
+                    toast.success("Image uploaded");
+                  } catch (error) {
+                    console.error("Blog image upload failed:", error);
+                    toast.error("Image upload failed");
+                  } finally {
+                    setUploadingImage(false);
+                    e.target.value = "";
+                  }
+                }}
+              />
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={uploadingImage}
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  {uploadingImage ? "Uploading..." : "Upload Image"}
+                </Button>
+
+                {form.image && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      setForm((current) => ({ ...current, image: "" }))
+                    }
+                  >
+                    Remove Image
+                  </Button>
+                )}
+              </div>
 
               <Input
                 value={form.image}
                 onChange={(e) =>
                   setForm({ ...form, image: e.target.value })
                 }
-                placeholder="https://..."
+                placeholder="Or paste an image URL..."
               />
 
-              <p className="text-xs text-muted-foreground">
-                Optional. u can add image upload support later.
-              </p>
+              {form.image && (
+                <img
+                  src={form.image}
+                  alt="Blog cover preview"
+                  className="w-full max-h-56 rounded-lg object-cover border"
+                />
+              )}
             </div>
 
             {/* Content */}
-            <div className="space-y-2">
-              <Label>Content</Label>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <Label>Article Content</Label>
 
-              <Textarea
-                value={form.content}
-                onChange={(e) =>
-                  setForm({ ...form, content: e.target.value })
-                }
-                rows={16}
-                placeholder="Write your article here..."
-                className="resize-y"
-              />
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={!showPreview ? "default" : "outline"}
+                    onClick={() => setShowPreview(false)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={showPreview ? "default" : "outline"}
+                    onClick={() => setShowPreview(true)}
+                  >
+                    Preview
+                  </Button>
+                </div>
+              </div>
 
-              <p className="text-xs text-muted-foreground">
-                Plain text for now. Rich text can be added later.
-              </p>
+              {!showPreview ? (
+                <>
+                  <div className="flex flex-wrap gap-1 rounded-lg border p-2">
+                    <Button type="button" size="icon" variant="ghost"
+                      title="Bold" onClick={() => insertMarkdown("**")}>
+                      <Bold className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost"
+                      title="Italic" onClick={() => insertMarkdown("*")}>
+                      <Italic className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost"
+                      title="Heading" onClick={() => insertMarkdown("## ", "")}>
+                      <Heading2 className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost"
+                      title="Bullet list" onClick={() => insertMarkdown("- ", "")}>
+                      <List className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost"
+                      title="Numbered list" onClick={() => insertMarkdown("1. ", "")}>
+                      <ListOrdered className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost"
+                      title="Quote" onClick={() => insertMarkdown("> ", "")}>
+                      <Quote className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost"
+                      title="Link" onClick={() => insertMarkdown("[", "](https://example.com)")}>
+                      <LinkIcon className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  <Textarea
+                    ref={contentRef}
+                    value={form.content}
+                    onChange={(e) =>
+                      setForm({ ...form, content: e.target.value })
+                    }
+                    rows={16}
+                    placeholder="Write your article here..."
+                    className="resize-y font-mono text-sm"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Select text and use the toolbar to format it. Markdown is
+                    supported.
+                  </p>
+                </>
+              ) : (
+                <div className="min-h-64 rounded-lg border p-5">
+                  {form.content.trim() ? (
+                    <div className="max-w-none text-sm leading-7 text-foreground">
+                      <ReactMarkdown
+                        components={{
+                          h1: ({ children }) => (
+                            <h1 className="mb-4 mt-6 text-3xl font-bold tracking-tight">{children}</h1>
+                          ),
+                          h2: ({ children }) => (
+                            <h2 className="mb-3 mt-6 text-2xl font-semibold tracking-tight">{children}</h2>
+                          ),
+                          h3: ({ children }) => (
+                            <h3 className="mb-2 mt-5 text-xl font-semibold">{children}</h3>
+                          ),
+                          p: ({ children }) => (
+                            <p className="mb-4">{children}</p>
+                          ),
+                          ul: ({ children }) => (
+                            <ul className="mb-4 list-disc space-y-1 pl-6">{children}</ul>
+                          ),
+                          ol: ({ children }) => (
+                            <ol className="mb-4 list-decimal space-y-1 pl-6">{children}</ol>
+                          ),
+                          li: ({ children }) => <li className="pl-1">{children}</li>,
+                          blockquote: ({ children }) => (
+                            <blockquote className="my-4 border-l-4 border-primary/50 pl-4 italic text-muted-foreground">
+                              {children}
+                            </blockquote>
+                          ),
+                          a: ({ href, children }) => (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary underline underline-offset-4"
+                            >
+                              {children}
+                            </a>
+                          ),
+                        }}
+                      >
+                        {form.content}
+                      </ReactMarkdown>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Your article preview will appear here.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Status */}
