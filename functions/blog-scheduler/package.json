@@ -1,0 +1,16 @@
+{
+  "name": "blog-scheduler",
+  "version": "1.0.0",
+  "description": "Firebase Cloud Function — publishes scheduled blog posts every 5 minutes",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "deploy": "firebase deploy --only functions:blogScheduler"
+  },
+  "dependencies": {
+    "firebase-functions": "^6.3.2",
+    "firebase-admin": "^12.0.0"
+  }
+}

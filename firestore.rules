@@ -175,7 +175,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // blog_posts / pages
+    // blog_posts / pages / blog_settings
     // -------------------------------------------------------------------------
     match /blog_posts/{postId} {
       allow read: if resource.data.status == 'published' || isAdmin();
@@ -185,6 +185,11 @@ service cloud.firestore {
     match /pages/{pageId} {
       allow read: if resource.data.status == 'published' || isAdmin();
       allow write: if isAdmin();
+    }
+
+    // blog_settings stores posting-slot configuration; admin-only.
+    match /blog_settings/{docId} {
+      allow read, write: if isAdmin();
     }
 
     // -------------------------------------------------------------------------
