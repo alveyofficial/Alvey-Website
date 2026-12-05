@@ -26,8 +26,10 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   signInWithRedirect,
+  signInWithPopup,
   onAuthStateChanged,
   type User,
+  type UserCredential,
 } from "firebase/auth";
 import {
   getFirestore,
@@ -376,13 +378,19 @@ export const firebase = {
     async signInWithOAuth(
       provider: "google" | "discord",
       _opts?: { redirect_uri?: string; extraParams?: Record<string, string> },
-    ) {
+    ): Promise<{ credential: UserCredential | null; error: unknown | null }> {
       try {
         const oauthProvider = getOAuthProvider(provider);
+
+        if (provider === "google") {
+          const credential = await signInWithPopup(auth, oauthProvider);
+          return { credential, error: null };
+        }
+
         await signInWithRedirect(auth, oauthProvider);
-        return { error: null };
+        return { credential: null, error: null };
       } catch (error) {
-        return { error: error instanceof Error ? error : new Error(String(error)) };
+        return { credential: null, error };
       }
     },
 

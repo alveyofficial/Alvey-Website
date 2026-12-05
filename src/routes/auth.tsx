@@ -30,8 +30,8 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-async function ensureUserRecord(displayNameHint = "") {
-  const user: NormalizedUser | null = await getCurrentUser();
+async function ensureUserRecord(displayNameHint = "", authenticatedUser?: NormalizedUser) {
+  const user: NormalizedUser | null = authenticatedUser ?? (await getCurrentUser());
   if (!user) return;
   const uid: string = user.id;
   const email: string = user.email ?? "";
@@ -119,6 +119,33 @@ function getAuthErrorMessage(error: unknown, action: AuthAction): string {
   return action === "sign-in"
     ? "We couldn't sign you in. Please try again."
     : "We couldn't create your account. Please try again.";
+}
+
+function getGoogleAuthErrorMessage(error: unknown): string {
+  const code =
+    typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+
+  const messages: Record<string, string> = {
+    "auth/popup-closed-by-user":
+      "Google sign-in was cancelled before it finished. You can try again whenever you're ready.",
+    "auth/cancelled-popup-request":
+      "Another Google sign-in window was opened. Continue in that window or try again.",
+    "auth/popup-blocked":
+      "Your browser blocked the Google sign-in popup. Allow popups for Alvey, then try again.",
+    "auth/unauthorized-domain":
+      "Google sign-in is not enabled for this website domain. Please contact support.",
+    "auth/operation-not-allowed":
+      "Google sign-in is currently unavailable. Please try another sign-in method or contact support.",
+    "auth/network-request-failed":
+      "A network error interrupted Google sign-in. Check your connection and try again.",
+    "auth/account-exists-with-different-credential":
+      "An account already exists with this email using another sign-in method. Sign in with that method first.",
+  };
+
+  return (
+    messages[code] ??
+    "We couldn't complete Google sign-in. Please try again, or contact support if the problem continues."
+  );
 }
 
 function AuthPage() {
@@ -271,9 +298,43 @@ function AuthPage() {
     }
   };
 
-  const handleGoogle = () => {
-    const origin = window.location.origin;
-    firebase.auth.signInWithOAuth("google", { redirect_uri: `${origin}/auth` });
+  const handleGoogle = async () => {
+    setLoading(true);
+    let authenticated = false;
+    try {
+      const { credential, error } = await firebase.auth.signInWithOAuth("google");
+      if (error) throw error;
+      if (!credential) throw new Error("Google sign-in returned no user credential.");
+
+      authenticated = true;
+      const user = credential.user;
+      await ensureUserRecord("", {
+        id: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        name: user.displayName,
+        emailVerified: user.emailVerified,
+        photoURL: user.photoURL,
+      });
+
+      const roles = await DataStore.getUserRoles(user.uid);
+      redirectByRole(roles, navigate);
+      toast.success("Signed in with Google.");
+    } catch (error: unknown) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? String(error.code)
+          : "unknown";
+      // Log only the Firebase error code; provider errors may contain user data.
+      console.error("Google sign-in failed:", code);
+      toast.error(
+        authenticated
+          ? "You signed in, but we couldn't finish loading your Alvey profile. Refresh the page and try again."
+          : getGoogleAuthErrorMessage(error),
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDiscord = async () => {
