@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Plus,
@@ -16,6 +16,10 @@ import {
   Quote,
   Link as LinkIcon,
   ImagePlus,
+  X,
+  Zap,
+  CalendarClock,
+  CalendarPlus,
 } from "lucide-react";
 import { auth } from "@/integrations/firebase/client"
 import { PageHeader, EmptyState } from "@/components/portal-shared";
@@ -40,7 +44,16 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { firebase } from "@/integrations/firebase/client";
-import { DataStore, type BlogPost } from "@/lib/data-store";
+import {
+  DataStore,
+  type BlogPost,
+  type BlogPostingSlotsConfig,
+} from "@/lib/data-store";
+import {
+  findNextFreeSlot,
+  formatSlotPreview,
+  nextOccurrences,
+} from "@/lib/blog-slots";
 
 export const Route = createFileRoute("/_authenticated/admin/blogs")({
   component: AdminBlogs,
@@ -55,6 +68,32 @@ const CATEGORIES = [
   "University Education",
 ];
 
+const DAYS = [
+  { value: 1, label: "Monday" },
+  { value: 2, label: "Tuesday" },
+  { value: 3, label: "Wednesday" },
+  { value: 4, label: "Thursday" },
+  { value: 5, label: "Friday" },
+  { value: 6, label: "Saturday" },
+  { value: 7, label: "Sunday" },
+];
+
+type PublishMode = "now" | "custom" | "slot" | "draft";
+
+const TIME_PATTERN = /^\d{2}:\d{2}$/;
+
+/** ISO instant -> value accepted by <input type="datetime-local"> (local time). */
+function toDatetimeLocal(iso?: string): string {
+  if (!iso) return "";
+
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function AdminBlogs() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,6 +105,20 @@ function AdminBlogs() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
 
+  // --- Posting slots settings ---
+  const [slotsForm, setSlotsForm] = useState<{
+    slots: { day: number; time: string }[];
+    timezone: string;
+  }>({ slots: [], timezone: "UTC" });
+  const [savedSlots, setSavedSlots] = useState<BlogPostingSlotsConfig | null>(
+    null,
+  );
+  const [savingSlots, setSavingSlots] = useState(false);
+
+  // --- Editor publish options ---
+  const [publishMode, setPublishMode] = useState<PublishMode>("now");
+  const [slotPreview, setSlotPreview] = useState<Date | null>(null);
+
   const [form, setForm] = useState({
     title: "",
     slug: "",
@@ -73,13 +126,13 @@ function AdminBlogs() {
     image: "",
     category: "Students",
     readTime: "5 min read",
-    status: "draft" as "draft" | "scheduled" | "published",
     scheduledAt: "",
     isFeatured: false,
   });
 
   useEffect(() => {
     loadPosts();
+    loadSlots();
   }, []);
 
   const loadPosts = async () => {
@@ -103,6 +156,108 @@ function AdminBlogs() {
     }
   };
 
+  const loadSlots = async () => {
+    try {
+      const config = await DataStore.getBlogPostingSlots();
+
+      setSavedSlots(config);
+      setSlotsForm({
+        slots: config?.slots?.length
+          ? config.slots.map((slot) => ({
+              day: Number(slot.day) || 1,
+              time: slot.time || "08:00",
+            }))
+          : [],
+        timezone: config?.timezone || "UTC",
+      });
+    } catch (error) {
+      console.error("Failed to load posting slots:", error);
+    }
+  };
+
+  /** Fetches scheduled posts and computes the next free occurrence. */
+  const computeNextFreeSlot = useCallback(async (): Promise<Date | null> => {
+    if (!savedSlots || savedSlots.slots.length === 0) {
+      setSlotPreview(null);
+      return null;
+    }
+
+    try {
+      const scheduled = await DataStore.getScheduledBlogPosts();
+      const occupied = new Set(
+        scheduled
+          .filter((post) => post.$id !== editing?.$id)
+          .map((post) => post.scheduledAt)
+          .filter(Boolean) as string[],
+      );
+
+      const slot = findNextFreeSlot(savedSlots, occupied, new Date());
+      setSlotPreview(slot);
+      return slot;
+    } catch (error) {
+      console.error("Failed to compute next free slot:", error);
+      setSlotPreview(null);
+      return null;
+    }
+  }, [savedSlots, editing]);
+
+  useEffect(() => {
+    if (showEditor && publishMode === "slot") {
+      computeNextFreeSlot();
+    }
+  }, [showEditor, publishMode, computeNextFreeSlot]);
+
+  /** Live preview of the next 3 occurrences for the slots being edited. */
+  const slotsPreview = useMemo(() => {
+    const config = {
+      slots: slotsForm.slots.filter(
+        (slot) => slot.day >= 1 && slot.day <= 7 && TIME_PATTERN.test(slot.time),
+      ),
+      timezone: slotsForm.timezone,
+    };
+
+    return nextOccurrences(config, new Date(), 3).map((date) =>
+      formatSlotPreview(date, config.timezone),
+    );
+  }, [slotsForm]);
+
+  const handleSaveSlots = async () => {
+    const valid = slotsForm.slots.filter(
+      (slot) =>
+        slot.day >= 1 &&
+        slot.day <= 7 &&
+        TIME_PATTERN.test(slot.time) &&
+        slotsForm.timezone.trim(),
+    );
+
+    if (slotsForm.slots.length > 0 && valid.length !== slotsForm.slots.length) {
+      toast.error("Every slot needs a day and a valid time (HH:mm)");
+      return;
+    }
+
+    if (!slotsForm.timezone.trim()) {
+      toast.error("Timezone is required (e.g. Asia/Dubai)");
+      return;
+    }
+
+    setSavingSlots(true);
+
+    try {
+      await DataStore.saveBlogPostingSlots({
+        slots: valid,
+        timezone: slotsForm.timezone.trim(),
+      });
+
+      toast.success("Posting slots saved");
+      await loadSlots();
+    } catch (error) {
+      console.error("Failed to save posting slots:", error);
+      toast.error("Failed to save posting slots");
+    } finally {
+      setSavingSlots(false);
+    }
+  };
+
   const openEditor = (post?: BlogPost) => {
     if (post) {
       setEditing(post);
@@ -114,10 +269,20 @@ function AdminBlogs() {
         image: post.image || "",
         category: post.category || "Students",
         readTime: post.readTime || "5 min read",
-        status: post.status || "draft",
-        scheduledAt: post.scheduledAt || "",
+        scheduledAt:
+          post.status === "scheduled"
+            ? toDatetimeLocal(post.scheduledAt)
+            : "",
         isFeatured: post.isFeatured || false,
       });
+
+      setPublishMode(
+        post.status === "scheduled"
+          ? "custom"
+          : post.status === "draft"
+            ? "draft"
+            : "now",
+      );
     } else {
       setEditing(null);
 
@@ -128,12 +293,14 @@ function AdminBlogs() {
         image: "",
         category: "Students",
         readTime: "5 min read",
-        status: "draft",
         scheduledAt: "",
         isFeatured: false,
       });
+
+      setPublishMode("now");
     }
 
+    setSlotPreview(null);
     setShowEditor(true);
   };
   const insertMarkdown = (before: string, after = before) => {
@@ -181,8 +348,20 @@ function AdminBlogs() {
       return;
     }
 
-    if (form.status === "scheduled" && !form.scheduledAt) {
+    const status: "draft" | "scheduled" | "published" =
+      publishMode === "now"
+        ? "published"
+        : publishMode === "draft"
+          ? "draft"
+          : "scheduled";
+
+    if (publishMode === "custom" && !form.scheduledAt) {
       toast.error("Scheduled date and time are required");
+      return;
+    }
+
+    if (publishMode === "slot" && !slotPreview) {
+      toast.error("No free slot available — add slots in Posting Slots above");
       return;
     }
 
@@ -203,6 +382,38 @@ function AdminBlogs() {
         data.user?.email ||
         "Alvey Team";
 
+      let scheduledAt: string | undefined;
+
+      if (publishMode === "slot" && savedSlots) {
+        // Re-fetch the occupied set right before saving to reduce staleness.
+        const scheduled = await DataStore.getScheduledBlogPosts();
+        const occupied = new Set(
+          scheduled
+            .filter((post) => post.$id !== editing?.$id)
+            .map((post) => post.scheduledAt)
+            .filter(Boolean) as string[],
+        );
+
+        const fresh = findNextFreeSlot(savedSlots, occupied, new Date());
+
+        if (!fresh) {
+          toast.error("No free slot available — add slots in Posting Slots above");
+          return;
+        }
+
+        if (!slotPreview || fresh.toISOString() !== slotPreview.toISOString()) {
+          setSlotPreview(fresh);
+          toast.info(
+            `Slot changed — new time: ${formatSlotPreview(fresh, savedSlots.timezone)}. Save again to confirm.`,
+          );
+          return;
+        }
+
+        scheduledAt = fresh.toISOString();
+      } else if (publishMode === "custom") {
+        scheduledAt = new Date(form.scheduledAt).toISOString();
+      }
+
       const postData = {
         title: form.title.trim(),
         slug: form.slug.trim().replace(/^\/+|\/+$/g, ""),
@@ -210,11 +421,10 @@ function AdminBlogs() {
         ...(form.image.trim() && { image: form.image.trim() }),
         category: form.category,
         readTime: form.readTime.trim(),
-        status: form.status,
-        ...(form.status === "scheduled" && {
-          scheduledAt: new Date(form.scheduledAt).toISOString(),
-        }),
-        ...(form.status === "published" && {
+        status,
+        ...(status === "scheduled" &&
+          scheduledAt && { scheduledAt }),
+        ...(status === "published" && {
           publishedAt: editing?.publishedAt || new Date().toISOString(),
         }),
         authorId,
@@ -237,6 +447,22 @@ function AdminBlogs() {
       toast.error("Failed to save blog post");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePublishNow = async (post: BlogPost) => {
+    if (!post.$id) return;
+
+    try {
+      await DataStore.updateBlogPost(post.$id, {
+        status: "published",
+        publishedAt: new Date().toISOString(),
+      });
+      toast.success("Post published");
+      await loadPosts();
+    } catch (error) {
+      console.error("Failed to publish blog post:", error);
+      toast.error("Failed to publish blog post");
     }
   };
 
@@ -271,6 +497,147 @@ function AdminBlogs() {
           </Button>
         }
       />
+
+      {/* Posting Slots settings */}
+      <Card className="mb-6">
+        <CardContent className="p-5 space-y-4">
+          <div>
+            <h2 className="font-semibold text-lg flex items-center gap-2">
+              <CalendarClock className="h-5 w-5 text-blue-600" />
+              Posting Slots
+            </h2>
+            <p className="text-xs text-muted-foreground mt-1">
+              Set the days and times new posts go live. "Add to next free
+              slot" fills the earliest unoccupied occurrence.
+            </p>
+          </div>
+
+          {slotsForm.slots.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No slots configured — add one to enable "Add to next free
+              slot".
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {slotsForm.slots.map((slot, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <Select
+                    value={String(slot.day)}
+                    onValueChange={(value) =>
+                      setSlotsForm((current) => ({
+                        ...current,
+                        slots: current.slots.map((s, i) =>
+                          i === index ? { ...s, day: Number(value) } : s,
+                        ),
+                      }))
+                    }
+                  >
+                    <SelectTrigger className="w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+
+                    <SelectContent>
+                      {DAYS.map((day) => (
+                        <SelectItem key={day.value} value={String(day.value)}>
+                          {day.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Input
+                    type="time"
+                    step={60}
+                    value={slot.time}
+                    onChange={(e) =>
+                      setSlotsForm((current) => ({
+                        ...current,
+                        slots: current.slots.map((s, i) =>
+                          i === index ? { ...s, time: e.target.value } : s,
+                        ),
+                      }))
+                    }
+                    className="w-32"
+                  />
+
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() =>
+                      setSlotsForm((current) => ({
+                        ...current,
+                        slots: current.slots.filter((_, i) => i !== index),
+                      }))
+                    }
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() =>
+                setSlotsForm((current) => ({
+                  ...current,
+                  slots: [...current.slots, { day: 1, time: "08:00" }],
+                }))
+              }
+            >
+              <Plus className="h-4 w-4" />
+              Add slot
+            </Button>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Timezone</Label>
+
+              <Input
+                value={slotsForm.timezone}
+                onChange={(e) =>
+                  setSlotsForm((current) => ({
+                    ...current,
+                    timezone: e.target.value,
+                  }))
+                }
+                placeholder="Asia/Dubai"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-lg border p-3 text-sm">
+            <p className="font-medium mb-1">Next occurrences</p>
+
+            {slotsPreview.length > 0 ? (
+              <ul className="space-y-1 text-muted-foreground">
+                {slotsPreview.map((preview, index) => (
+                  <li key={index}>{preview}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">
+                Add valid slots to preview upcoming posting times.
+              </p>
+            )}
+          </div>
+
+          <Button
+            className="gap-2"
+            onClick={handleSaveSlots}
+            disabled={savingSlots}
+          >
+            <Save className="h-4 w-4" />
+            {savingSlots ? "Saving..." : "Save Posting Slots"}
+          </Button>
+        </CardContent>
+      </Card>
 
       {loading ? (
         <div className="flex justify-center py-12">
@@ -328,6 +695,13 @@ function AdminBlogs() {
                   >
                     {post.status}
                   </span>
+
+                  {post.status === "scheduled" && post.scheduledAt && (
+                    <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
+                      Scheduled for{" "}
+                      {new Date(post.scheduledAt).toLocaleString()}
+                    </span>
+                  )}
                 </div>
 
                 <div className="text-xs text-muted-foreground space-y-1">
@@ -339,13 +713,6 @@ function AdminBlogs() {
                     <p>
                       Published{" "}
                       {new Date(post.publishedAt).toLocaleDateString()}
-                    </p>
-                  )}
-
-                  {post.scheduledAt && post.status === "scheduled" && (
-                    <p>
-                      Scheduled{" "}
-                      {new Date(post.scheduledAt).toLocaleString()}
                     </p>
                   )}
                 </div>
@@ -371,6 +738,30 @@ function AdminBlogs() {
                     Delete
                   </Button>
                 </div>
+
+                {post.status === "scheduled" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() => handlePublishNow(post)}
+                    >
+                      <Zap className="h-4 w-4" />
+                      Publish now
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() => openEditor(post)}
+                    >
+                      <CalendarPlus className="h-4 w-4" />
+                      Reschedule
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}
@@ -682,35 +1073,54 @@ function AdminBlogs() {
               )}
             </div>
 
-            {/* Status */}
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Status</Label>
+            {/* Publish options */}
+            <div className="space-y-2">
+              <Label>Publish</Label>
 
-                <Select
-                  value={form.status}
-                  onValueChange={(value) =>
-                    setForm({
-                      ...form,
-                      status: value as "draft" | "scheduled" | "published",
-                    })
-                  }
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={publishMode === "now" ? "default" : "outline"}
+                  onClick={() => setPublishMode("now")}
                 >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
+                  <Zap className="h-4 w-4" />
+                  Post now
+                </Button>
 
-                  <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="published">Published</SelectItem>
-                    <SelectItem value="scheduled">Scheduled</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={publishMode === "custom" ? "default" : "outline"}
+                  onClick={() => setPublishMode("custom")}
+                >
+                  <CalendarClock className="h-4 w-4" />
+                  Schedule
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={publishMode === "slot" ? "default" : "outline"}
+                  onClick={() => setPublishMode("slot")}
+                >
+                  <CalendarPlus className="h-4 w-4" />
+                  Add to next free slot
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={publishMode === "draft" ? "default" : "outline"}
+                  onClick={() => setPublishMode("draft")}
+                >
+                  Save as draft
+                </Button>
               </div>
 
-              {form.status === "scheduled" && (
+              {publishMode === "custom" && (
                 <div className="space-y-2">
-                  <Label>Schedule Date & Time</Label>
+                  <Label>Schedule Date &amp; Time</Label>
 
                   <Input
                     type="datetime-local"
@@ -722,6 +1132,25 @@ function AdminBlogs() {
                       })
                     }
                   />
+                </div>
+              )}
+
+              {publishMode === "slot" && (
+                <div className="rounded-lg border p-3 text-sm space-y-1">
+                  {slotPreview && savedSlots ? (
+                    <p>
+                      Will post{" "}
+                      <span className="font-medium">
+                        {formatSlotPreview(slotPreview, savedSlots.timezone)}
+                      </span>{" "}
+                      — goes live up to 5 min after.
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      No slots configured or all upcoming occurrences are
+                      taken — add slots in Posting Slots above.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -763,7 +1192,9 @@ function AdminBlogs() {
 
             <Button
               onClick={handleSave}
-              disabled={saving}
+              disabled={
+                saving || (publishMode === "slot" && !slotPreview)
+              }
               className="gap-2"
             >
               <Save className="h-4 w-4" />
