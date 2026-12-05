@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Alvey",
   "short_name": "Alvey",
   "description": "Find the Right Tutor — Alvey connects students and tutors worldwide.",
@@ -34,6 +35,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/mobile.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Alvey — Find your tutor"
+    },
+    {
+      "src": "/screenshots/desktop.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Alvey — Tutor marketplace"
     }
   ]
 }
