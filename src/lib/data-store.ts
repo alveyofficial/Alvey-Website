@@ -2821,7 +2821,6 @@ export const DataStore = {
   > => {
     try {
       const docs = await listDocuments(COLLECTIONS.PLATFORM_REVIEWS, [
-        Query.orderDesc("$createdAt"),
         Query.limit(100),
       ]);
 
@@ -3514,10 +3513,8 @@ export const DataStore = {
   getAllReviews: async (): Promise<any[]> => {
     try {
       const docs = await listDocuments(COLLECTIONS.REVIEWS, [
-        Query.orderDesc("createdAt"),
         Query.limit(100),
       ]);
-
       if (docs.length > 0) {
         return docs.map((doc) => ({
           ...mapReviewDoc(doc),

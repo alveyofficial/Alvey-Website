@@ -22,8 +22,12 @@ function getDashboardRoute(roles: string[]): string | null {
     return "/student/dashboard";
   }
 
-  // Any authenticated user who isn't a guest is a student
-  if (!roles.includes("guest") && roles.length > 0) {
+  if (roles.includes("guest")) {
+    return "/profile";
+  }
+
+  // Any other authenticated user defaults to student
+  if (roles.length > 0) {
     return "/student/dashboard";
   }
 
