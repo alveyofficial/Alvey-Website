@@ -77,13 +77,10 @@ export function BookingModal({ tutor, open, onOpenChange, track }: BookingModalP
 
     setSubmitting(true);
     try {
-      const mappedTutor = tutor.authUserId
-        ? await DataStore.getTutorByUserId(tutor.authUserId)
-        : null;
-      const mappedTutorAuthUserId = mappedTutor?.authUserId;
-      if (!mappedTutor || mappedTutor.id !== tutor.id || !mappedTutorAuthUserId || mappedTutorAuthUserId !== tutor.authUserId) {
+      if (!tutor.authUserId) {
         throw new Error("This tutor profile is not linked to a verified Firebase account yet. Please choose another tutor or contact support.");
       }
+      const mappedTutorAuthUserId = tutor.authUserId;
 
       const userRecord = await DataStore.getUserRecord(user.id);
       const studentName =
