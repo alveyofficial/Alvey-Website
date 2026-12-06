@@ -548,6 +548,193 @@ function ReviewModal({
   );
 }
 
+// ─── Effat Review Modal ───────────────────────────────────────────────────────
+
+function EffatReviewModal({
+  app,
+  onClose,
+  onApprove,
+  onReject,
+}: {
+  app: any;
+  onClose: () => void;
+  onApprove: (app: any) => Promise<void>;
+  onReject: (id: string, name: string) => Promise<void>;
+}) {
+  const id = (app.$id || app.id) as string;
+  const name = (app.fullName || app.full_name || "Effat Tutor") as string;
+  const [notes, setNotes] = useState((app.internalNotes || "") as string);
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [acting, setActing] = useState<"approve" | "reject" | null>(null);
+
+  const hasLinkedAccount =
+    app.identityVerified === true &&
+    typeof app.applicantUserId === "string" &&
+    app.applicantUserId.trim();
+
+  const handleSaveNotes = async () => {
+    setSavingNotes(true);
+    try {
+      await updateDoc(doc(db, "effat_tutor_applications", id), {
+        internalNotes: notes,
+        updatedAt: new Date().toISOString(),
+      });
+      toast.success("Notes saved");
+    } catch {
+      toast.error("Failed to save notes");
+    } finally {
+      setSavingNotes(false);
+    }
+  };
+
+  const handleApprove = async () => {
+    setActing("approve");
+    try { await onApprove(app); } finally { setActing(null); }
+  };
+
+  const handleReject = async () => {
+    setActing("reject");
+    try { await onReject(id, name); } finally { setActing(null); }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <BookOpen className="h-5 w-5 text-[#164E5E]" />
+            Effat Application — {name}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-6 mt-2">
+
+          {/* Identity */}
+          <div className="rounded-xl border border-border p-4 space-y-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Identity</h3>
+            {hasLinkedAccount ? (
+              <div className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+                <CheckCircle className="h-4 w-4" />
+                Firebase account linked: <span className="font-mono text-xs">{app.applicantUserId}</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+                <span className="font-semibold">⚠ No Firebase account linked</span>
+                <span className="text-muted-foreground">— booking will not work until set manually in Firestore.</span>
+              </div>
+            )}
+          </div>
+
+          {/* Personal Details */}
+          <div className="rounded-xl border border-border p-4 space-y-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Personal Details</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div><span className="text-muted-foreground">Full Name:</span> <strong>{name}</strong></div>
+              <div><span className="text-muted-foreground">Personal Email:</span> {app.email || "—"}</div>
+              <div><span className="text-muted-foreground">Effat Email:</span> {app.effatEmail || "—"}</div>
+              <div><span className="text-muted-foreground">WhatsApp:</span> {app.whatsappNumber || "—"}</div>
+              <div><span className="text-muted-foreground">Date of Birth:</span> {app.dateOfBirth || "—"}</div>
+              <div><span className="text-muted-foreground">Languages:</span> {Array.isArray(app.languages) ? app.languages.join(", ") : (app.languagesSpoken || "—")}</div>
+            </div>
+          </div>
+
+          {/* Courses */}
+          {(app.courses ?? []).length > 0 && (
+            <div className="rounded-xl border border-border p-4 space-y-3">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Courses</h3>
+              <div className="space-y-2">
+                {(app.courses as any[]).map((c: any, i: number) => (
+                  <div key={i} className="bg-muted/40 rounded-lg px-3 py-2 text-sm space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-semibold">{c.courseCode}</span>
+                        <span className="text-muted-foreground"> — {c.courseTitle}</span>
+                        <span className="text-xs text-muted-foreground ml-2">({c.college})</span>
+                        {c.gradeAchieved && <span className="ml-2 font-semibold text-emerald-600">Grade: {c.gradeAchieved}</span>}
+                      </div>
+                      {c.proofUrl && (
+                        <a href={c.proofUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline flex items-center gap-1 shrink-0">
+                          View Proof <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                    {c.professorName && <div className="text-xs text-muted-foreground">Prof. {c.professorName}</div>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Teaching */}
+          <div className="rounded-xl border border-border p-4 space-y-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Teaching</h3>
+            {app.teachingExperience && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Teaching Experience</p>
+                <p className="text-sm leading-6 whitespace-pre-line">{app.teachingExperience}</p>
+              </div>
+            )}
+            {app.bio && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Bio</p>
+                <p className="text-sm leading-6 whitespace-pre-line">{app.bio}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Rates */}
+          <div className="rounded-xl border border-border p-4 space-y-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Rates</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div><span className="text-muted-foreground">Hourly Rate:</span> <strong>{app.sarRate ? `${app.sarRate} SAR/hr` : "—"}</strong></div>
+              <div><span className="text-muted-foreground">Open to Groups:</span> {app.openToGroups ? "Yes" : "No"}</div>
+              {app.openToGroups && app.groupSarRate && (
+                <div><span className="text-muted-foreground">Group Rate:</span> <strong>{app.groupSarRate} SAR/person</strong></div>
+              )}
+            </div>
+          </div>
+
+          {/* Internal Notes */}
+          <div className="rounded-xl border border-border p-4 space-y-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Internal Notes</h3>
+            <textarea
+              className="w-full min-h-[80px] rounded-lg border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add internal notes…"
+            />
+            <Button size="sm" variant="outline" onClick={handleSaveNotes} disabled={savingNotes} className="gap-1.5">
+              <Save className="h-4 w-4" />
+              {savingNotes ? "Saving…" : "Save Notes"}
+            </Button>
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-3 flex-wrap pt-1">
+            {app.status !== "approved" && (
+              <Button
+                className="bg-[#164E5E] hover:bg-[#3D7F8F] text-white gap-1.5"
+                onClick={handleApprove}
+                disabled={acting !== null}
+              >
+                {acting === "approve" ? <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                Approve & Create Profile
+              </Button>
+            )}
+            {app.status !== "rejected" && (
+              <Button variant="outline" className="text-red-600 gap-1.5" onClick={handleReject} disabled={acting !== null}>
+                <XCircle className="h-4 w-4" /> Reject
+              </Button>
+            )}
+            <Button variant="ghost" onClick={onClose}>Close</Button>
+          </div>
+
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 function AdminTutorApplications() {
@@ -563,6 +750,7 @@ function AdminTutorApplications() {
   const [effatLoading, setEffatLoading] = useState(false);
   const [effatSearch, setEffatSearch] = useState("");
   const [approvingEffat, setApprovingEffat] = useState<string | null>(null);
+  const [reviewingEffat, setReviewingEffat] = useState<any | null>(null);
 
   useEffect(() => {
     loadApplications();
@@ -598,10 +786,21 @@ function AdminTutorApplications() {
       const whatsapp = (app.whatsappNumber || app.phone || "") as string;
       const languages = Array.isArray(app.languages) ? app.languages : (app.languagesSpoken || "Arabic, English").split(",").map((s: string) => s.trim()).filter(Boolean);
 
+      const applicantUserId = typeof app.applicantUserId === "string" && app.applicantUserId.trim()
+        ? app.applicantUserId.trim()
+        : null;
+
+      if (!applicantUserId) {
+        toast.warning("No verified Firebase account linked — authUserId not set. Booking will not work until set manually in Firestore.");
+      } else {
+        await DataStore.assignUserRole(applicantUserId, "tutor");
+      }
+
       const effatCourses = ((app.courses ?? []) as any[]).map((c: any) => ({
         courseCode: normalizeCourseCode(c.courseCode ?? ""),
         courseTitle: c.courseTitle ?? "",
         college: c.college ?? "",
+        gradeAchieved: c.gradeAchieved ?? "",
       }));
 
       const existing = await DataStore.findTutorProfileByEmail(email);
@@ -617,12 +816,14 @@ function AdminTutorApplications() {
           groupEffatRateSar: app.groupSarRate ?? null,
           groups: !!app.openToGroups,
           courses: [...(existing.courses ?? []), ...newCourses],
+          ...(applicantUserId && !existing.authUserId ? { authUserId: applicantUserId } : {}),
         });
         toast.success(`Merged "effat" into ${name}'s existing profile.`);
       } else {
         const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         await DataStore.saveTutor({
           id: "effat_" + crypto.randomUUID().slice(0, 8),
+          authUserId: applicantUserId ?? undefined,
           slug,
           name,
           email,
@@ -1107,6 +1308,9 @@ function AdminTutorApplications() {
 
                         {/* Actions */}
                         <div className="flex gap-2 pt-1 flex-wrap">
+                          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setReviewingEffat(app)}>
+                            <Eye className="h-4 w-4" /> View
+                          </Button>
                           {isApproved ? (
                             <Button size="sm" disabled variant="outline" className="gap-1.5 text-emerald-600">
                               <CheckCircle className="h-4 w-4" /> Approved ✓
@@ -1161,6 +1365,14 @@ function AdminTutorApplications() {
           app={reviewing}
           onClose={() => setReviewing(null)}
           onAction={loadApplications}
+        />
+      )}
+      {reviewingEffat && (
+        <EffatReviewModal
+          app={reviewingEffat}
+          onClose={() => setReviewingEffat(null)}
+          onApprove={async (a) => { await handleApproveEffat(a); setReviewingEffat(null); }}
+          onReject={async (id, name) => { await handleRejectEffat(id, name); setReviewingEffat(null); }}
         />
       )}
     </div>

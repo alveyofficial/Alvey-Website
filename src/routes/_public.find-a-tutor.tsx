@@ -854,7 +854,7 @@ function FindATutorPage() {
                         size="sm"
                         className="w-full text-xs font-medium rounded-lg"
                       >
-                        <Link to="/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
+                        <Link to="/effat/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
                           View Profile
                         </Link>
                       </Button>

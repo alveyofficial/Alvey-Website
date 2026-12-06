@@ -108,7 +108,7 @@ export interface Tutor {
   effatRateSar?: number | null;
   groupEffatRateSar?: number | null;    // per-person group rate in SAR
   groups?: boolean;                      // tutor offers small-group Effat sessions
-  courses?: { courseCode: string; courseTitle: string; college: string }[];
+  courses?: { courseCode: string; courseTitle: string; college: string; gradeAchieved?: string }[];
 }
 
 export interface BlogPost {
@@ -654,7 +654,7 @@ export function normalizeCourseCode(code: string): string {
   return code.trim().toUpperCase().replace(/([A-Z]+)\s*(\d.*)/, '$1 $2').trim();
 }
 
-function asCourses(value: unknown): { courseCode: string; courseTitle: string; college: string }[] {
+function asCourses(value: unknown): { courseCode: string; courseTitle: string; college: string; gradeAchieved?: string }[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((v): v is Record<string, unknown> => v !== null && typeof v === 'object')
@@ -662,6 +662,7 @@ function asCourses(value: unknown): { courseCode: string; courseTitle: string; c
       courseCode: normalizeCourseCode(safeString(v.courseCode ?? v.course_code, '')),
       courseTitle: safeString(v.courseTitle ?? v.course_title, ''),
       college: safeString(v.college, ''),
+      gradeAchieved: safeString(v.gradeAchieved ?? v.grade_achieved, '') || undefined,
     }));
 }
 
