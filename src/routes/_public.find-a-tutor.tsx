@@ -13,6 +13,7 @@ import {
   Check,
   BookOpen,
   Users,
+  Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1064,24 +1065,37 @@ function FindATutorPage() {
                       </div>
                     </CardContent>
 
-                    <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 grid grid-cols-2 gap-2">
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="sm"
-                        className="w-full text-xs font-medium rounded-lg"
-                      >
-                        <Link to="/effat/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
-                          View Profile
-                        </Link>
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
-                        onClick={() => setBookingTutor(tutor)}
-                      >
-                        Book a Session
-                      </Button>
+                    <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 flex flex-col gap-2">
+                      {tutor.videoLink && (
+                        <a
+                          href={tutor.videoLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full flex items-center justify-center gap-1.5 text-xs text-[#164E5E] dark:text-[#6FD4D8] font-medium hover:underline py-1"
+                        >
+                          <Video className="h-3.5 w-3.5" />
+                          Intro video available
+                        </a>
+                      )}
+                      <div className="grid grid-cols-2 gap-2 w-full">
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="sm"
+                          className="w-full text-xs font-medium rounded-lg"
+                        >
+                          <Link to="/effat/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
+                            View Profile
+                          </Link>
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
+                          onClick={() => setBookingTutor(tutor)}
+                        >
+                          Book a Session
+                        </Button>
+                      </div>
                     </CardFooter>
                   </Card>
                 ))}
@@ -1510,19 +1524,32 @@ function FindATutorPage() {
                         </div>
                       </CardContent>
 
-                      <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 grid grid-cols-2 gap-2">
-                        <Button asChild variant="ghost" size="sm" className="w-full text-xs font-medium rounded-lg">
-                          <Link to="/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
-                            View Profile
-                          </Link>
-                        </Button>
-                        <Button
-                          size="sm"
-                          className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
-                          onClick={() => setBookingTutor(tutor)}
-                        >
-                          Contact &amp; Book
-                        </Button>
+                      <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/10 border-t border-border/40 flex flex-col gap-2">
+                        {tutor.videoLink && (
+                          <a
+                            href={tutor.videoLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full flex items-center justify-center gap-1.5 text-xs text-[#164E5E] dark:text-[#6FD4D8] font-medium hover:underline py-1"
+                          >
+                            <Video className="h-3.5 w-3.5" />
+                            Intro video available
+                          </a>
+                        )}
+                        <div className="grid grid-cols-2 gap-2 w-full">
+                          <Button asChild variant="ghost" size="sm" className="w-full text-xs font-medium rounded-lg">
+                            <Link to="/tutors/$tutorSlug" params={{ tutorSlug: tutor.slug }}>
+                              View Profile
+                            </Link>
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="w-full bg-[#164E5E] hover:bg-[#3D7F8F] text-white text-xs font-semibold rounded-lg"
+                            onClick={() => setBookingTutor(tutor)}
+                          >
+                            Contact &amp; Book
+                          </Button>
+                        </div>
                       </CardFooter>
                     </Card>
                   ))}

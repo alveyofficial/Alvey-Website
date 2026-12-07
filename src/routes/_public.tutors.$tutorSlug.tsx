@@ -13,6 +13,7 @@ import {
   DollarSign,
   MessageSquare,
   ShieldCheck,
+  Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -306,6 +307,28 @@ function TutorProfilePage() {
                 </p>
               </div>
             </section>
+
+            {/* Intro Video */}
+            {tutor.videoLink && (
+              <section className="rounded-2xl bg-background border border-border/60 p-5 sm:p-6">
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <Video className="h-5 w-5 text-primary" />
+                  Intro Video
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  A short teaching video recorded by {tutor.name.split(" ")[0]} so you can get a feel for their teaching style before booking.
+                </p>
+                <a
+                  href={tutor.videoLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm font-medium text-primary hover:bg-primary/10 transition-colors"
+                >
+                  <Video className="h-4 w-4" />
+                  Watch teaching video
+                </a>
+              </section>
+            )}
 
             {/* Subjects & Levels */}
             <section className="rounded-2xl bg-background border border-border/60 p-5 sm:p-6">
