@@ -137,6 +137,7 @@ export function Navbar() {
   const navLinks = [
     { label: "Home", to: "/" },
     { label: "Find a Tutor", to: "/find-a-tutor" },
+    { label: "Effat Resources", to: "/effat-resources" },
     { label: "Blogs", to: "/blogs" },
     { label: "Apply as a Tutor", to: "/apply" },
     { label: "Work With Us", to: "/work-with-us" },

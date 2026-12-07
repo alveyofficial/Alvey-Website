@@ -7,10 +7,32 @@ import {
   Clock,
   Mail,
   Search,
+  Plus,
+  Loader2,
 } from "lucide-react";
 import { DataStore, type BlogPost } from "@/lib/data-store";
 import { seoMeta, seoLinks } from "@/lib/seo";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { getAdminStatus } from "@/hooks/use-admin";
+import { firebase } from "@/integrations/firebase/client";
 
 function getPlainText(content: string): string {
   return content
@@ -51,6 +73,14 @@ function BlogsPage() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [quickPostOpen, setQuickPostOpen] = useState(false);
+  const [quickForm, setQuickForm] = useState({ title: "", category: "Students", content: "" });
+  const [quickSaving, setQuickSaving] = useState(false);
+
+  useEffect(() => {
+    getAdminStatus().then(setIsAdmin).catch(() => setIsAdmin(false));
+  }, []);
   const [category, setCategory] = useState("All");
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterStatus, setNewsletterStatus] = useState<
@@ -113,8 +143,54 @@ function BlogsPage() {
     .filter((post) => post.category === "Tutors")
     .slice(0, 2);
 
+  const handleQuickPost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickForm.title.trim() || !quickForm.content.trim()) {
+      toast.error("Title and content are required.");
+      return;
+    }
+    setQuickSaving(true);
+    try {
+      const { data: userData } = await firebase.auth.getUser();
+      const uid = userData.user?.id ?? "admin";
+      const userRecord = await DataStore.getUserRecord(uid);
+      const authorName = userRecord?.displayName || userRecord?.name || "Admin";
+      await DataStore.createBlogPost({
+        title: quickForm.title.trim(),
+        slug: quickForm.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+        content: quickForm.content.trim(),
+        category: quickForm.category,
+        readTime: "5 min read",
+        status: "draft",
+        authorId: uid,
+        authorName,
+        isFeatured: false,
+      });
+      toast.success("Draft created — finish it in the Admin Panel.");
+      setQuickPostOpen(false);
+      setQuickForm({ title: "", category: "Students", content: "" });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to create post.");
+    } finally {
+      setQuickSaving(false);
+    }
+  };
+
   return (
     <main className="flex-1 w-full">
+      {/* Admin quick-post banner */}
+      {isAdmin && (
+        <div className="bg-[#164E5E] text-white px-4 py-2.5 flex items-center justify-between gap-3">
+          <p className="text-sm font-medium opacity-90">You're viewing the blog as admin.</p>
+          <Button
+            size="sm"
+            onClick={() => setQuickPostOpen(true)}
+            className="gap-1.5 bg-white text-[#164E5E] hover:bg-slate-100 font-semibold h-8"
+          >
+            <Plus className="h-3.5 w-3.5" /> Quick Draft
+          </Button>
+        </div>
+      )}
       {/* Header */}
       <section className="relative overflow-hidden border-b border-border/50 bg-[linear-gradient(180deg,#CFDFEF_0%,#F8FCFD_75%,white_100%)] dark:bg-[linear-gradient(180deg,#08131A_0%,#0D2330_75%,#111827_100%)]">
         <div className="absolute -top-40 -left-40 h-[500px] w-[500px] rounded-full bg-[#164E5E]/10 blur-[120px] dark:bg-[#3D7F8F]/20" />
@@ -356,6 +432,60 @@ function BlogsPage() {
           </p>
         </div>
       </section>
+
+      {/* Quick Draft modal */}
+      <Dialog open={quickPostOpen} onOpenChange={(o) => { if (!o) setQuickPostOpen(false); }}>
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="h-4 w-4 text-[#164E5E]" />
+              Quick Draft
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleQuickPost} className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label>Title <span className="text-destructive">*</span></Label>
+              <Input
+                placeholder="Your post title…"
+                value={quickForm.title}
+                onChange={(e) => setQuickForm({ ...quickForm, title: e.target.value })}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Category</Label>
+              <Select value={quickForm.category} onValueChange={(v) => setQuickForm({ ...quickForm, category: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {["Students","Tutors","Study Tips","IGCSE","A-Levels","University Education"].map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Content <span className="text-destructive">*</span></Label>
+              <Textarea
+                className="min-h-[160px] font-mono text-sm"
+                placeholder="Write your post in Markdown…"
+                value={quickForm.content}
+                onChange={(e) => setQuickForm({ ...quickForm, content: e.target.value })}
+                required
+              />
+              <p className="text-xs text-muted-foreground">Saved as a draft — finish formatting in the Admin Panel.</p>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setQuickPostOpen(false)} disabled={quickSaving}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={quickSaving} className="gap-2">
+                {quickSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                {quickSaving ? "Saving…" : "Save Draft"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

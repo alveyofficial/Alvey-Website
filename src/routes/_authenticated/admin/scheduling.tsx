@@ -158,16 +158,6 @@ function AdminScheduling() {
   const [rejectDialogId, setRejectDialogId] = useState<string | null>(null);
   const [adminNote, setAdminNote] = useState("");
 
-  // Awaiting payment terms
-  const [awaitingBookings, setAwaitingBookings] = useState<Booking[]>([]);
-  const [termsDialogId, setTermsDialogId] = useState<string | null>(null);
-  const [termsForm, setTermsForm] = useState({
-    classQty: "",
-    classRateSAR: "",
-    discountSAR: "0",
-  });
-  const [termsRateLoading, setTermsRateLoading] = useState(false);
-
   // Approve dialog
   const [approveDialogId, setApproveDialogId] = useState<string | null>(null);
   const [extraAmountSAR, setExtraAmountSAR] = useState("");
@@ -190,14 +180,13 @@ function AdminScheduling() {
 
   const loadData = async () => {
     setLoading(true);
-    const [allLessons, allStudents, allTutors, subjs, lvls, pendingReceipts, awaitingPmt] = await Promise.all([
+    const [allLessons, allStudents, allTutors, subjs, lvls, pendingReceipts] = await Promise.all([
       DataStore.getAllLessons(),
       DataStore.getAllStudents(),
       DataStore.getAllTutors(),
       DataStore.getSubjects(),
       DataStore.getLevels(),
       DataStore.getAllPendingReceipts(),
-      DataStore.getAllAwaitingPaymentBookings(),
     ]);
     setLessons(allLessons);
     setStudents(allStudents);
@@ -205,7 +194,6 @@ function AdminScheduling() {
     setSubjects(subjs);
     setLevels(lvls);
     setReceipts(pendingReceipts);
-    setAwaitingBookings(awaitingPmt);
     setLoading(false);
   };
 
@@ -335,31 +323,6 @@ function AdminScheduling() {
     });
   };
 
-  const handleSetTerms = async () => {
-    if (!termsDialogId) return;
-    const qty = Number(termsForm.classQty);
-    const rate = Number(termsForm.classRateSAR);
-    const discount = Number(termsForm.discountSAR);
-    if (!qty || !rate) {
-      toast.error("Class quantity and rate are required.");
-      return;
-    }
-    try {
-      await DataStore.setPaymentTerms(termsDialogId, {
-        classQty: qty,
-        classRateSAR: rate,
-        discountSAR: discount,
-        tenant: "main",
-      });
-      toast.success("Payment terms set — student can now view the amount.");
-      setTermsDialogId(null);
-      setTermsForm({ classQty: "", classRateSAR: "", discountSAR: "0" });
-      await loadData();
-    } catch {
-      toast.error("Failed to set payment terms.");
-    }
-  };
-
   const handleConfirmApprove = async () => {
     if (!approveDialogId) return;
     setModerating(approveDialogId);
@@ -403,12 +366,6 @@ function AdminScheduling() {
     }
   };
 
-  // Derived: computed total for terms dialog
-  const termsTotal =
-    termsForm.classQty && termsForm.classRateSAR
-      ? Number(termsForm.classQty) * Number(termsForm.classRateSAR) - Number(termsForm.discountSAR || 0) + 5
-      : null;
-
   // Booking being approved (for label in approve dialog)
   const approvingBooking = approveDialogId ? receipts.find((r) => r.id === approveDialogId) : null;
 
@@ -429,9 +386,9 @@ function AdminScheduling() {
           <TabsTrigger value="lessons">Lessons</TabsTrigger>
           <TabsTrigger value="receipts" className="gap-2">
             Pending Receipts
-            {(receipts.length + awaitingBookings.length) > 0 && (
+            {receipts.length > 0 && (
               <Badge variant="destructive" className="h-5 px-1.5 text-xs">
-                {receipts.length + awaitingBookings.length}
+                {receipts.length}
               </Badge>
             )}
           </TabsTrigger>
@@ -517,77 +474,6 @@ function AdminScheduling() {
             </div>
           ) : (
             <div className="space-y-6">
-
-              {/* Awaiting Terms sub-section */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-sm">Awaiting Pricing Terms</h3>
-                  {awaitingBookings.length > 0 && (
-                    <Badge variant="secondary" className="text-xs">{awaitingBookings.length}</Badge>
-                  )}
-                </div>
-                {awaitingBookings.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No bookings awaiting pricing terms.</p>
-                ) : (
-                  awaitingBookings.map((b) => (
-                    <Card key={b.id}>
-                      <CardContent className="p-4">
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <Badge variant="outline" className="font-mono text-xs shrink-0">
-                                {b.referenceCode}
-                              </Badge>
-                              <StatusBadge status={b.status} />
-                            </div>
-                            <p className="text-sm font-medium mt-1">
-                              {b.studentName} → {b.tutorName}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {b.preferredDate} at {b.preferredTime}
-                            </p>
-                            {b.totalAmountSAR !== null && (
-                              <p className="text-xs text-muted-foreground">
-                                Terms already set: SAR {b.totalAmountSAR.toFixed(2)}
-                              </p>
-                            )}
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={termsRateLoading}
-                            onClick={async () => {
-                              // Pre-populate rate from booking or tutor profile
-                              let rate = b.classRateSAR?.toString() ?? "";
-                              if (!rate) {
-                                setTermsRateLoading(true);
-                                try {
-                                  const profile = await DataStore.getTutorProfileById(b.tutorId);
-                                  if (profile) {
-                                    const r = b.sessionFormat === "group"
-                                      ? (profile.groupEffatRateSar ?? profile.groupRateUsd ?? profile.effatRateSar ?? profile.hourly_rate)
-                                      : (profile.effatRateSar ?? profile.oneOnOneRateUsd ?? profile.hourly_rate);
-                                    rate = r != null ? String(r) : "";
-                                  }
-                                } catch { /* ignore */ }
-                                setTermsRateLoading(false);
-                              }
-                              setTermsForm({
-                                classQty: b.classQty?.toString() ?? "",
-                                classRateSAR: rate,
-                                discountSAR: b.discountSAR?.toString() ?? "0",
-                              });
-                              setTermsDialogId(b.id);
-                            }}
-                          >
-                            {b.totalAmountSAR !== null ? "Update Terms" : "Set Pricing Terms"}
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))
-                )}
-              </div>
 
               {/* Pending Receipts sub-section */}
               <div className="space-y-3">
@@ -694,67 +580,6 @@ function AdminScheduling() {
           )}
         </TabsContent>
       </Tabs>
-
-      {/* ── Set Payment Terms dialog ── */}
-      <Dialog
-        open={!!termsDialogId}
-        onOpenChange={(open) => {
-          if (!open) {
-            setTermsDialogId(null);
-            setTermsForm({ classQty: "", classRateSAR: "", discountSAR: "0" });
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-[420px]">
-          <DialogHeader>
-            <DialogTitle>Set Payment Terms</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Class Quantity</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  placeholder="e.g. 4"
-                  value={termsForm.classQty}
-                  onChange={(e) => setTermsForm({ ...termsForm, classQty: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Rate per Class (SAR)</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  placeholder="e.g. 150"
-                  value={termsForm.classRateSAR}
-                  onChange={(e) => setTermsForm({ ...termsForm, classRateSAR: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Discount (SAR)</Label>
-              <Input
-                type="number"
-                min="0"
-                placeholder="0"
-                value={termsForm.discountSAR}
-                onChange={(e) => setTermsForm({ ...termsForm, discountSAR: e.target.value })}
-              />
-            </div>
-            {termsTotal !== null && (
-              <div className="flex items-center justify-between p-3 bg-muted rounded-lg text-sm">
-                <span className="text-muted-foreground">Total (incl. SAR 5 platform fee)</span>
-                <span className="font-bold">SAR {termsTotal.toFixed(2)}</span>
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setTermsDialogId(null)}>Cancel</Button>
-            <Button onClick={handleSetTerms}>Set Terms</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* ── Approve confirmation dialog ── */}
       <Dialog

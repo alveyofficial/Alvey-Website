@@ -92,6 +92,59 @@ export const approvePayment = onCall<ApprovePaymentData>(
       confirmedAt: now,
     });
 
+    // ── Create lesson from booking ──────────────────────────────────────────
+    const lessonId = `booking_${bookingId}_lesson`;
+    const preferredDate: string = booking.preferredDate ?? today;
+    const preferredTime: string = booking.preferredTime ?? "10:00";
+    const tutorAuthUserId: string = booking.tutorAuthUserId ?? booking.tutorId ?? "";
+    try {
+      const startsAtDate = new Date(`${preferredDate}T${preferredTime}`);
+      const endsAtDate = new Date(startsAtDate.getTime() + 60 * 60 * 1000);
+      await db.collection("lessons").doc(lessonId).set({
+        bookingId,
+        studentId: booking.studentId,
+        tutorId: booking.tutorId,
+        tutorAuthUserId,
+        studentName: booking.studentName ?? "Student",
+        tutorName: booking.tutorName ?? "Tutor",
+        subject: booking.courseCode ?? booking.subject ?? "Session",
+        academicLevel: booking.academicLevel ?? "",
+        startsAt: startsAtDate.toISOString(),
+        endsAt: endsAtDate.toISOString(),
+        notes: booking.coverNote ?? "",
+        createdBy: "system",
+        status: "scheduled",
+        isDeleted: false,
+      }, { merge: true });
+      await db.collection("bookings").doc(bookingId).update({ demoLessonId: lessonId });
+    } catch (err) {
+      logger.error(`[approvePayment] Failed to create lesson for booking ${bookingId}:`, err);
+    }
+
+    // ── Auto-assign student to tutor ────────────────────────────────────────
+    try {
+      const existing = await db.collection("student_tutor_assignments")
+        .where("studentId", "==", booking.studentId)
+        .where("tutorAuthUserId", "==", tutorAuthUserId)
+        .where("isActive", "==", true)
+        .limit(1)
+        .get();
+      if (existing.empty) {
+        await db.collection("student_tutor_assignments").add({
+          studentId: booking.studentId,
+          tutorId: booking.tutorId,
+          tutorAuthUserId,
+          remainingClasses: booking.classQty ?? 1,
+          isActive: true,
+          createdAt: now,
+          source: "booking",
+          bookingId,
+        });
+      }
+    } catch (err) {
+      logger.error(`[approvePayment] Failed to create assignment for booking ${bookingId}:`, err);
+    }
+
     // ── Zoho sync (wrapped in try/catch so Zoho failure doesn't block) ─────
     const studentId: string = booking.studentId ?? "";
     const studentName: string = booking.studentName ?? "Unknown Student";

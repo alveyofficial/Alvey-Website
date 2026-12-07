@@ -107,8 +107,7 @@ export function STCPayCheckoutModal({
 
         <div className="space-y-5">
           {/* Payment breakdown */}
-          {totalAmountSAR !== null ? (
-            <div className="rounded-lg border p-4 space-y-2">
+          {totalAmountSAR !== null ? (            <div className="rounded-lg border p-4 space-y-2">
               <p className="font-semibold text-sm mb-3">Payment Breakdown</p>
               {classQty !== null && classRateSAR !== null && (
                 <div className="flex justify-between text-sm">
@@ -136,7 +135,7 @@ export function STCPayCheckoutModal({
             </div>
           ) : (
             <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border text-sm text-blue-800 dark:text-blue-300">
-              Payment terms not set yet — please check back shortly.
+              Payment amount is being calculated — please refresh in a moment.
             </div>
           )}
 

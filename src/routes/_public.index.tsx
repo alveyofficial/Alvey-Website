@@ -179,7 +179,7 @@ duration-300
               >
                 <Link
                   to="/find-a-tutor"
-                  search={{ level: "", subject: "", track: "igcse" }}
+                  search={{ level: undefined, subject: undefined, track: undefined }}
                 >
                   Find Tutor
                 </Link>

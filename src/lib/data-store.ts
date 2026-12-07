@@ -170,6 +170,18 @@ export interface Testimonial {
   is_featured: boolean;
 }
 
+export interface EffatResource {
+  id: string;
+  courseCode: string;
+  courseTitle: string;
+  college: string;
+  pdfUrl: string;
+  pdfPath: string;
+  uploadedBy: string;
+  createdAt: string;
+  description?: string;
+}
+
 export interface CMSContent {
   homepage: {
     hero: {
@@ -391,6 +403,7 @@ const COLLECTIONS = {
   PAYMENTS: "payments",
   EFFAT_TUTOR_APPLICATIONS: 'effat_tutor_applications',
   COURSE_REQUESTS: 'course_requests',
+  EFFAT_RESOURCES: 'effat_resources',
 };
 
 export async function grantUserRoleClaim(
@@ -1096,6 +1109,7 @@ export interface Booking {
   tenant: "main" | "effat";
   sessionFormat: "one_on_one" | "group" | null;
   courseCode: string | null;
+  demoLessonId?: string | null;
   geminiVerification: {
     extractedAmount: number;
     referenceNumber: string;
@@ -4116,12 +4130,29 @@ export const DataStore = {
       }
     }
     if (!tutorAuthUserId) {
-      throw new Error("This tutor does not have a linked account yet.");
+      throw new Error("This tutor hasn't connected their account to Alvey yet. Please try again later or contact support.");
     }
 
     const studentProfile = await getDoc(doc(db, COLLECTIONS.USERS, studentId));
-    if (!studentProfile.exists()) throw new Error("Your student profile is not available.");
-    const studentData = studentProfile.data() as Record<string, any>;
+    let studentData: Record<string, any>;
+    if (!studentProfile.exists()) {
+      // Auto-create a minimal users record so chat can proceed
+      const authUser = auth.currentUser;
+      const displayName = authUser?.displayName || authUser?.email?.split('@')[0] || 'Student';
+      const email = authUser?.email || '';
+      await setDoc(doc(db, COLLECTIONS.USERS, studentId), {
+        authUserId: studentId,
+        email,
+        displayName,
+        role: 'student',
+        active: true,
+        createdAt: serverTimestamp(),
+      });
+      const freshSnap = await getDoc(doc(db, COLLECTIONS.USERS, studentId));
+      studentData = (freshSnap.data() as Record<string, any>) ?? {};
+    } else {
+      studentData = studentProfile.data() as Record<string, any>;
+    }
     const studentName = typeof studentData.displayName === "string" && studentData.displayName.length > 0
       ? studentData.displayName
       : typeof studentData.name === "string" && studentData.name.length > 0
@@ -4708,6 +4739,7 @@ export const DataStore = {
       tenant: 'main' as const,
       sessionFormat: (params.sessionFormat ?? null) as "one_on_one" | "group" | null,
       courseCode: params.courseCode ?? null,
+      demoLessonId: null,
       geminiVerification: null,
     };
   },
@@ -4719,6 +4751,33 @@ export const DataStore = {
     const newStatus: BookingStatus = response === 'accept' ? 'awaiting_payment' : 'declined';
     await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, { status: newStatus });
 
+    if (response === 'accept') {
+      // Auto-set payment terms (1 session) so student can pay immediately
+      try {
+        const tutorProfile = await DataStore.getTutorProfileById(bookingDoc.tutorId);
+        if (tutorProfile) {
+          const isEffat = !!bookingDoc.sessionFormat;
+          const isGroup = bookingDoc.sessionFormat === 'group';
+          const classRateSAR = isEffat
+            ? (isGroup
+                ? (tutorProfile.groupEffatRateSar ?? tutorProfile.effatRateSar ?? 0)
+                : (tutorProfile.effatRateSar ?? 0))
+            : (tutorProfile.oneOnOneRateUsd ?? tutorProfile.hourly_rate ?? 0);
+          const tenant = isEffat ? 'effat' : 'main';
+          await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, {
+            classQty: 1,
+            classRateSAR,
+            platformFeesSAR: 5,
+            discountSAR: 0,
+            totalAmountSAR: classRateSAR + 5,
+            tenant,
+          });
+        }
+      } catch (err) {
+        console.error('[respondToBooking] Failed to auto-set payment terms:', err);
+      }
+    }
+
     const { studentId, tutorName } = bookingDoc;
     try {
       const sendEmail = await shouldSendBookingEmail(studentId);
@@ -4727,8 +4786,8 @@ export const DataStore = {
           userId: studentId,
           userRole: 'student',
           type: 'booking',
-          title: `Your demo with ${tutorName} was accepted — please complete payment`,
-          body: 'Your demo request has been accepted. Please proceed to payment to confirm your booking.',
+          title: `Your session with ${tutorName} was accepted — please complete payment`,
+          body: 'Your session request has been accepted. Please proceed to payment to confirm your booking.',
           link: '/student/bookings',
           sendEmail,
         });
@@ -4737,8 +4796,8 @@ export const DataStore = {
           userId: studentId,
           userRole: 'student',
           type: 'booking',
-          title: `Your demo request with ${tutorName} was declined`,
-          body: 'Unfortunately your demo request was not accepted at this time.',
+          title: `Your session request with ${tutorName} was declined`,
+          body: 'Unfortunately your session request was not accepted at this time.',
           link: '/student/bookings',
           sendEmail,
         });
@@ -4939,6 +4998,7 @@ export const DataStore = {
         tenant: (d.tenant ?? "main") as "main" | "effat",
         sessionFormat: (d.sessionFormat ?? null) as "one_on_one" | "group" | null,
         courseCode: (d.courseCode ?? null) as string | null,
+        demoLessonId: (d.demoLessonId ?? null) as string | null,
         geminiVerification: d.geminiVerification ?? null,
       }));
     } catch (err) {
@@ -4997,6 +5057,7 @@ export const DataStore = {
         tenant: (d.tenant ?? "main") as "main" | "effat",
         sessionFormat: (d.sessionFormat ?? null) as "one_on_one" | "group" | null,
         courseCode: (d.courseCode ?? null) as string | null,
+        demoLessonId: (d.demoLessonId ?? null) as string | null,
         geminiVerification: d.geminiVerification ?? null,
       }));
     } catch (err) {
@@ -5041,6 +5102,7 @@ export const DataStore = {
         tenant: (d.tenant ?? "main") as "main" | "effat",
         sessionFormat: (d.sessionFormat ?? null) as "one_on_one" | "group" | null,
         courseCode: (d.courseCode ?? null) as string | null,
+        demoLessonId: (d.demoLessonId ?? null) as string | null,
         geminiVerification: d.geminiVerification ?? null,
       }));
     } catch (err) {
@@ -5105,6 +5167,7 @@ export const DataStore = {
         tenant: (d.tenant ?? "main") as "main" | "effat",
         sessionFormat: (d.sessionFormat ?? null) as "one_on_one" | "group" | null,
         courseCode: (d.courseCode ?? null) as string | null,
+        demoLessonId: (d.demoLessonId ?? null) as string | null,
         geminiVerification: d.geminiVerification ?? null,
       }));
     } catch (err) {
@@ -5230,6 +5293,45 @@ export const DataStore = {
       internalNotes: notes ?? null,
       reviewedAt: new Date().toISOString(),
     });
+  },
+
+  // ── Effat Resources ──────────────────────────────────────────────────────────
+
+  getEffatResources: async (college?: string): Promise<EffatResource[]> => {
+    try {
+      const queries = college ? [Query.equal('college', college)] : [];
+      const docs = await listDocuments(COLLECTIONS.EFFAT_RESOURCES, queries);
+      return docs.map((d: any) => ({
+        id: d.$id || d.id,
+        courseCode: d.courseCode || '',
+        courseTitle: d.courseTitle || '',
+        college: d.college || '',
+        pdfUrl: d.pdfUrl || '',
+        pdfPath: d.pdfPath || '',
+        uploadedBy: d.uploadedBy || '',
+        createdAt: d.createdAt || d._createdAt || '',
+        description: d.description || '',
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  createEffatResource: async (resource: Omit<EffatResource, 'id'>): Promise<EffatResource> => {
+    const doc = await createDocument(COLLECTIONS.EFFAT_RESOURCES, resource);
+    return { ...resource, id: doc.$id || doc.id };
+  },
+
+  deleteEffatResource: async (id: string): Promise<void> => {
+    await deleteDocument(COLLECTIONS.EFFAT_RESOURCES, id);
+  },
+
+  uploadEffatResourcePdf: async (file: File, courseCode: string): Promise<{ url: string; path: string }> => {
+    const path = `effat-resources/${courseCode}/${Date.now()}_${file.name}`;
+    const ref = storageRef(storage, path);
+    await uploadBytes(ref, file);
+    const url = await getDownloadURL(ref);
+    return { url, path };
   },
 
 };

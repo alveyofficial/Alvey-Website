@@ -214,7 +214,7 @@ function StudentChat() {
             <div className="p-6 text-center space-y-2">
               <p className="text-sm text-muted-foreground">No conversations yet.</p>
               <p className="text-xs text-muted-foreground">
-                Go to <strong>My Tutors</strong> and click "Message" to start a chat with your tutor.
+                Browse tutors and start a conversation before or after booking. Visit any tutor's profile and click <strong>Message</strong>.
               </p>
             </div>
           ) : (
@@ -251,7 +251,7 @@ function StudentChat() {
             <EmptyState
               icon={MessageSquare}
               title="Select a conversation"
-              description="Choose a tutor from the list, or go to My Tutors to start a new chat."
+              description="Choose a tutor from the list, or visit a tutor's profile to start a new chat."
             />
           </div>
         ) : (

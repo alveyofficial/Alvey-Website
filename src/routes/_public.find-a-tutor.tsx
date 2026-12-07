@@ -730,12 +730,12 @@ function FindATutorPage() {
             </button>
           </div>
 
-          {/* Full-width striped ALVEY wordmark */}
+          {/* Full-width striped ALVEY wordmark — decorative, sits below content */}
           <div
             aria-hidden="true"
-            className="fixed bottom-0 left-1/2 z-0 flex w-[95vw] max-w-none -translate-x-1/2 select-none items-center overflow-hidden px-2 sm:px-4"
+            className="pointer-events-none mt-16 w-full select-none flex items-center overflow-hidden px-2 sm:px-4 pb-4"
           >
-            <span className="block w-full text-center whitespace-nowrap text-[clamp(4rem,23vw,18rem)] font-black italic leading-[0.85] tracking-[0.04em] text-transparent bg-clip-text bg-[repeating-linear-gradient(to_bottom,#164E5E_0px,#164E5E_1px,transparent_1px,transparent_9px)] dark:bg-[repeating-linear-gradient(to_bottom,#7FB4BE_0px,#7FB4BE_1px,transparent_1px,transparent_9px)]">
+            <span className="block w-full text-center whitespace-nowrap text-[clamp(3rem,12vw,10rem)] font-black italic leading-[0.85] tracking-[0.04em] text-transparent bg-clip-text bg-[repeating-linear-gradient(to_bottom,#164E5E_0px,#164E5E_1px,transparent_1px,transparent_9px)] dark:bg-[repeating-linear-gradient(to_bottom,#7FB4BE_0px,#7FB4BE_1px,transparent_1px,transparent_9px)] opacity-60">
               ALVEY
             </span>
           </div>

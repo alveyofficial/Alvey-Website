@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  Calendar, Clock, CheckCircle, X, AlertCircle, CreditCard,
+  Calendar, Clock, CheckCircle, X, AlertCircle, CreditCard, Video,
 } from "lucide-react";
 import {
   PageHeader, EmptyState, LoadingSpinner, StatusBadge,
@@ -125,19 +125,13 @@ function StudentBookings() {
 
               {b.status === "awaiting_payment" && (
                 <CardContent className="pt-0">
-                  {b.totalAmountSAR === null ? (
-                    <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 text-sm text-blue-800 dark:text-blue-300">
-                      Payment terms not set yet — please check back shortly.
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      className="gap-2"
-                      onClick={() => setCheckoutModalBooking(b)}
-                    >
-                      <CreditCard className="h-4 w-4" /> View Payment Instructions
-                    </Button>
-                  )}
+                  <Button
+                    size="sm"
+                    className="gap-2"
+                    onClick={() => setCheckoutModalBooking(b)}
+                  >
+                    <CreditCard className="h-4 w-4" /> View Payment Instructions
+                  </Button>
                 </CardContent>
               )}
 
@@ -170,7 +164,7 @@ function StudentBookings() {
               )}
 
               {b.status === "confirmed" && (
-                <CardContent className="pt-0">
+                <CardContent className="pt-0 space-y-3">
                   <div className="flex items-start gap-2 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-800 dark:text-emerald-300">
                     <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
                     <div>
@@ -184,6 +178,13 @@ function StudentBookings() {
                       )}
                     </div>
                   </div>
+                  {b.demoLessonId && (
+                    <Button size="sm" className="gap-2" asChild>
+                      <Link to="/student/classroom/$lessonId" params={{ lessonId: b.demoLessonId }}>
+                        <Video className="h-4 w-4" /> Join Session
+                      </Link>
+                    </Button>
+                  )}
                 </CardContent>
               )}
 

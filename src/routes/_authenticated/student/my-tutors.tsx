@@ -59,8 +59,8 @@ function StudentMyTutors() {
       {assignments.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No tutors assigned yet"
-          description="Once Alvey assigns a tutor to your account, they'll appear here with their full profile."
+          title="No tutors yet"
+          description="Tutors you've booked and paid for will appear here. You can also message any tutor directly by visiting their profile before booking."
         />
       ) : (
         <div className="grid sm:grid-cols-2 gap-6">

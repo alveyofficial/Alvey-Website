@@ -23,6 +23,8 @@ import { Route as PublicTermsOfServiceRouteImport } from './routes/_public.terms
 import { Route as PublicPrivacyPolicyRouteImport } from './routes/_public.privacy-policy'
 import { Route as PublicFindATutorRouteImport } from './routes/_public.find-a-tutor'
 import { Route as PublicEffatRouteImport } from './routes/_public.effat'
+import { Route as PublicEffatResourcesIndexRouteImport } from './routes/_public.effat-resources.index'
+import { Route as PublicEffatResourcesCollegeRouteImport } from './routes/_public.effat-resources.$college'
 import { Route as PublicCreditsRouteImport } from './routes/_public.credits'
 import { Route as PublicContactRouteImport } from './routes/_public.contact'
 import { Route as PublicBlogsRouteImport } from './routes/_public.blogs'
@@ -153,6 +155,16 @@ const PublicPrivacyPolicyRoute = PublicPrivacyPolicyRouteImport.update({
 const PublicFindATutorRoute = PublicFindATutorRouteImport.update({
   id: '/find-a-tutor',
   path: '/find-a-tutor',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicEffatResourcesIndexRoute = PublicEffatResourcesIndexRouteImport.update({
+  id: '/effat-resources/',
+  path: '/effat-resources/',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicEffatResourcesCollegeRoute = PublicEffatResourcesCollegeRouteImport.update({
+  id: '/effat-resources/$college',
+  path: '/effat-resources/$college',
   getParentRoute: () => PublicRoute,
 } as any)
 const PublicEffatRoute = PublicEffatRouteImport.update({
@@ -1811,6 +1823,8 @@ interface PublicRouteChildren {
   PublicContactRoute: typeof PublicContactRoute
   PublicCreditsRoute: typeof PublicCreditsRoute
   PublicEffatRoute: typeof PublicEffatRouteWithChildren
+  PublicEffatResourcesIndexRoute: typeof PublicEffatResourcesIndexRoute
+  PublicEffatResourcesCollegeRoute: typeof PublicEffatResourcesCollegeRoute
   PublicFindATutorRoute: typeof PublicFindATutorRoute
   PublicPrivacyPolicyRoute: typeof PublicPrivacyPolicyRoute
   PublicTermsOfServiceRoute: typeof PublicTermsOfServiceRoute
@@ -1825,6 +1839,8 @@ const PublicRouteChildren: PublicRouteChildren = {
   PublicContactRoute: PublicContactRoute,
   PublicCreditsRoute: PublicCreditsRoute,
   PublicEffatRoute: PublicEffatRouteWithChildren,
+  PublicEffatResourcesIndexRoute: PublicEffatResourcesIndexRoute,
+  PublicEffatResourcesCollegeRoute: PublicEffatResourcesCollegeRoute,
   PublicFindATutorRoute: PublicFindATutorRoute,
   PublicPrivacyPolicyRoute: PublicPrivacyPolicyRoute,
   PublicTermsOfServiceRoute: PublicTermsOfServiceRoute,
