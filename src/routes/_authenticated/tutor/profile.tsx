@@ -187,167 +187,265 @@ function TutorPublicProfile() {
       </div>
 
       <div className="space-y-6">
-        {/* Core profile */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <IdCard className="h-4 w-4" /> Profile Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-1.5">
-              <Label>Professional Headline</Label>
-              <Input
-                placeholder="e.g. Expert A-Level Mathematics Tutor"
-                value={form.headline}
-                onChange={(e) => setForm({ ...form, headline: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>About Me</Label>
-              <Textarea
-                rows={5}
-                placeholder="Tell students about yourself, your teaching style, and your experience…"
-                value={form.about}
-                onChange={(e) => setForm({ ...form, about: e.target.value })}
-              />
-            </div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>Teaching Experience</Label>
-                <Textarea
-                  rows={3}
-                  placeholder="Describe your teaching background…"
-                  value={form.teachingExperience}
-                  onChange={(e) => setForm({ ...form, teachingExperience: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Highest Qualification</Label>
-                <Input
-                  placeholder="e.g. BSc Mathematics, University of Oxford"
-                  value={form.highestQualification}
-                  onChange={(e) => setForm({ ...form, highestQualification: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Exam Board</Label>
-                <Input
-                  placeholder="e.g. Edexcel, AQA, OCR, Cambridge"
-                  value={form.examBoard}
-                  onChange={(e) => setForm({ ...form, examBoard: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Exam Result Summary</Label>
-                <Input
-                  placeholder="e.g. A* in Further Maths"
-                  value={form.examResultSummary}
-                  onChange={(e) => setForm({ ...form, examResultSummary: e.target.value })}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {/* ── EFFAT-ONLY profile view ── */}
+        {tutor.tracks?.includes("effat") && !tutor.tracks?.includes("igcse") ? (
+          <>
+            {/* Editable: Headline, About, Teaching Experience, Languages, Video URL */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <IdCard className="h-4 w-4" /> Profile Information
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="space-y-1.5">
+                  <Label>Professional Headline</Label>
+                  <Input
+                    placeholder="e.g. Effat University Tutor — College of Business"
+                    value={form.headline}
+                    onChange={(e) => setForm({ ...form, headline: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>About Me</Label>
+                  <Textarea
+                    rows={5}
+                    placeholder="Tell students about yourself and your teaching style…"
+                    value={form.about}
+                    onChange={(e) => setForm({ ...form, about: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Teaching Experience</Label>
+                  <Textarea
+                    rows={3}
+                    placeholder="Describe your tutoring background…"
+                    value={form.teachingExperience}
+                    onChange={(e) => setForm({ ...form, teachingExperience: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Languages <span className="text-muted-foreground font-normal">(comma-separated)</span></Label>
+                  <Input
+                    placeholder="Arabic, English"
+                    value={form.languages}
+                    onChange={(e) => setForm({ ...form, languages: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Intro Video URL</Label>
+                  <Input
+                    placeholder="https://youtube.com/…"
+                    value={form.videoLink}
+                    onChange={(e) => setForm({ ...form, videoLink: e.target.value })}
+                  />
+                </div>
+              </CardContent>
+            </Card>
 
-        {/* Teaching details */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Teaching Details</CardTitle>
-          </CardHeader>
-          <CardContent className="grid sm:grid-cols-2 gap-5">
-            <div className="space-y-1.5">
-              <Label>Subjects <span className="text-muted-foreground font-normal">(comma-separated)</span></Label>
-              <Input
-                placeholder="Mathematics, Physics, Chemistry"
-                value={form.subjects}
-                onChange={(e) => setForm({ ...form, subjects: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Academic Levels <span className="text-muted-foreground font-normal">(comma-separated)</span></Label>
-              <Input
-                placeholder="IGCSE, A-Level, University"
-                value={form.levels}
-                onChange={(e) => setForm({ ...form, levels: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Languages <span className="text-muted-foreground font-normal">(comma-separated)</span></Label>
-              <Input
-                placeholder="English, Arabic"
-                value={form.languages}
-                onChange={(e) => setForm({ ...form, languages: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Years of Experience</Label>
-              <Input
-                type="number"
-                min={0}
-                value={form.yearsExperience}
-                onChange={(e) => setForm({ ...form, yearsExperience: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Teaching Format</Label>
-              <Input
-                placeholder="Online, In-person, Both"
-                value={form.teachingFormat}
-                onChange={(e) => setForm({ ...form, teachingFormat: e.target.value })}
-              />
-            </div>
-          </CardContent>
-        </Card>
+            {/* Read-only: Effat courses and rates */}
+            {((tutor.courses ?? []).length > 0 || tutor.effatRateSar) && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Effat Profile (Admin-managed)</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {tutor.effatRateSar != null && (
+                    <div className="flex flex-wrap gap-4 text-sm">
+                      <span className="text-muted-foreground">
+                        1-on-1 rate: <strong>{tutor.effatRateSar} SAR/session</strong>
+                      </span>
+                      {tutor.groupEffatRateSar != null && (
+                        <span className="text-muted-foreground">
+                          Group rate: <strong>{tutor.groupEffatRateSar} SAR/person</strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {(tutor.courses ?? []).length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Courses</p>
+                      <div className="space-y-2">
+                        {(tutor.courses ?? []).map((c, i) => (
+                          <div key={i} className="bg-muted/40 rounded-lg px-3 py-2 text-sm">
+                            <span className="font-mono font-semibold">{c.courseCode}</span>
+                            <span className="text-muted-foreground"> — {c.courseTitle}</span>
+                            <span className="text-xs text-muted-foreground ml-2">({c.college})</span>
+                            {c.gradeAchieved && <span className="ml-2 text-emerald-600 font-semibold">Grade: {c.gradeAchieved}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    To update your courses or rates, contact Alvey admin.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        ) : (
+          <>
+            {/* ── IGCSE / full profile view ── */}
+            {/* Core profile */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <IdCard className="h-4 w-4" /> Profile Information
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="space-y-1.5">
+                  <Label>Professional Headline</Label>
+                  <Input
+                    placeholder="e.g. Expert A-Level Mathematics Tutor"
+                    value={form.headline}
+                    onChange={(e) => setForm({ ...form, headline: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>About Me</Label>
+                  <Textarea
+                    rows={5}
+                    placeholder="Tell students about yourself, your teaching style, and your experience…"
+                    value={form.about}
+                    onChange={(e) => setForm({ ...form, about: e.target.value })}
+                  />
+                </div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label>Teaching Experience</Label>
+                    <Textarea
+                      rows={3}
+                      placeholder="Describe your teaching background…"
+                      value={form.teachingExperience}
+                      onChange={(e) => setForm({ ...form, teachingExperience: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Highest Qualification</Label>
+                    <Input
+                      placeholder="e.g. BSc Mathematics, University of Oxford"
+                      value={form.highestQualification}
+                      onChange={(e) => setForm({ ...form, highestQualification: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Exam Board</Label>
+                    <Input
+                      placeholder="e.g. Edexcel, AQA, OCR, Cambridge"
+                      value={form.examBoard}
+                      onChange={(e) => setForm({ ...form, examBoard: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Exam Result Summary</Label>
+                    <Input
+                      placeholder="e.g. A* in Further Maths"
+                      value={form.examResultSummary}
+                      onChange={(e) => setForm({ ...form, examResultSummary: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
 
-        {/* Pricing & links */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Pricing & Links</CardTitle>
-          </CardHeader>
-          <CardContent className="grid sm:grid-cols-2 gap-5">
-            <div className="space-y-1.5">
-              <Label>{tutor.tracks?.includes("effat") ? "1-on-1 Rate (SAR/session)" : "1-on-1 Rate (USD/hr)"}</Label>
-              <Input
-                type="number"
-                min={0}
-                placeholder="50"
-                value={tutor.tracks?.includes("effat") ? form.effatRateSar : form.oneOnOneRateUsd}
-                onChange={(e) => setForm(tutor.tracks?.includes("effat")
-                  ? { ...form, effatRateSar: e.target.value }
-                  : { ...form, oneOnOneRateUsd: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>{tutor.tracks?.includes("effat") ? "Group Rate (SAR/session)" : "Group Rate (USD/hr)"}</Label>
-              <Input
-                type="number"
-                min={0}
-                placeholder="30"
-                value={tutor.tracks?.includes("effat") ? form.groupEffatRateSar : form.groupRateUsd}
-                onChange={(e) => setForm(tutor.tracks?.includes("effat")
-                  ? { ...form, groupEffatRateSar: e.target.value }
-                  : { ...form, groupRateUsd: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Intro Video URL</Label>
-              <Input
-                placeholder="https://youtube.com/…"
-                value={form.videoLink}
-                onChange={(e) => setForm({ ...form, videoLink: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Instagram Handle</Label>
-              <Input
-                placeholder="@yourhandle"
-                value={form.instagramHandle}
-                onChange={(e) => setForm({ ...form, instagramHandle: e.target.value })}
-              />
-            </div>
-          </CardContent>
-        </Card>
+            {/* Teaching details */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Teaching Details</CardTitle>
+              </CardHeader>
+              <CardContent className="grid sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <Label>Subjects <span className="text-muted-foreground font-normal">(comma-separated)</span></Label>
+                  <Input
+                    placeholder="Mathematics, Physics, Chemistry"
+                    value={form.subjects}
+                    onChange={(e) => setForm({ ...form, subjects: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Academic Levels <span className="text-muted-foreground font-normal">(comma-separated)</span></Label>
+                  <Input
+                    placeholder="IGCSE, A-Level, University"
+                    value={form.levels}
+                    onChange={(e) => setForm({ ...form, levels: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Languages <span className="text-muted-foreground font-normal">(comma-separated)</span></Label>
+                  <Input
+                    placeholder="English, Arabic"
+                    value={form.languages}
+                    onChange={(e) => setForm({ ...form, languages: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Years of Experience</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={form.yearsExperience}
+                    onChange={(e) => setForm({ ...form, yearsExperience: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Teaching Format</Label>
+                  <Input
+                    placeholder="Online, In-person, Both"
+                    value={form.teachingFormat}
+                    onChange={(e) => setForm({ ...form, teachingFormat: e.target.value })}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Pricing & links */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Pricing & Links</CardTitle>
+              </CardHeader>
+              <CardContent className="grid sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <Label>1-on-1 Rate (USD/hr)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="50"
+                    value={form.oneOnOneRateUsd}
+                    onChange={(e) => setForm({ ...form, oneOnOneRateUsd: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Group Rate (USD/hr)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="30"
+                    value={form.groupRateUsd}
+                    onChange={(e) => setForm({ ...form, groupRateUsd: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Intro Video URL</Label>
+                  <Input
+                    placeholder="https://youtube.com/…"
+                    value={form.videoLink}
+                    onChange={(e) => setForm({ ...form, videoLink: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Instagram Handle</Label>
+                  <Input
+                    placeholder="@yourhandle"
+                    value={form.instagramHandle}
+                    onChange={(e) => setForm({ ...form, instagramHandle: e.target.value })}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
       </div>
     </div>
   );

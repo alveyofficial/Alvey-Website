@@ -1094,6 +1094,8 @@ export interface Booking {
   discountSAR: number;
   totalAmountSAR: number | null;
   tenant: "main" | "effat";
+  sessionFormat: "one_on_one" | "group" | null;
+  courseCode: string | null;
   geminiVerification: {
     extractedAmount: number;
     referenceNumber: string;
@@ -4704,6 +4706,8 @@ export const DataStore = {
       discountSAR: 0,
       totalAmountSAR: null,
       tenant: 'main' as const,
+      sessionFormat: (params.sessionFormat ?? null) as "one_on_one" | "group" | null,
+      courseCode: params.courseCode ?? null,
       geminiVerification: null,
     };
   },
@@ -4933,6 +4937,8 @@ export const DataStore = {
         discountSAR: d.discountSAR ?? 0,
         totalAmountSAR: d.totalAmountSAR ?? null,
         tenant: (d.tenant ?? "main") as "main" | "effat",
+        sessionFormat: (d.sessionFormat ?? null) as "one_on_one" | "group" | null,
+        courseCode: (d.courseCode ?? null) as string | null,
         geminiVerification: d.geminiVerification ?? null,
       }));
     } catch (err) {
@@ -4989,6 +4995,8 @@ export const DataStore = {
         discountSAR: d.discountSAR ?? 0,
         totalAmountSAR: d.totalAmountSAR ?? null,
         tenant: (d.tenant ?? "main") as "main" | "effat",
+        sessionFormat: (d.sessionFormat ?? null) as "one_on_one" | "group" | null,
+        courseCode: (d.courseCode ?? null) as string | null,
         geminiVerification: d.geminiVerification ?? null,
       }));
     } catch (err) {
@@ -5031,6 +5039,8 @@ export const DataStore = {
         discountSAR: d.discountSAR ?? 0,
         totalAmountSAR: d.totalAmountSAR ?? null,
         tenant: (d.tenant ?? "main") as "main" | "effat",
+        sessionFormat: (d.sessionFormat ?? null) as "one_on_one" | "group" | null,
+        courseCode: (d.courseCode ?? null) as string | null,
         geminiVerification: d.geminiVerification ?? null,
       }));
     } catch (err) {
@@ -5045,9 +5055,9 @@ export const DataStore = {
 
   setPaymentTerms: async (
     bookingId: string,
-    params: { classQty: number; classRateSAR: number; discountSAR: number; tenant: "main" | "effat" },
+    params: { classQty: number; classRateSAR: number; discountSAR: number; tenant?: "main" | "effat" },
   ): Promise<void> => {
-    const { classQty, classRateSAR, discountSAR, tenant } = params;
+    const { classQty, classRateSAR, discountSAR, tenant = "main" } = params;
     const totalAmountSAR = classQty * classRateSAR - discountSAR + 5;
     await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, {
       classQty,
@@ -5093,6 +5103,8 @@ export const DataStore = {
         discountSAR: d.discountSAR ?? 0,
         totalAmountSAR: d.totalAmountSAR ?? null,
         tenant: (d.tenant ?? "main") as "main" | "effat",
+        sessionFormat: (d.sessionFormat ?? null) as "one_on_one" | "group" | null,
+        courseCode: (d.courseCode ?? null) as string | null,
         geminiVerification: d.geminiVerification ?? null,
       }));
     } catch (err) {

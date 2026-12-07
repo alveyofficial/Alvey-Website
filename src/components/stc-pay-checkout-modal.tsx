@@ -28,6 +28,7 @@ import { functions } from "@/integrations/firebase/client";
 interface STCPayCheckoutModalProps {
   booking: Booking;
   tenant: "main" | "effat";
+  sessionFormat?: "one_on_one" | "group" | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUploadComplete: () => void;
@@ -40,6 +41,7 @@ interface STCPayCheckoutModalProps {
 export function STCPayCheckoutModal({
   booking,
   tenant,
+  sessionFormat,
   open,
   onOpenChange,
   onUploadComplete,
@@ -56,8 +58,8 @@ export function STCPayCheckoutModal({
     platformFeesSAR,
   } = booking;
 
-  const accountName =
-    tenant === "effat" ? "Alvey Education - Effat Portal" : "Alvey Education";
+  const sessionLabel = sessionFormat === "group" ? "group session" : "one-on-one session";
+  const sessionLabelPlural = classQty !== 1 ? `${sessionLabel}s` : sessionLabel;
 
   const handleUpload = async (file: File) => {
     if (!file) return;
@@ -111,7 +113,7 @@ export function STCPayCheckoutModal({
               {classQty !== null && classRateSAR !== null && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">
-                    Classes: {classQty} × SAR {classRateSAR.toFixed(2)}
+                    {classQty} {sessionLabelPlural} × SAR {classRateSAR.toFixed(2)}
                   </span>
                   <span>SAR {(classQty * classRateSAR).toFixed(2)}</span>
                 </div>
@@ -145,9 +147,13 @@ export function STCPayCheckoutModal({
               <span className="text-muted-foreground">Bank</span>
               <span className="font-medium">STC Pay</span>
               <span className="text-muted-foreground">Account Name</span>
-              <span className="font-medium">{accountName}</span>
+              <div>
+                <span className="font-medium">HURAIM KAMRAN</span>
+                <p className="text-xs text-muted-foreground">CEO of Alvey</p>
+              </div>
+              <span className="text-muted-foreground">Account Number</span>
+              <span className="font-mono font-medium text-xs">1338 9403 82</span>
               <span className="text-muted-foreground">IBAN</span>
-              {/* TODO: replace with real IBAN */}
               <span className="font-mono font-medium text-xs">SA287 8000 0000 0133 8940 382</span>
             </div>
           </div>

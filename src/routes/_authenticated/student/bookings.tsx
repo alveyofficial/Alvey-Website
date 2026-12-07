@@ -46,6 +46,8 @@ function StudentBookings() {
     })();
   }, []);
 
+  const isEffatBooking = (b: Booking) => b.sessionFormat !== null || b.tenant !== "main";
+
   const fmt = (iso: string | null | undefined) => {
     if (!iso) return "";
     return new Date(iso).toLocaleDateString(undefined, {
@@ -58,20 +60,22 @@ function StudentBookings() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Demo Bookings"
-        description="Track your demo session requests and complete payment when accepted."
+        title="My Bookings"
+        description="Track your session requests and complete payment when accepted."
       />
 
       {bookings.length === 0 ? (
         <EmptyState
           icon={Calendar}
           title="No bookings yet"
-          description="Browse tutors and request a demo session to get started."
+          description="Browse tutors and request a session to get started."
           action={<Link to="/find-a-tutor" search={{ level: undefined, subject: undefined, track: undefined }}><Button>Find a Tutor</Button></Link>}
         />
       ) : (
         <div className="space-y-4">
-          {bookings.map((b) => (
+          {bookings.map((b) => {
+            const isEffat = isEffatBooking(b);
+            return (
             <Card key={b.id}>
               <CardHeader className="pb-3">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
@@ -80,7 +84,7 @@ function StudentBookings() {
                       {b.referenceCode}
                     </p>
                     <CardTitle className="text-base mt-0.5">
-                      Demo with {b.tutorName}
+                      {isEffat ? "Session" : "Demo"} with {b.tutorName}
                     </CardTitle>
                   </div>
                   <StatusBadge status={b.status} />
@@ -169,9 +173,16 @@ function StudentBookings() {
                 <CardContent className="pt-0">
                   <div className="flex items-start gap-2 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-800 dark:text-emerald-300">
                     <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>
-                      Booking confirmed!{b.confirmedAt ? ` Confirmed on ${fmt(b.confirmedAt)}.` : ""}
-                    </span>
+                    <div>
+                      <span>
+                        Booking confirmed!{b.confirmedAt ? ` Confirmed on ${fmt(b.confirmedAt)}.` : ""}
+                      </span>
+                      {isEffat && (
+                        <p className="mt-1 text-xs opacity-80">
+                          Your session is confirmed. You can join at the scheduled time or whenever you're both ready.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               )}
@@ -180,7 +191,7 @@ function StudentBookings() {
                 <CardContent className="pt-0 space-y-3">
                   <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 text-sm text-red-800 dark:text-red-300">
                     <X className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>Your demo request with {b.tutorName} was declined.</span>
+                    <span>Your {isEffat ? "session" : "demo"} request with {b.tutorName} was declined.</span>
                   </div>
                   <Button variant="outline" size="sm" asChild>
                     <Link to="/find-a-tutor" search={{ level: undefined, subject: undefined, track: undefined }}>Find another tutor</Link>
@@ -188,7 +199,8 @@ function StudentBookings() {
                 </CardContent>
               )}
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -197,6 +209,7 @@ function StudentBookings() {
         <STCPayCheckoutModal
           booking={checkoutModalBooking}
           tenant={checkoutModalBooking.tenant}
+          sessionFormat={checkoutModalBooking.sessionFormat}
           open={!!checkoutModalBooking}
           onOpenChange={(isOpen) => { if (!isOpen) setCheckoutModalBooking(null); }}
           onUploadComplete={() => { if (userId) loadBookings(userId); }}

@@ -165,8 +165,8 @@ function AdminScheduling() {
     classQty: "",
     classRateSAR: "",
     discountSAR: "0",
-    tenant: "main" as "main" | "effat",
   });
+  const [termsRateLoading, setTermsRateLoading] = useState(false);
 
   // Approve dialog
   const [approveDialogId, setApproveDialogId] = useState<string | null>(null);
@@ -349,11 +349,11 @@ function AdminScheduling() {
         classQty: qty,
         classRateSAR: rate,
         discountSAR: discount,
-        tenant: termsForm.tenant,
+        tenant: "main",
       });
       toast.success("Payment terms set — student can now view the amount.");
       setTermsDialogId(null);
-      setTermsForm({ classQty: "", classRateSAR: "", discountSAR: "0", tenant: "main" });
+      setTermsForm({ classQty: "", classRateSAR: "", discountSAR: "0" });
       await loadData();
     } catch {
       toast.error("Failed to set payment terms.");
@@ -555,14 +555,29 @@ function AdminScheduling() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => {
-                              setTermsDialogId(b.id);
+                            disabled={termsRateLoading}
+                            onClick={async () => {
+                              // Pre-populate rate from booking or tutor profile
+                              let rate = b.classRateSAR?.toString() ?? "";
+                              if (!rate) {
+                                setTermsRateLoading(true);
+                                try {
+                                  const profile = await DataStore.getTutorProfileById(b.tutorId);
+                                  if (profile) {
+                                    const r = b.sessionFormat === "group"
+                                      ? (profile.groupEffatRateSar ?? profile.groupRateUsd ?? profile.effatRateSar ?? profile.hourly_rate)
+                                      : (profile.effatRateSar ?? profile.oneOnOneRateUsd ?? profile.hourly_rate);
+                                    rate = r != null ? String(r) : "";
+                                  }
+                                } catch { /* ignore */ }
+                                setTermsRateLoading(false);
+                              }
                               setTermsForm({
                                 classQty: b.classQty?.toString() ?? "",
-                                classRateSAR: b.classRateSAR?.toString() ?? "",
+                                classRateSAR: rate,
                                 discountSAR: b.discountSAR?.toString() ?? "0",
-                                tenant: b.tenant ?? "main",
                               });
+                              setTermsDialogId(b.id);
                             }}
                           >
                             {b.totalAmountSAR !== null ? "Update Terms" : "Set Pricing Terms"}
@@ -686,7 +701,7 @@ function AdminScheduling() {
         onOpenChange={(open) => {
           if (!open) {
             setTermsDialogId(null);
-            setTermsForm({ classQty: "", classRateSAR: "", discountSAR: "0", tenant: "main" });
+            setTermsForm({ classQty: "", classRateSAR: "", discountSAR: "0" });
           }
         }}
       >
@@ -717,32 +732,15 @@ function AdminScheduling() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Discount (SAR)</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  placeholder="0"
-                  value={termsForm.discountSAR}
-                  onChange={(e) => setTermsForm({ ...termsForm, discountSAR: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Tenant / Portal</Label>
-                <Select
-                  value={termsForm.tenant}
-                  onValueChange={(v) => setTermsForm({ ...termsForm, tenant: v as "main" | "effat" })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="main">Main (alvey.study)</SelectItem>
-                    <SelectItem value="effat">Effat (effat.alvey.study)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="space-y-1.5">
+              <Label>Discount (SAR)</Label>
+              <Input
+                type="number"
+                min="0"
+                placeholder="0"
+                value={termsForm.discountSAR}
+                onChange={(e) => setTermsForm({ ...termsForm, discountSAR: e.target.value })}
+              />
             </div>
             {termsTotal !== null && (
               <div className="flex items-center justify-between p-3 bg-muted rounded-lg text-sm">

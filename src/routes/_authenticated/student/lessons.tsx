@@ -27,14 +27,9 @@ export const Route = createFileRoute("/_authenticated/student/lessons")({
   component: StudentLessonsPage,
 });
 
-/** Returns true if the lesson is joinable right now (within 15 min of start time). */
+/** Returns true if the lesson is joinable — allowed any time once confirmed or scheduled. */
 function isJoinable(lesson: { starts_at?: string; status?: string }): boolean {
-  if (!lesson.starts_at) return lesson.status === "confirmed" || lesson.status === "scheduled";
-  const start = new Date(lesson.starts_at).getTime();
-  const now = Date.now();
-  const fifteenMin = 15 * 60 * 1000;
-  // Allow joining 15 minutes before until 2 hours after start
-  return now >= start - fifteenMin && now <= start + 2 * 60 * 60 * 1000;
+  return lesson.status === "confirmed" || lesson.status === "scheduled";
 }
 
 function formatLessonTime(starts_at?: string, ends_at?: string): string {
