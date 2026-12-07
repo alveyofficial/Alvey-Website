@@ -2021,6 +2021,607 @@ function ManageTutorModal({
 }
 
 /* =========================================================
+   TUTOR CARD (shared between IGCSE and Effat tabs)
+========================================================= */
+
+function TutorCard({
+  tutor,
+  onManage,
+}: {
+  tutor: Tutor;
+  onManage: () => void;
+}) {
+  const isActive = (tutor as any).is_active ?? true;
+  const isEffat = (tutor.tracks ?? ["igcse"]).includes("effat");
+
+  const initials = String(tutor.name || "Tutor")
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <Card className="group relative overflow-hidden border-border/60 transition-all duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg">
+      {tutor.is_featured && (
+        <div className="absolute inset-x-0 top-0 h-1 bg-primary" />
+      )}
+
+      <CardContent className="p-5">
+        {/* TOP */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10 text-sm font-bold text-primary ring-1 ring-border">
+                {tutor.avatar_url ? (
+                  <img
+                    src={tutor.avatar_url}
+                    alt={tutor.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
+              </div>
+
+              {isActive && (
+                <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-card bg-emerald-500" />
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <p className="truncate text-sm font-semibold">
+                  {tutor.name}
+                </p>
+
+                {tutor.is_verified && (
+                  <CheckCircle className="h-4 w-4 shrink-0 text-primary" />
+                )}
+
+                {isEffat && (
+                  <Badge className="bg-[#164E5E] text-white text-xs h-5 px-1.5">Effat</Badge>
+                )}
+              </div>
+
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                {tutor.headline || "Tutor"}
+              </p>
+            </div>
+          </div>
+
+          {tutor.is_featured && (
+            <Badge
+              variant="outline"
+              className="gap-1 border-amber-500/30 bg-amber-500/5 text-amber-600"
+            >
+              <Star className="h-3 w-3 fill-current" />
+              Featured
+            </Badge>
+          )}
+        </div>
+
+        {/* SUBJECTS / COURSES */}
+        <div className="mt-5 min-h-[28px]">
+          {isEffat && (tutor.courses ?? []).length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {(tutor.courses ?? []).slice(0, 3).map((c, i) => (
+                <Badge
+                  key={i}
+                  variant="secondary"
+                  className="rounded-md text-xs font-medium font-mono"
+                >
+                  {c.courseCode}
+                </Badge>
+              ))}
+              {(tutor.courses ?? []).length > 3 && (
+                <Badge variant="outline" className="rounded-md text-xs">
+                  +{(tutor.courses ?? []).length - 3}
+                </Badge>
+              )}
+            </div>
+          ) : (tutor.subjects || []).length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {tutor.subjects.slice(0, 3).map((subject) => (
+                <Badge
+                  key={subject}
+                  variant="secondary"
+                  className="rounded-md text-xs font-medium"
+                >
+                  {subject}
+                </Badge>
+              ))}
+              {tutor.subjects.length > 3 && (
+                <Badge variant="outline" className="rounded-md text-xs">
+                  +{tutor.subjects.length - 3}
+                </Badge>
+              )}
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {isEffat ? "No courses assigned" : "No subjects assigned"}
+            </span>
+          )}
+        </div>
+
+        {/* STATS */}
+        <div className="mt-5 grid grid-cols-3 divide-x rounded-xl border bg-muted/20 py-3">
+          <div className="px-3 text-center">
+            <p className="flex items-center justify-center gap-1 text-sm font-semibold">
+              <Star className="h-3.5 w-3.5 fill-current text-amber-500" />
+              {Number(tutor.rating_avg || 0).toFixed(1)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {tutor.rating_count || 0} reviews
+            </p>
+          </div>
+
+          <div className="px-3 text-center">
+            <p className="text-sm font-semibold">
+              {isEffat
+                ? tutor.effatRateSar
+                  ? `${tutor.effatRateSar} SAR`
+                  : "—"
+                : `$${tutor.hourly_rate ?? 0}`}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {isEffat ? "per hour" : "per hour"}
+            </p>
+          </div>
+
+          <div className="px-3 text-center">
+            <p className="text-sm font-semibold">
+              {isEffat
+                ? (tutor.courses ?? []).length
+                : tutor.years_experience ?? 0}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {isEffat ? "courses" : "years exp."}
+            </p>
+          </div>
+        </div>
+
+        {/* FOOTER */}
+        <div className="mt-5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isActive ? "bg-emerald-500" : "bg-muted-foreground"
+              }`}
+            />
+            <span className="text-xs font-medium">
+              {isActive ? "Active" : "Inactive"}
+            </span>
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 transition-all group-hover:border-primary/40"
+            onClick={onManage}
+          >
+            Manage
+            <span className="text-muted-foreground">→</span>
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* =========================================================
+   MANAGE EFFAT TUTOR MODAL — single-scroll layout
+========================================================= */
+
+function ManageEffatTutorModal({
+  tutor,
+  onClose,
+  onSaved,
+}: {
+  tutor: Tutor;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+
+  // IDENTITY
+  const [name, setName] = useState(tutor.name || "");
+  const [phone, setPhone] = useState(tutor.phone || "");
+  const [country, setCountry] = useState(tutor.countryOfResidence || "");
+  const [languages, setLanguages] = useState((tutor.languages || []).join(", "));
+
+  // PROFILE
+  const [headline, setHeadline] = useState(tutor.headline || "");
+  const [about, setAbout] = useState(tutor.about || "");
+  const [avatarUrl, setAvatarUrl] = useState(tutor.avatar_url || "");
+
+  // RATES
+  const [effatRateSar, setEffatRateSar] = useState(String(tutor.effatRateSar ?? ""));
+  const [groups, setGroups] = useState(tutor.groups ?? false);
+  const [groupEffatRateSar, setGroupEffatRateSar] = useState(String(tutor.groupEffatRateSar ?? ""));
+
+  // COURSES
+  const [courses, setCourses] = useState<
+    { courseCode: string; courseTitle: string; college: string; gradeAchieved?: string; professorName?: string }[]
+  >(tutor.courses ?? []);
+
+  // STATUS
+  const [verified, setVerified] = useState(tutor.is_verified ?? false);
+  const [featured, setFeatured] = useState(tutor.is_featured ?? false);
+
+  const addCourse = () => {
+    if (courses.length < 20) {
+      setCourses((prev) => [
+        ...prev,
+        { courseCode: "", courseTitle: "", college: "", gradeAchieved: "", professorName: "" },
+      ]);
+    }
+  };
+
+  const removeCourse = (idx: number) => {
+    setCourses((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const updateCourse = (
+    idx: number,
+    field: "courseCode" | "courseTitle" | "college" | "gradeAchieved" | "professorName",
+    value: string
+  ) => {
+    setCourses((prev) => prev.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await DataStore.updateTutorProfile({
+        id: tutor.id,
+        // IDENTITY
+        name: name.trim(),
+        phone: phone.trim(),
+        countryOfResidence: country.trim(),
+        languages: languages
+          .split(",")
+          .map((l) => l.trim())
+          .filter(Boolean),
+        // PROFILE
+        headline: headline.trim(),
+        about: about.trim(),
+        avatar_url: avatarUrl.trim(),
+        // RATES
+        effatRateSar: effatRateSar ? parseFloat(effatRateSar) : null,
+        groups,
+        groupEffatRateSar: groupEffatRateSar ? parseFloat(groupEffatRateSar) : null,
+        // COURSES
+        courses: courses
+          .filter((c) => c.courseCode && c.college)
+          .map((c) => ({ ...c, courseCode: normalizeCourseCode(c.courseCode) })),
+        // STATUS
+        is_verified: verified,
+        is_featured: featured,
+        // Keep track
+        tracks: tutor.tracks ?? ["effat"],
+      });
+      toast.success("Effat tutor profile updated successfully.");
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update tutor.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleArchive = async () => {
+    setArchiving(true);
+    try {
+      await DataStore.archiveTutor(tutor.id);
+      toast.success("Tutor archived.");
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to archive tutor.");
+    } finally {
+      setArchiving(false);
+      setConfirmArchive(false);
+    }
+  };
+
+  return (
+    <>
+      <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+        <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#164E5E]/10">
+                <GraduationCap className="h-5 w-5 text-[#164E5E]" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <p>Manage Tutor</p>
+                  <Badge className="bg-[#164E5E] text-white text-xs">Effat</Badge>
+                </div>
+                <p className="text-sm font-normal text-muted-foreground">
+                  {tutor.name}
+                </p>
+              </div>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-6 py-2">
+
+            {/* ── IDENTITY ── */}
+            <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
+              <h3 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">Identity</h3>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Full Name">
+                  <Input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </Field>
+
+                <Field label="Phone / WhatsApp">
+                  <Input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+966 5xx xxx xxxx"
+                  />
+                </Field>
+
+                <Field label="Country of Residence">
+                  <Input
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    placeholder="Saudi Arabia"
+                  />
+                </Field>
+
+                <Field label="Languages (comma-separated)">
+                  <Input
+                    value={languages}
+                    onChange={(e) => setLanguages(e.target.value)}
+                    placeholder="Arabic, English"
+                  />
+                </Field>
+              </div>
+            </div>
+
+            {/* ── PROFILE ── */}
+            <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
+              <h3 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">Profile</h3>
+
+              <Field label="Headline">
+                <Input
+                  value={headline}
+                  onChange={(e) => setHeadline(e.target.value)}
+                  placeholder="Effat University Tutor"
+                />
+              </Field>
+
+              <Field label="Bio / About">
+                <Textarea
+                  className="min-h-[120px]"
+                  value={about}
+                  onChange={(e) => setAbout(e.target.value)}
+                />
+              </Field>
+
+              <Field label="Avatar URL">
+                <Input
+                  type="url"
+                  value={avatarUrl}
+                  onChange={(e) => setAvatarUrl(e.target.value)}
+                  placeholder="https://..."
+                />
+              </Field>
+            </div>
+
+            {/* ── COURSES ── */}
+            <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
+              <h3 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">
+                Effat Courses
+              </h3>
+
+              {courses.length === 0 && (
+                <p className="text-sm text-muted-foreground">No courses added yet.</p>
+              )}
+
+              {courses.map((course, idx) => (
+                <div key={idx} className="flex gap-2 items-start">
+                  <div className="grid gap-2 sm:grid-cols-3 flex-1">
+                    <Input
+                      placeholder="Course Code"
+                      value={course.courseCode}
+                      onChange={(e) => updateCourse(idx, "courseCode", e.target.value)}
+                      onBlur={(e) => updateCourse(idx, "courseCode", normalizeCourseCode(e.target.value))}
+                    />
+                    <Input
+                      placeholder="Course Title"
+                      value={course.courseTitle}
+                      onChange={(e) => updateCourse(idx, "courseTitle", e.target.value)}
+                    />
+                    <Select
+                      value={course.college}
+                      onValueChange={(v) => updateCourse(idx, "college", v)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="College" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          "College of Business",
+                          "College of Engineering",
+                          "College of Architecture & Design",
+                          "College of Humanities",
+                        ].map((c) => (
+                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      placeholder="Grade achieved"
+                      value={course.gradeAchieved ?? ""}
+                      onChange={(e) => updateCourse(idx, "gradeAchieved", e.target.value)}
+                    />
+                    <Input
+                      placeholder="Dr./Instructor (optional)"
+                      value={course.professorName ?? ""}
+                      onChange={(e) => updateCourse(idx, "professorName", e.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeCourse(idx)}
+                    className="text-muted-foreground hover:text-destructive transition-colors mt-2"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+
+              {courses.length < 20 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addCourse}
+                  className="gap-1.5"
+                >
+                  <Plus className="h-4 w-4" /> Add Course
+                </Button>
+              )}
+            </div>
+
+            {/* ── RATES ── */}
+            <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
+              <h3 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">Rates (SAR)</h3>
+
+              <Field label="One-on-One Hourly Rate (SAR)">
+                <Input
+                  type="number"
+                  min="0"
+                  placeholder="e.g. 60"
+                  value={effatRateSar}
+                  onChange={(e) => setEffatRateSar(e.target.value)}
+                />
+              </Field>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox
+                  checked={groups}
+                  onCheckedChange={(c) => setGroups(c === true)}
+                />
+                <span className="text-sm font-medium">Offers Small Group Sessions (2–3 students)</span>
+              </label>
+
+              {groups && (
+                <Field label="Group Rate per person (SAR)">
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 40"
+                    value={groupEffatRateSar}
+                    onChange={(e) => setGroupEffatRateSar(e.target.value)}
+                  />
+                </Field>
+              )}
+            </div>
+
+            {/* ── STATUS ── */}
+            <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
+              <h3 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">Status</h3>
+
+              <label className="flex cursor-pointer items-start gap-3">
+                <Checkbox
+                  checked={verified}
+                  onCheckedChange={(v) => setVerified(v === true)}
+                />
+                <div>
+                  <p className="font-medium">Verified</p>
+                  <p className="text-sm text-muted-foreground">Mark this tutor as verified.</p>
+                </div>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-3">
+                <Checkbox
+                  checked={featured}
+                  onCheckedChange={(v) => setFeatured(v === true)}
+                />
+                <div>
+                  <p className="font-medium">Featured</p>
+                  <p className="text-sm text-muted-foreground">Display this tutor as featured.</p>
+                </div>
+              </label>
+            </div>
+
+            {/* ── DANGER ZONE ── */}
+            <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-5">
+              <h3 className="font-semibold text-destructive">Danger Zone</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Archiving removes this tutor from active listings while preserving their data.
+              </p>
+              <Button
+                variant="destructive"
+                className="mt-4"
+                onClick={() => setConfirmArchive(true)}
+                disabled={archiving}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Archive Tutor
+              </Button>
+            </div>
+
+          </div>
+
+          <DialogFooter className="mt-4 border-t pt-4">
+            <Button variant="outline" onClick={onClose} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving} className="gap-2">
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  Save Changes
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ARCHIVE CONFIRM */}
+      <Dialog open={confirmArchive} onOpenChange={setConfirmArchive}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Archive Tutor?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to archive <strong>{tutor.name}</strong>?
+            Their data will be preserved.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmArchive(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleArchive} disabled={archiving}>
+              {archiving ? "Archiving..." : "Archive Tutor"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/* =========================================================
    SUBJECTS TAB
 ========================================================= */
 
@@ -2153,6 +2754,12 @@ function SubjectsTab() {
    MAIN PAGE
 ========================================================= */
 
+// Helper: a tutor is Effat-only if their tracks contain "effat" but NOT "igcse"
+function isEffatOnly(tutor: Tutor): boolean {
+  const tracks = tutor.tracks ?? ["igcse"];
+  return tracks.includes("effat") && !tracks.includes("igcse");
+}
+
 function AdminTutors() {
   const [tutors, setTutors] = useState<Tutor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -2161,6 +2768,7 @@ function AdminTutors() {
   const [managing, setManaging] = useState<Tutor | null>(null);
 
   const [search, setSearch] = useState("");
+  const [tutorTab, setTutorTab] = useState<"igcse" | "effat">("igcse");
 
   const loadTutors = async () => {
     setLoading(true);
@@ -2185,23 +2793,24 @@ function AdminTutors() {
     loadTutors();
   }, []);
 
-  const filtered = tutors.filter((tutor) => {
+  const matchesSearch = (tutor: Tutor) => {
     const q = search.trim().toLowerCase();
-
     if (!q) return true;
-
     return (
-      String(tutor.name || "")
-        .toLowerCase()
-        .includes(q) ||
-      String(tutor.headline || "")
-        .toLowerCase()
-        .includes(q) ||
-      (tutor.subjects || []).some((subject) =>
-        subject.toLowerCase().includes(q)
-      )
+      String(tutor.name || "").toLowerCase().includes(q) ||
+      String(tutor.headline || "").toLowerCase().includes(q) ||
+      (tutor.subjects || []).some((s) => s.toLowerCase().includes(q))
     );
-  });
+  };
+
+  // Split tutors by track
+  const igcseTutors = tutors.filter(
+    (t) => (t.tracks ?? ["igcse"]).includes("igcse") && matchesSearch(t)
+  );
+  const effatTutors = tutors.filter(
+    (t) => (t.tracks ?? ["igcse"]).includes("effat") && matchesSearch(t)
+  );
+  const filtered = tutorTab === "effat" ? effatTutors : igcseTutors;
 
   const activeCount = tutors.filter(
     (tutor) =>
@@ -2412,234 +3021,115 @@ function AdminTutors() {
             )}
           </div>
 
-          {/* LOADING */}
-          {loading ? (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <Card
-                  key={index}
-                  className="overflow-hidden"
-                >
-                  <CardContent className="p-5">
-                    <div className="animate-pulse space-y-5">
-                      <div className="flex gap-3">
-                        <div className="h-12 w-12 rounded-xl bg-muted" />
+          {/* IGCSE / EFFAT SUB-TABS */}
+          <Tabs
+            value={tutorTab}
+            onValueChange={(v) => setTutorTab(v as "igcse" | "effat")}
+          >
+            <TabsList>
+              <TabsTrigger value="igcse">
+                IGCSE / A-Level
+                <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px]">
+                  {igcseTutors.length}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger value="effat" className="gap-1.5">
+                Effat University
+                {effatTutors.length > 0 && (
+                  <Badge className="ml-1 h-5 px-1.5 text-xs bg-[#164E5E] text-white">
+                    {effatTutors.length}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            </TabsList>
 
-                        <div className="flex-1 space-y-2">
-                          <div className="h-4 w-32 rounded bg-muted" />
-                          <div className="h-3 w-24 rounded bg-muted" />
-                        </div>
-                      </div>
-
-                      <div className="flex gap-2">
-                        <div className="h-6 w-20 rounded-full bg-muted" />
-                        <div className="h-6 w-16 rounded-full bg-muted" />
-                      </div>
-
-                      <div className="h-12 rounded-lg bg-muted" />
-
-                      <div className="h-9 rounded-lg bg-muted" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : tutors.length === 0 ? (
-            <EmptyState
-              icon={GraduationCap}
-              title="No tutors yet"
-              description="Add your first tutor to start building the platform."
-            />
-          ) : filtered.length === 0 ? (
-            <EmptyState
-              icon={Search}
-              title="No tutors found"
-              description={`Nothing matches "${search}". Try another search.`}
-            />
-          ) : (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((tutor) => {
-                const isActive =
-                  (tutor as any).is_active ?? true;
-
-                const initials = String(
-                  tutor.name || "Tutor"
-                )
-                  .split(" ")
-                  .map((part) => part[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase();
-
-                return (
-                  <Card
-                    key={String(tutor.id)}
-                    className="group relative overflow-hidden border-border/60 transition-all duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg"
-                  >
-                    {/* FEATURED STRIP */}
-                    {tutor.is_featured && (
-                      <div className="absolute inset-x-0 top-0 h-1 bg-primary" />
-                    )}
-
+            {/* LOADING SKELETON */}
+            {loading ? (
+              <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <Card key={index} className="overflow-hidden">
                     <CardContent className="p-5">
-                      {/* TOP */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div className="relative">
-                            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10 text-sm font-bold text-primary ring-1 ring-border">
-                              {tutor.avatar_url ? (
-                                <img
-                                  src={tutor.avatar_url}
-                                  alt={tutor.name}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                initials
-                              )}
-                            </div>
-
-                            {isActive && (
-                              <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-card bg-emerald-500" />
-                            )}
-                          </div>
-
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="truncate text-sm font-semibold">
-                                {tutor.name}
-                              </p>
-
-                              {tutor.is_verified && (
-                                <CheckCircle className="h-4 w-4 shrink-0 text-primary" />
-                              )}
-
-                              {(tutor.tracks ?? ["igcse"]).includes("effat") && (
-                                <Badge className="bg-[#164E5E] text-white text-xs h-5 px-1.5">Effat</Badge>
-                              )}
-                            </div>
-
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                              {tutor.headline || "Tutor"}
-                            </p>
+                      <div className="animate-pulse space-y-5">
+                        <div className="flex gap-3">
+                          <div className="h-12 w-12 rounded-xl bg-muted" />
+                          <div className="flex-1 space-y-2">
+                            <div className="h-4 w-32 rounded bg-muted" />
+                            <div className="h-3 w-24 rounded bg-muted" />
                           </div>
                         </div>
-
-                        {tutor.is_featured && (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-amber-500/30 bg-amber-500/5 text-amber-600"
-                          >
-                            <Star className="h-3 w-3 fill-current" />
-                            Featured
-                          </Badge>
-                        )}
-                      </div>
-
-                      {/* SUBJECTS */}
-                      <div className="mt-5 min-h-[28px]">
-                        {(tutor.subjects || []).length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {tutor.subjects
-                              .slice(0, 3)
-                              .map((subject) => (
-                                <Badge
-                                  key={subject}
-                                  variant="secondary"
-                                  className="rounded-md text-xs font-medium"
-                                >
-                                  {subject}
-                                </Badge>
-                              ))}
-
-                            {tutor.subjects.length > 3 && (
-                              <Badge
-                                variant="outline"
-                                className="rounded-md text-xs"
-                              >
-                                +{tutor.subjects.length - 3}
-                              </Badge>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            No subjects assigned
-                          </span>
-                        )}
-                      </div>
-
-                      {/* STATS */}
-                      <div className="mt-5 grid grid-cols-3 divide-x rounded-xl border bg-muted/20 py-3">
-                        <div className="px-3 text-center">
-                          <p className="flex items-center justify-center gap-1 text-sm font-semibold">
-                            <Star className="h-3.5 w-3.5 fill-current text-amber-500" />
-                            {Number(
-                              tutor.rating_avg || 0
-                            ).toFixed(1)}
-                          </p>
-
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            {tutor.rating_count || 0} reviews
-                          </p>
+                        <div className="flex gap-2">
+                          <div className="h-6 w-20 rounded-full bg-muted" />
+                          <div className="h-6 w-16 rounded-full bg-muted" />
                         </div>
-
-                        <div className="px-3 text-center">
-                          <p className="text-sm font-semibold">
-                            ${tutor.hourly_rate ?? 0}
-                          </p>
-
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            per hour
-                          </p>
-                        </div>
-
-                        <div className="px-3 text-center">
-                          <p className="text-sm font-semibold">
-                            {tutor.years_experience ?? 0}
-                          </p>
-
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            years exp.
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* FOOTER */}
-                      <div className="mt-5 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`h-2 w-2 rounded-full ${isActive
-                              ? "bg-emerald-500"
-                              : "bg-muted-foreground"
-                              }`}
-                          />
-
-                          <span className="text-xs font-medium">
-                            {isActive
-                              ? "Active"
-                              : "Inactive"}
-                          </span>
-                        </div>
-
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="gap-1.5 transition-all group-hover:border-primary/40"
-                          onClick={() =>
-                            setManaging(tutor)
-                          }
-                        >
-                          Manage
-                          <span className="text-muted-foreground">
-                            →
-                          </span>
-                        </Button>
+                        <div className="h-12 rounded-lg bg-muted" />
+                        <div className="h-9 rounded-lg bg-muted" />
                       </div>
                     </CardContent>
                   </Card>
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            ) : (
+              <>
+                {/* IGCSE TAB */}
+                <TabsContent value="igcse" className="mt-6">
+                  {igcseTutors.length === 0 ? (
+                    search ? (
+                      <EmptyState
+                        icon={Search}
+                        title="No tutors found"
+                        description={`Nothing matches "${search}". Try another search.`}
+                      />
+                    ) : (
+                      <EmptyState
+                        icon={GraduationCap}
+                        title="No IGCSE tutors yet"
+                        description="Add your first IGCSE / A-Level tutor to start building the platform."
+                      />
+                    )
+                  ) : (
+                    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                      {igcseTutors.map((tutor) => (
+                        <TutorCard
+                          key={String(tutor.id)}
+                          tutor={tutor}
+                          onManage={() => setManaging(tutor)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+
+                {/* EFFAT TAB */}
+                <TabsContent value="effat" className="mt-6">
+                  {effatTutors.length === 0 ? (
+                    search ? (
+                      <EmptyState
+                        icon={Search}
+                        title="No Effat tutors found"
+                        description={`Nothing matches "${search}". Try another search.`}
+                      />
+                    ) : (
+                      <EmptyState
+                        icon={GraduationCap}
+                        title="No Effat tutors yet"
+                        description="Approve an Effat University application to create an Effat tutor profile."
+                      />
+                    )
+                  ) : (
+                    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                      {effatTutors.map((tutor) => (
+                        <TutorCard
+                          key={String(tutor.id)}
+                          tutor={tutor}
+                          onManage={() => setManaging(tutor)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+              </>
+            )}
+          </Tabs>
 
           <CreateTutorModal
             open={createOpen}
@@ -2660,14 +3150,27 @@ function AdminTutors() {
       </Tabs>
 
       {managing && (
-        <ManageTutorModal
-          tutor={managing}
-          onClose={() => setManaging(null)}
-          onSaved={() => {
-            setManaging(null);
-            loadTutors();
-          }}
-        />
+        isEffatOnly(managing)
+          ? (
+            <ManageEffatTutorModal
+              tutor={managing}
+              onClose={() => setManaging(null)}
+              onSaved={() => {
+                setManaging(null);
+                loadTutors();
+              }}
+            />
+          )
+          : (
+            <ManageTutorModal
+              tutor={managing}
+              onClose={() => setManaging(null)}
+              onSaved={() => {
+                setManaging(null);
+                loadTutors();
+              }}
+            />
+          )
       )}
     </div>
   );
