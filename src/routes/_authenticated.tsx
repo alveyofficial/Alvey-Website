@@ -15,7 +15,6 @@ import {
   User,
   Settings,
   DollarSign,
-  Megaphone,
   FileText,
   IdCard,
   Briefcase,
@@ -23,12 +22,9 @@ import {
   BookOpen,
   FileEdit,
   MessageSquare,
-  BarChart3,
-  Archive,
   Home,
   Newspaper,
   BookMarked,
-  Video,
   CreditCard,
   Inbox,
 } from "lucide-react";
@@ -90,8 +86,6 @@ const studentNav: NavItem[] = [
   { name: "Bookings",     href: "/student/bookings",    icon: CreditCard },
   { name: "Homework",     href: "/student/homework",    icon: BookMarked },
   { name: "Chat",         href: "/student/chat",        icon: MessageSquare },
-  { name: "Recordings",   href: "/student/recordings",  icon: Video },
-  { name: "Notifications",href: "/student/notifications",icon: Bell },
   { name: "Settings",     href: "/student/settings",    icon: Settings },
 ];
 
@@ -106,13 +100,10 @@ const tutorNav: NavItem[] = [
   { name: "Bookings",     href: "/tutor/bookings",      icon: CreditCard },
   { name: "Homework",     href: "/tutor/homework",      icon: BookMarked },
   { name: "Chat",         href: "/tutor/chat",          icon: MessageSquare },
-  { name: "Recordings",   href: "/tutor/recordings",    icon: Video },
   { name: "Availability", href: "/tutor/availability",  icon: Clock },
   { name: "Earnings",     href: "/tutor/earnings",      icon: DollarSign },
   { name: "Reviews",      href: "/tutor/reviews",       icon: Star },
   { name: "Public Profile",href: "/tutor/profile",      icon: IdCard },
-  { name: "Advertisement",href: "/tutor/advertisement", icon: Megaphone },
-  { name: "Notifications",href: "/tutor/notifications", icon: Bell },
   { name: "Settings",     href: "/tutor/settings",      icon: Settings },
 ];
 
@@ -126,7 +117,6 @@ const recruitmentNav: NavItem[] = [
   { name: "Candidate Details", href: "/recruitment/candidates", icon: Users },
   { name: "Documents", href: "/recruitment/documents", icon: FileEdit },
   { name: "Internal Notes", href: "/recruitment/notes", icon: MessageSquare },
-  { name: "Notifications", href: "/recruitment/notifications", icon: Bell },
   { name: "Activity Log", href: "/recruitment/activity", icon: Clock },
 ];
 
@@ -144,11 +134,6 @@ const adminNav: NavItem[] = [
     icon: FileText,
   },
   {
-    name: "↳ Archived Tutor Apps",
-    href: "/admin/tutor-applications-archived",
-    icon: Archive,
-  },
-  {
     name: "Course Requests",
     href: "/admin/course-requests",
     icon: Inbox,
@@ -158,21 +143,11 @@ const adminNav: NavItem[] = [
     href: "/admin/recruitment-applications",
     icon: Briefcase,
   },
-  {
-    name: "↳ Archived Recruit Apps",
-    href: "/admin/recruitment-applications-archived",
-    icon: Archive,
-  },
-  { name: "Advertisements", href: "/admin/advertisements", icon: Megaphone },
   { name: "Reviews", href: "/admin/reviews", icon: Star },
   { name: "Scheduling", href: "/admin/scheduling", icon: Calendar },
-  { name: "Notifications", href: "/admin/notifications", icon: Bell },
-  { name: "Pages", href: "/admin/pages", icon: BookOpen },
-  { name: "Homepage", href: "/admin/homepage", icon: FileEdit },
   { name: "Blogs", href: "/admin/blogs", icon: Newspaper },
   { name: "Chat Supervision", href: "/admin/chats", icon: MessageSquare },
   { name: "AI Assistant", href: "/admin/ai-assistant", icon: MessageSquare },
-  { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
   { name: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
@@ -186,6 +161,7 @@ function AuthLayout() {
   const navigate = useNavigate();
 
   const [email, setEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string>("");
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -205,6 +181,7 @@ function AuthLayout() {
 
         if (mounted) {
           setEmail(userData.user?.email ?? null);
+          setUserId(userData.user?.id ?? "");
         }
 
         const userRoles = (await DataStore.getUserRoles(uid)) as Role[];
@@ -235,6 +212,7 @@ function AuthLayout() {
         }
 
         setEmail((session as any)?.user?.email ?? null);
+        setUserId((session as any)?.user?.id ?? "");
       },
     );
 
@@ -276,27 +254,42 @@ function AuthLayout() {
 
   let navItems: NavItem[] = guestNav;
   let roleLabel = "Guest Account";
+  let roleKey = "guest";
+  let notificationsHref = "/notifications";
 
   if (isOwner) {
     navItems = ownerNav;
     roleLabel = "Owner Dashboard";
+    roleKey = "admin";
+    notificationsHref = "/admin/notifications";
   } else if (isManager) {
     navItems = adminNav;
     roleLabel = "Admin Dashboard";
+    roleKey = "admin";
+    notificationsHref = "/admin/notifications";
   } else if (isRecruitment) {
     navItems = recruitmentNav;
     roleLabel = "Recruitment Portal";
+    roleKey = "recruitment";
+    notificationsHref = "/recruitment/notifications";
   } else if (isTutor) {
     navItems = tutorNav;
     roleLabel = "Tutor Portal";
+    roleKey = "tutor";
+    notificationsHref = "/tutor/notifications";
   } else if (!isGuest) {
     navItems = studentNav;
     roleLabel = "Student Portal";
+    roleKey = "student";
+    notificationsHref = "/student/notifications";
   }
 
   return (
     <PortalLayout
       email={email}
+      userId={userId}
+      roleKey={roleKey}
+      notificationsHref={notificationsHref}
       roleLabel={roleLabel}
       navItems={navItems}
       onSignOut={signOut}

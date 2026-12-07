@@ -29,6 +29,7 @@ import { Route as PublicBlogsRouteImport } from './routes/_public.blogs'
 import { Route as PublicApplyRouteImport } from './routes/_public.apply'
 import { Route as AuthenticatedReviewsRouteImport } from './routes/_authenticated.reviews'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated.profile'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated.notifications'
 import { Route as AuthenticatedCmsRouteImport } from './routes/_authenticated.cms'
 import { Route as PublicBlogsIndexRouteImport } from './routes/_public.blogs.index'
 import { Route as AuthenticatedTutorIndexRouteImport } from './routes/_authenticated/tutor/index'
@@ -47,7 +48,6 @@ import { Route as AuthenticatedTutorStudentsRouteImport } from './routes/_authen
 import { Route as AuthenticatedTutorSettingsRouteImport } from './routes/_authenticated/tutor/settings'
 import { Route as AuthenticatedTutorScheduleRouteImport } from './routes/_authenticated/tutor/schedule'
 import { Route as AuthenticatedTutorReviewsRouteImport } from './routes/_authenticated/tutor/reviews'
-import { Route as AuthenticatedTutorRecordingsRouteImport } from './routes/_authenticated/tutor/recordings'
 import { Route as AuthenticatedTutorProfileRouteImport } from './routes/_authenticated/tutor/profile'
 import { Route as AuthenticatedTutorNotificationsRouteImport } from './routes/_authenticated/tutor/notifications'
 import { Route as AuthenticatedTutorHomeworkRouteImport } from './routes/_authenticated/tutor/homework'
@@ -55,12 +55,10 @@ import { Route as AuthenticatedTutorEarningsRouteImport } from './routes/_authen
 import { Route as AuthenticatedTutorChatRouteImport } from './routes/_authenticated/tutor/chat'
 import { Route as AuthenticatedTutorBookingsRouteImport } from './routes/_authenticated/tutor/bookings'
 import { Route as AuthenticatedTutorAvailabilityRouteImport } from './routes/_authenticated/tutor/availability'
-import { Route as AuthenticatedTutorAdvertisementRouteImport } from './routes/_authenticated/tutor/advertisement'
 import { Route as AuthenticatedTutorAccountRouteImport } from './routes/_authenticated/tutor/account'
 import { Route as AuthenticatedTutorApplicationsApplicationIdRouteImport } from './routes/_authenticated/tutor-applications.$applicationId'
 import { Route as AuthenticatedStudentSettingsRouteImport } from './routes/_authenticated/student/settings'
 import { Route as AuthenticatedStudentScheduleRouteImport } from './routes/_authenticated/student/schedule'
-import { Route as AuthenticatedStudentRecordingsRouteImport } from './routes/_authenticated/student/recordings'
 import { Route as AuthenticatedStudentNotificationsRouteImport } from './routes/_authenticated/student/notifications'
 import { Route as AuthenticatedStudentMyTutorsRouteImport } from './routes/_authenticated/student/my-tutors'
 import { Route as AuthenticatedStudentLessonsRouteImport } from './routes/_authenticated/student/lessons'
@@ -83,15 +81,11 @@ import { Route as AuthenticatedAdminSchedulingRouteImport } from './routes/_auth
 import { Route as AuthenticatedAdminReviewsRouteImport } from './routes/_authenticated/admin/reviews'
 import { Route as AuthenticatedAdminRecruitmentApplicationsArchivedRouteImport } from './routes/_authenticated/admin/recruitment-applications-archived'
 import { Route as AuthenticatedAdminRecruitmentApplicationsRouteImport } from './routes/_authenticated/admin/recruitment-applications'
-import { Route as AuthenticatedAdminPagesRouteImport } from './routes/_authenticated/admin/pages'
 import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin/notifications'
-import { Route as AuthenticatedAdminHomepageRouteImport } from './routes/_authenticated/admin/homepage'
 import { Route as AuthenticatedAdminCourseRequestsRouteImport } from './routes/_authenticated/admin/course-requests'
 import { Route as AuthenticatedAdminChatsRouteImport } from './routes/_authenticated/admin/chats'
 import { Route as AuthenticatedAdminBlogsRouteImport } from './routes/_authenticated/admin/blogs'
-import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin/analytics'
 import { Route as AuthenticatedAdminAiAssistantRouteImport } from './routes/_authenticated/admin/ai-assistant'
-import { Route as AuthenticatedAdminAdvertisementsRouteImport } from './routes/_authenticated/admin/advertisements'
 import { Route as ApiPublicNewsletterUnsubscribeRouteImport } from './routes/api/public/newsletter/unsubscribe'
 import { Route as ApiPublicNewsletterSubscribeRouteImport } from './routes/api/public/newsletter/subscribe'
 import { Route as PublicEffatTutorsTutorSlugRouteImport } from './routes/_public.effat.tutors.$tutorSlug'
@@ -196,6 +190,12 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedCmsRoute = AuthenticatedCmsRouteImport.update({
   id: '/cms',
   path: '/cms',
@@ -292,12 +292,6 @@ const AuthenticatedTutorReviewsRoute =
     path: '/tutor/reviews',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedTutorRecordingsRoute =
-  AuthenticatedTutorRecordingsRouteImport.update({
-    id: '/tutor/recordings',
-    path: '/tutor/recordings',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedTutorProfileRoute =
   AuthenticatedTutorProfileRouteImport.update({
     id: '/tutor/profile',
@@ -339,12 +333,6 @@ const AuthenticatedTutorAvailabilityRoute =
     path: '/tutor/availability',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedTutorAdvertisementRoute =
-  AuthenticatedTutorAdvertisementRouteImport.update({
-    id: '/tutor/advertisement',
-    path: '/tutor/advertisement',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedTutorAccountRoute =
   AuthenticatedTutorAccountRouteImport.update({
     id: '/tutor/account',
@@ -367,12 +355,6 @@ const AuthenticatedStudentScheduleRoute =
   AuthenticatedStudentScheduleRouteImport.update({
     id: '/student/schedule',
     path: '/student/schedule',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedStudentRecordingsRoute =
-  AuthenticatedStudentRecordingsRouteImport.update({
-    id: '/student/recordings',
-    path: '/student/recordings',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedStudentNotificationsRoute =
@@ -507,21 +489,10 @@ const AuthenticatedAdminRecruitmentApplicationsRoute =
     path: '/admin/recruitment-applications',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAdminPagesRoute = AuthenticatedAdminPagesRouteImport.update({
-  id: '/admin/pages',
-  path: '/admin/pages',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedAdminNotificationsRoute =
   AuthenticatedAdminNotificationsRouteImport.update({
     id: '/admin/notifications',
     path: '/admin/notifications',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedAdminHomepageRoute =
-  AuthenticatedAdminHomepageRouteImport.update({
-    id: '/admin/homepage',
-    path: '/admin/homepage',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedAdminCourseRequestsRoute =
@@ -540,22 +511,10 @@ const AuthenticatedAdminBlogsRoute = AuthenticatedAdminBlogsRouteImport.update({
   path: '/admin/blogs',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedAdminAnalyticsRoute =
-  AuthenticatedAdminAnalyticsRouteImport.update({
-    id: '/admin/analytics',
-    path: '/admin/analytics',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedAdminAiAssistantRoute =
   AuthenticatedAdminAiAssistantRouteImport.update({
     id: '/admin/ai-assistant',
     path: '/admin/ai-assistant',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedAdminAdvertisementsRoute =
-  AuthenticatedAdminAdvertisementsRouteImport.update({
-    id: '/admin/advertisements',
-    path: '/admin/advertisements',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const ApiPublicNewsletterUnsubscribeRoute =
@@ -595,6 +554,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/cms': typeof AuthenticatedCmsRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/reviews': typeof AuthenticatedReviewsRoute
   '/apply': typeof PublicApplyRoute
@@ -609,15 +569,11 @@ export interface FileRoutesByFullPath {
   '/api/chatbot': typeof ApiChatbotRoute
   '/api/send-email': typeof ApiSendEmailRoute
   '/api/sitemap': typeof ApiSitemapRoute
-  '/admin/advertisements': typeof AuthenticatedAdminAdvertisementsRoute
   '/admin/ai-assistant': typeof AuthenticatedAdminAiAssistantRoute
-  '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/blogs': typeof AuthenticatedAdminBlogsRoute
   '/admin/chats': typeof AuthenticatedAdminChatsRoute
   '/admin/course-requests': typeof AuthenticatedAdminCourseRequestsRoute
-  '/admin/homepage': typeof AuthenticatedAdminHomepageRoute
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
-  '/admin/pages': typeof AuthenticatedAdminPagesRoute
   '/admin/recruitment-applications': typeof AuthenticatedAdminRecruitmentApplicationsRoute
   '/admin/recruitment-applications-archived': typeof AuthenticatedAdminRecruitmentApplicationsArchivedRoute
   '/admin/reviews': typeof AuthenticatedAdminReviewsRoute
@@ -640,12 +596,10 @@ export interface FileRoutesByFullPath {
   '/student/lessons': typeof AuthenticatedStudentLessonsRoute
   '/student/my-tutors': typeof AuthenticatedStudentMyTutorsRoute
   '/student/notifications': typeof AuthenticatedStudentNotificationsRoute
-  '/student/recordings': typeof AuthenticatedStudentRecordingsRoute
   '/student/schedule': typeof AuthenticatedStudentScheduleRoute
   '/student/settings': typeof AuthenticatedStudentSettingsRoute
   '/tutor-applications/$applicationId': typeof AuthenticatedTutorApplicationsApplicationIdRoute
   '/tutor/account': typeof AuthenticatedTutorAccountRoute
-  '/tutor/advertisement': typeof AuthenticatedTutorAdvertisementRoute
   '/tutor/availability': typeof AuthenticatedTutorAvailabilityRoute
   '/tutor/bookings': typeof AuthenticatedTutorBookingsRoute
   '/tutor/chat': typeof AuthenticatedTutorChatRoute
@@ -653,7 +607,6 @@ export interface FileRoutesByFullPath {
   '/tutor/homework': typeof AuthenticatedTutorHomeworkRoute
   '/tutor/notifications': typeof AuthenticatedTutorNotificationsRoute
   '/tutor/profile': typeof AuthenticatedTutorProfileRoute
-  '/tutor/recordings': typeof AuthenticatedTutorRecordingsRoute
   '/tutor/reviews': typeof AuthenticatedTutorReviewsRoute
   '/tutor/schedule': typeof AuthenticatedTutorScheduleRoute
   '/tutor/settings': typeof AuthenticatedTutorSettingsRoute
@@ -683,6 +636,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/cms': typeof AuthenticatedCmsRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/reviews': typeof AuthenticatedReviewsRoute
   '/apply': typeof PublicApplyRoute
@@ -696,15 +650,11 @@ export interface FileRoutesByTo {
   '/api/chatbot': typeof ApiChatbotRoute
   '/api/send-email': typeof ApiSendEmailRoute
   '/api/sitemap': typeof ApiSitemapRoute
-  '/admin/advertisements': typeof AuthenticatedAdminAdvertisementsRoute
   '/admin/ai-assistant': typeof AuthenticatedAdminAiAssistantRoute
-  '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/blogs': typeof AuthenticatedAdminBlogsRoute
   '/admin/chats': typeof AuthenticatedAdminChatsRoute
   '/admin/course-requests': typeof AuthenticatedAdminCourseRequestsRoute
-  '/admin/homepage': typeof AuthenticatedAdminHomepageRoute
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
-  '/admin/pages': typeof AuthenticatedAdminPagesRoute
   '/admin/recruitment-applications': typeof AuthenticatedAdminRecruitmentApplicationsRoute
   '/admin/recruitment-applications-archived': typeof AuthenticatedAdminRecruitmentApplicationsArchivedRoute
   '/admin/reviews': typeof AuthenticatedAdminReviewsRoute
@@ -727,12 +677,10 @@ export interface FileRoutesByTo {
   '/student/lessons': typeof AuthenticatedStudentLessonsRoute
   '/student/my-tutors': typeof AuthenticatedStudentMyTutorsRoute
   '/student/notifications': typeof AuthenticatedStudentNotificationsRoute
-  '/student/recordings': typeof AuthenticatedStudentRecordingsRoute
   '/student/schedule': typeof AuthenticatedStudentScheduleRoute
   '/student/settings': typeof AuthenticatedStudentSettingsRoute
   '/tutor-applications/$applicationId': typeof AuthenticatedTutorApplicationsApplicationIdRoute
   '/tutor/account': typeof AuthenticatedTutorAccountRoute
-  '/tutor/advertisement': typeof AuthenticatedTutorAdvertisementRoute
   '/tutor/availability': typeof AuthenticatedTutorAvailabilityRoute
   '/tutor/bookings': typeof AuthenticatedTutorBookingsRoute
   '/tutor/chat': typeof AuthenticatedTutorChatRoute
@@ -740,7 +688,6 @@ export interface FileRoutesByTo {
   '/tutor/homework': typeof AuthenticatedTutorHomeworkRoute
   '/tutor/notifications': typeof AuthenticatedTutorNotificationsRoute
   '/tutor/profile': typeof AuthenticatedTutorProfileRoute
-  '/tutor/recordings': typeof AuthenticatedTutorRecordingsRoute
   '/tutor/reviews': typeof AuthenticatedTutorReviewsRoute
   '/tutor/schedule': typeof AuthenticatedTutorScheduleRoute
   '/tutor/settings': typeof AuthenticatedTutorSettingsRoute
@@ -772,6 +719,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/cms': typeof AuthenticatedCmsRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/reviews': typeof AuthenticatedReviewsRoute
   '/_public/apply': typeof PublicApplyRoute
@@ -787,15 +735,11 @@ export interface FileRoutesById {
   '/api/send-email': typeof ApiSendEmailRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/_public/': typeof PublicIndexRoute
-  '/_authenticated/admin/advertisements': typeof AuthenticatedAdminAdvertisementsRoute
   '/_authenticated/admin/ai-assistant': typeof AuthenticatedAdminAiAssistantRoute
-  '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/blogs': typeof AuthenticatedAdminBlogsRoute
   '/_authenticated/admin/chats': typeof AuthenticatedAdminChatsRoute
   '/_authenticated/admin/course-requests': typeof AuthenticatedAdminCourseRequestsRoute
-  '/_authenticated/admin/homepage': typeof AuthenticatedAdminHomepageRoute
   '/_authenticated/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
-  '/_authenticated/admin/pages': typeof AuthenticatedAdminPagesRoute
   '/_authenticated/admin/recruitment-applications': typeof AuthenticatedAdminRecruitmentApplicationsRoute
   '/_authenticated/admin/recruitment-applications-archived': typeof AuthenticatedAdminRecruitmentApplicationsArchivedRoute
   '/_authenticated/admin/reviews': typeof AuthenticatedAdminReviewsRoute
@@ -818,12 +762,10 @@ export interface FileRoutesById {
   '/_authenticated/student/lessons': typeof AuthenticatedStudentLessonsRoute
   '/_authenticated/student/my-tutors': typeof AuthenticatedStudentMyTutorsRoute
   '/_authenticated/student/notifications': typeof AuthenticatedStudentNotificationsRoute
-  '/_authenticated/student/recordings': typeof AuthenticatedStudentRecordingsRoute
   '/_authenticated/student/schedule': typeof AuthenticatedStudentScheduleRoute
   '/_authenticated/student/settings': typeof AuthenticatedStudentSettingsRoute
   '/_authenticated/tutor-applications/$applicationId': typeof AuthenticatedTutorApplicationsApplicationIdRoute
   '/_authenticated/tutor/account': typeof AuthenticatedTutorAccountRoute
-  '/_authenticated/tutor/advertisement': typeof AuthenticatedTutorAdvertisementRoute
   '/_authenticated/tutor/availability': typeof AuthenticatedTutorAvailabilityRoute
   '/_authenticated/tutor/bookings': typeof AuthenticatedTutorBookingsRoute
   '/_authenticated/tutor/chat': typeof AuthenticatedTutorChatRoute
@@ -831,7 +773,6 @@ export interface FileRoutesById {
   '/_authenticated/tutor/homework': typeof AuthenticatedTutorHomeworkRoute
   '/_authenticated/tutor/notifications': typeof AuthenticatedTutorNotificationsRoute
   '/_authenticated/tutor/profile': typeof AuthenticatedTutorProfileRoute
-  '/_authenticated/tutor/recordings': typeof AuthenticatedTutorRecordingsRoute
   '/_authenticated/tutor/reviews': typeof AuthenticatedTutorReviewsRoute
   '/_authenticated/tutor/schedule': typeof AuthenticatedTutorScheduleRoute
   '/_authenticated/tutor/settings': typeof AuthenticatedTutorSettingsRoute
@@ -863,6 +804,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/cms'
+    | '/notifications'
     | '/profile'
     | '/reviews'
     | '/apply'
@@ -877,15 +819,11 @@ export interface FileRouteTypes {
     | '/api/chatbot'
     | '/api/send-email'
     | '/api/sitemap'
-    | '/admin/advertisements'
     | '/admin/ai-assistant'
-    | '/admin/analytics'
     | '/admin/blogs'
     | '/admin/chats'
     | '/admin/course-requests'
-    | '/admin/homepage'
     | '/admin/notifications'
-    | '/admin/pages'
     | '/admin/recruitment-applications'
     | '/admin/recruitment-applications-archived'
     | '/admin/reviews'
@@ -908,12 +846,10 @@ export interface FileRouteTypes {
     | '/student/lessons'
     | '/student/my-tutors'
     | '/student/notifications'
-    | '/student/recordings'
     | '/student/schedule'
     | '/student/settings'
     | '/tutor-applications/$applicationId'
     | '/tutor/account'
-    | '/tutor/advertisement'
     | '/tutor/availability'
     | '/tutor/bookings'
     | '/tutor/chat'
@@ -921,7 +857,6 @@ export interface FileRouteTypes {
     | '/tutor/homework'
     | '/tutor/notifications'
     | '/tutor/profile'
-    | '/tutor/recordings'
     | '/tutor/reviews'
     | '/tutor/schedule'
     | '/tutor/settings'
@@ -951,6 +886,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/cms'
+    | '/notifications'
     | '/profile'
     | '/reviews'
     | '/apply'
@@ -964,15 +900,11 @@ export interface FileRouteTypes {
     | '/api/chatbot'
     | '/api/send-email'
     | '/api/sitemap'
-    | '/admin/advertisements'
     | '/admin/ai-assistant'
-    | '/admin/analytics'
     | '/admin/blogs'
     | '/admin/chats'
     | '/admin/course-requests'
-    | '/admin/homepage'
     | '/admin/notifications'
-    | '/admin/pages'
     | '/admin/recruitment-applications'
     | '/admin/recruitment-applications-archived'
     | '/admin/reviews'
@@ -995,12 +927,10 @@ export interface FileRouteTypes {
     | '/student/lessons'
     | '/student/my-tutors'
     | '/student/notifications'
-    | '/student/recordings'
     | '/student/schedule'
     | '/student/settings'
     | '/tutor-applications/$applicationId'
     | '/tutor/account'
-    | '/tutor/advertisement'
     | '/tutor/availability'
     | '/tutor/bookings'
     | '/tutor/chat'
@@ -1008,7 +938,6 @@ export interface FileRouteTypes {
     | '/tutor/homework'
     | '/tutor/notifications'
     | '/tutor/profile'
-    | '/tutor/recordings'
     | '/tutor/reviews'
     | '/tutor/schedule'
     | '/tutor/settings'
@@ -1039,6 +968,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/_authenticated/cms'
+    | '/_authenticated/notifications'
     | '/_authenticated/profile'
     | '/_authenticated/reviews'
     | '/_public/apply'
@@ -1054,15 +984,11 @@ export interface FileRouteTypes {
     | '/api/send-email'
     | '/api/sitemap'
     | '/_public/'
-    | '/_authenticated/admin/advertisements'
     | '/_authenticated/admin/ai-assistant'
-    | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/blogs'
     | '/_authenticated/admin/chats'
     | '/_authenticated/admin/course-requests'
-    | '/_authenticated/admin/homepage'
     | '/_authenticated/admin/notifications'
-    | '/_authenticated/admin/pages'
     | '/_authenticated/admin/recruitment-applications'
     | '/_authenticated/admin/recruitment-applications-archived'
     | '/_authenticated/admin/reviews'
@@ -1085,12 +1011,10 @@ export interface FileRouteTypes {
     | '/_authenticated/student/lessons'
     | '/_authenticated/student/my-tutors'
     | '/_authenticated/student/notifications'
-    | '/_authenticated/student/recordings'
     | '/_authenticated/student/schedule'
     | '/_authenticated/student/settings'
     | '/_authenticated/tutor-applications/$applicationId'
     | '/_authenticated/tutor/account'
-    | '/_authenticated/tutor/advertisement'
     | '/_authenticated/tutor/availability'
     | '/_authenticated/tutor/bookings'
     | '/_authenticated/tutor/chat'
@@ -1098,7 +1022,6 @@ export interface FileRouteTypes {
     | '/_authenticated/tutor/homework'
     | '/_authenticated/tutor/notifications'
     | '/_authenticated/tutor/profile'
-    | '/_authenticated/tutor/recordings'
     | '/_authenticated/tutor/reviews'
     | '/_authenticated/tutor/schedule'
     | '/_authenticated/tutor/settings'
@@ -1284,6 +1207,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/cms': {
       id: '/_authenticated/cms'
       path: '/cms'
@@ -1410,13 +1340,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTutorReviewsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/tutor/recordings': {
-      id: '/_authenticated/tutor/recordings'
-      path: '/tutor/recordings'
-      fullPath: '/tutor/recordings'
-      preLoaderRoute: typeof AuthenticatedTutorRecordingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/tutor/profile': {
       id: '/_authenticated/tutor/profile'
       path: '/tutor/profile'
@@ -1466,13 +1389,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTutorAvailabilityRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/tutor/advertisement': {
-      id: '/_authenticated/tutor/advertisement'
-      path: '/tutor/advertisement'
-      fullPath: '/tutor/advertisement'
-      preLoaderRoute: typeof AuthenticatedTutorAdvertisementRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/tutor/account': {
       id: '/_authenticated/tutor/account'
       path: '/tutor/account'
@@ -1499,13 +1415,6 @@ declare module '@tanstack/react-router' {
       path: '/student/schedule'
       fullPath: '/student/schedule'
       preLoaderRoute: typeof AuthenticatedStudentScheduleRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/student/recordings': {
-      id: '/_authenticated/student/recordings'
-      path: '/student/recordings'
-      fullPath: '/student/recordings'
-      preLoaderRoute: typeof AuthenticatedStudentRecordingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/student/notifications': {
@@ -1662,25 +1571,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRecruitmentApplicationsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/pages': {
-      id: '/_authenticated/admin/pages'
-      path: '/admin/pages'
-      fullPath: '/admin/pages'
-      preLoaderRoute: typeof AuthenticatedAdminPagesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/admin/notifications': {
       id: '/_authenticated/admin/notifications'
       path: '/admin/notifications'
       fullPath: '/admin/notifications'
       preLoaderRoute: typeof AuthenticatedAdminNotificationsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/admin/homepage': {
-      id: '/_authenticated/admin/homepage'
-      path: '/admin/homepage'
-      fullPath: '/admin/homepage'
-      preLoaderRoute: typeof AuthenticatedAdminHomepageRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/admin/course-requests': {
@@ -1704,25 +1599,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminBlogsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/analytics': {
-      id: '/_authenticated/admin/analytics'
-      path: '/admin/analytics'
-      fullPath: '/admin/analytics'
-      preLoaderRoute: typeof AuthenticatedAdminAnalyticsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/admin/ai-assistant': {
       id: '/_authenticated/admin/ai-assistant'
       path: '/admin/ai-assistant'
       fullPath: '/admin/ai-assistant'
       preLoaderRoute: typeof AuthenticatedAdminAiAssistantRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/admin/advertisements': {
-      id: '/_authenticated/admin/advertisements'
-      path: '/admin/advertisements'
-      fullPath: '/admin/advertisements'
-      preLoaderRoute: typeof AuthenticatedAdminAdvertisementsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/api/public/newsletter/unsubscribe': {
@@ -1765,17 +1646,14 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedCmsRoute: typeof AuthenticatedCmsRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedReviewsRoute: typeof AuthenticatedReviewsRoute
-  AuthenticatedAdminAdvertisementsRoute: typeof AuthenticatedAdminAdvertisementsRoute
   AuthenticatedAdminAiAssistantRoute: typeof AuthenticatedAdminAiAssistantRoute
-  AuthenticatedAdminAnalyticsRoute: typeof AuthenticatedAdminAnalyticsRoute
   AuthenticatedAdminBlogsRoute: typeof AuthenticatedAdminBlogsRoute
   AuthenticatedAdminChatsRoute: typeof AuthenticatedAdminChatsRoute
   AuthenticatedAdminCourseRequestsRoute: typeof AuthenticatedAdminCourseRequestsRoute
-  AuthenticatedAdminHomepageRoute: typeof AuthenticatedAdminHomepageRoute
   AuthenticatedAdminNotificationsRoute: typeof AuthenticatedAdminNotificationsRoute
-  AuthenticatedAdminPagesRoute: typeof AuthenticatedAdminPagesRoute
   AuthenticatedAdminRecruitmentApplicationsRoute: typeof AuthenticatedAdminRecruitmentApplicationsRoute
   AuthenticatedAdminRecruitmentApplicationsArchivedRoute: typeof AuthenticatedAdminRecruitmentApplicationsArchivedRoute
   AuthenticatedAdminReviewsRoute: typeof AuthenticatedAdminReviewsRoute
@@ -1798,12 +1676,10 @@ interface AuthenticatedRouteChildren {
   AuthenticatedStudentLessonsRoute: typeof AuthenticatedStudentLessonsRoute
   AuthenticatedStudentMyTutorsRoute: typeof AuthenticatedStudentMyTutorsRoute
   AuthenticatedStudentNotificationsRoute: typeof AuthenticatedStudentNotificationsRoute
-  AuthenticatedStudentRecordingsRoute: typeof AuthenticatedStudentRecordingsRoute
   AuthenticatedStudentScheduleRoute: typeof AuthenticatedStudentScheduleRoute
   AuthenticatedStudentSettingsRoute: typeof AuthenticatedStudentSettingsRoute
   AuthenticatedTutorApplicationsApplicationIdRoute: typeof AuthenticatedTutorApplicationsApplicationIdRoute
   AuthenticatedTutorAccountRoute: typeof AuthenticatedTutorAccountRoute
-  AuthenticatedTutorAdvertisementRoute: typeof AuthenticatedTutorAdvertisementRoute
   AuthenticatedTutorAvailabilityRoute: typeof AuthenticatedTutorAvailabilityRoute
   AuthenticatedTutorBookingsRoute: typeof AuthenticatedTutorBookingsRoute
   AuthenticatedTutorChatRoute: typeof AuthenticatedTutorChatRoute
@@ -1811,7 +1687,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedTutorHomeworkRoute: typeof AuthenticatedTutorHomeworkRoute
   AuthenticatedTutorNotificationsRoute: typeof AuthenticatedTutorNotificationsRoute
   AuthenticatedTutorProfileRoute: typeof AuthenticatedTutorProfileRoute
-  AuthenticatedTutorRecordingsRoute: typeof AuthenticatedTutorRecordingsRoute
   AuthenticatedTutorReviewsRoute: typeof AuthenticatedTutorReviewsRoute
   AuthenticatedTutorScheduleRoute: typeof AuthenticatedTutorScheduleRoute
   AuthenticatedTutorSettingsRoute: typeof AuthenticatedTutorSettingsRoute
@@ -1825,17 +1700,14 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCmsRoute: AuthenticatedCmsRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedReviewsRoute: AuthenticatedReviewsRoute,
-  AuthenticatedAdminAdvertisementsRoute: AuthenticatedAdminAdvertisementsRoute,
   AuthenticatedAdminAiAssistantRoute: AuthenticatedAdminAiAssistantRoute,
-  AuthenticatedAdminAnalyticsRoute: AuthenticatedAdminAnalyticsRoute,
   AuthenticatedAdminBlogsRoute: AuthenticatedAdminBlogsRoute,
   AuthenticatedAdminChatsRoute: AuthenticatedAdminChatsRoute,
   AuthenticatedAdminCourseRequestsRoute: AuthenticatedAdminCourseRequestsRoute,
-  AuthenticatedAdminHomepageRoute: AuthenticatedAdminHomepageRoute,
   AuthenticatedAdminNotificationsRoute: AuthenticatedAdminNotificationsRoute,
-  AuthenticatedAdminPagesRoute: AuthenticatedAdminPagesRoute,
   AuthenticatedAdminRecruitmentApplicationsRoute:
     AuthenticatedAdminRecruitmentApplicationsRoute,
   AuthenticatedAdminRecruitmentApplicationsArchivedRoute:
@@ -1867,13 +1739,11 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedStudentMyTutorsRoute: AuthenticatedStudentMyTutorsRoute,
   AuthenticatedStudentNotificationsRoute:
     AuthenticatedStudentNotificationsRoute,
-  AuthenticatedStudentRecordingsRoute: AuthenticatedStudentRecordingsRoute,
   AuthenticatedStudentScheduleRoute: AuthenticatedStudentScheduleRoute,
   AuthenticatedStudentSettingsRoute: AuthenticatedStudentSettingsRoute,
   AuthenticatedTutorApplicationsApplicationIdRoute:
     AuthenticatedTutorApplicationsApplicationIdRoute,
   AuthenticatedTutorAccountRoute: AuthenticatedTutorAccountRoute,
-  AuthenticatedTutorAdvertisementRoute: AuthenticatedTutorAdvertisementRoute,
   AuthenticatedTutorAvailabilityRoute: AuthenticatedTutorAvailabilityRoute,
   AuthenticatedTutorBookingsRoute: AuthenticatedTutorBookingsRoute,
   AuthenticatedTutorChatRoute: AuthenticatedTutorChatRoute,
@@ -1881,7 +1751,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedTutorHomeworkRoute: AuthenticatedTutorHomeworkRoute,
   AuthenticatedTutorNotificationsRoute: AuthenticatedTutorNotificationsRoute,
   AuthenticatedTutorProfileRoute: AuthenticatedTutorProfileRoute,
-  AuthenticatedTutorRecordingsRoute: AuthenticatedTutorRecordingsRoute,
   AuthenticatedTutorReviewsRoute: AuthenticatedTutorReviewsRoute,
   AuthenticatedTutorScheduleRoute: AuthenticatedTutorScheduleRoute,
   AuthenticatedTutorSettingsRoute: AuthenticatedTutorSettingsRoute,

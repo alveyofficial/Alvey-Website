@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Bot, MessageCircle, Sparkles, Save } from "lucide-react";
+import { Bot, MessageCircle, Save } from "lucide-react";
 import { PageHeader, StatCard } from "@/components/portal-shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/ai-assistant")({
 function AdminAIAssistant() {
   const [config, setConfig] = useState({
     enabled: true,
-    welcome_message: "Hi! I am the Alvey AI Assistant, ask me questions but dont bully me...",
+    welcome_message: "",
     lead_capture: true,
     tutor_recommendations: true,
     auto_escalate: false,
@@ -62,14 +61,14 @@ function AdminAIAssistant() {
         <StatCard
           icon={MessageCircle}
           label="Conversations (30d)"
-          value={342}
+          value="Unavailable"
           color="text-blue-600 bg-blue-50 dark:bg-blue-950/30"
         />
         <StatCard
-          icon={Sparkles}
-          label="Avg Confidence"
-          value="92%"
-          color="text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30"
+          icon={MessageCircle}
+          label="Conversation history"
+          value="Not recorded"
+          color="text-muted-foreground bg-muted"
         />
         <StatCard
           icon={Bot}
@@ -152,45 +151,10 @@ function AdminAIAssistant() {
           <CardHeader>
             <CardTitle className="text-base">Recent Conversations</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              {
-                user: "Visitor",
-                msg: "Looking for a math tutor for A-Level",
-                time: "2 min ago",
-                status: "resolved",
-              },
-              {
-                user: "Visitor",
-                msg: "How do I apply as a tutor?",
-                time: "15 min ago",
-                status: "resolved",
-              },
-              {
-                user: "Visitor",
-                msg: "What subjects are available?",
-                time: "1 hour ago",
-                status: "resolved",
-              },
-              {
-                user: "Visitor",
-                msg: "Need help with SAT preparation",
-                time: "2 hours ago",
-                status: "escalated",
-              },
-            ].map((c, i) => (
-              <div key={i} className="flex items-center justify-between p-3 border rounded-lg">
-                <div>
-                  <p className="text-sm font-medium">{c.msg}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {c.user} · {c.time}
-                  </p>
-                </div>
-                <Badge variant={c.status === "resolved" ? "default" : "destructive"}>
-                  {c.status}
-                </Badge>
-              </div>
-            ))}
+          <CardContent>
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              AI conversation history is not currently recorded, so there is no live data to show.
+            </p>
           </CardContent>
         </Card>
       </div>

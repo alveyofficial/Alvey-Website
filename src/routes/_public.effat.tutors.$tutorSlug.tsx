@@ -270,6 +270,9 @@ function EffatTutorProfilePage() {
                       </div>
                       <p className="text-sm font-medium leading-tight">{c.courseTitle}</p>
                       <p className="text-xs text-muted-foreground">{c.college}</p>
+                      {c.professorName && (
+                        <p className="text-xs text-muted-foreground">Dr./Instructor: {c.professorName}</p>
+                      )}
                     </div>
                   ))}
                 </div>

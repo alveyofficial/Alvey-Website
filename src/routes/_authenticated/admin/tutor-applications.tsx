@@ -801,6 +801,7 @@ function AdminTutorApplications() {
         courseTitle: c.courseTitle ?? "",
         college: c.college ?? "",
         gradeAchieved: c.gradeAchieved ?? "",
+        professorName: c.professorName ?? "",
       }));
 
       const existing = await DataStore.findTutorProfileByEmail(email);

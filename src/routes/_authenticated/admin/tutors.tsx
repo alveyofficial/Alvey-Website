@@ -1093,7 +1093,7 @@ function ManageTutorModal({
   const [effatRateSar, setEffatRateSar] = useState(String(tutor.effatRateSar ?? ""));
   const [groupEffatRateSar, setGroupEffatRateSar] = useState(String(tutor.groupEffatRateSar ?? ""));
   const [groups, setGroups] = useState(tutor.groups ?? false);
-  const [courses, setCourses] = useState<{ courseCode: string; courseTitle: string; college: string }[]>(
+  const [courses, setCourses] = useState<{ courseCode: string; courseTitle: string; college: string; gradeAchieved?: string; professorName?: string }[]>(
     tutor.courses ?? []
   );
 
@@ -1107,7 +1107,7 @@ function ManageTutorModal({
 
   const addCourse = () => {
     if (courses.length < 20) {
-      setCourses((prev) => [...prev, { courseCode: "", courseTitle: "", college: "" }]);
+      setCourses((prev) => [...prev, { courseCode: "", courseTitle: "", college: "", gradeAchieved: "", professorName: "" }]);
     }
   };
 
@@ -1115,7 +1115,7 @@ function ManageTutorModal({
     setCourses((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const updateCourse = (idx: number, field: "courseCode" | "courseTitle" | "college", value: string) => {
+  const updateCourse = (idx: number, field: "courseCode" | "courseTitle" | "college" | "gradeAchieved" | "professorName", value: string) => {
     setCourses((prev) => prev.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
   };
 
@@ -1645,12 +1645,21 @@ function ManageTutorModal({
                                   "College of Engineering",
                                   "College of Architecture & Design",
                                   "College of Humanities & Social Sciences",
-                                  "General / University Core Courses",
                                 ].map((c) => (
                                   <SelectItem key={c} value={c}>{c}</SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
+                            <Input
+                              placeholder="Grade achieved"
+                              value={course.gradeAchieved ?? ""}
+                              onChange={(e) => updateCourse(idx, "gradeAchieved", e.target.value)}
+                            />
+                            <Input
+                              placeholder="Dr./Instructor (optional)"
+                              value={course.professorName ?? ""}
+                              onChange={(e) => updateCourse(idx, "professorName", e.target.value)}
+                            />
                           </div>
                           <button
                             type="button"

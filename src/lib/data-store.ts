@@ -108,7 +108,7 @@ export interface Tutor {
   effatRateSar?: number | null;
   groupEffatRateSar?: number | null;    // per-person group rate in SAR
   groups?: boolean;                      // tutor offers small-group Effat sessions
-  courses?: { courseCode: string; courseTitle: string; college: string; gradeAchieved?: string }[];
+  courses?: { courseCode: string; courseTitle: string; college: string; gradeAchieved?: string; professorName?: string }[];
 }
 
 export interface BlogPost {
@@ -367,7 +367,6 @@ const COLLECTIONS = {
   USERS: "users",
   STUDENTS: "students",
   TUTOR_PROFILES: "tutor_profiles",
-  TUTOR_ADS: "ads",
   TUTOR_APPLICATIONS: "tutor_applications",
   RECRUITMENT_APPLICATIONS: "volunteer_applications",
   SUBJECTS: "subjects",
@@ -654,7 +653,7 @@ export function normalizeCourseCode(code: string): string {
   return code.trim().toUpperCase().replace(/([A-Z]+)\s*(\d.*)/, '$1 $2').trim();
 }
 
-function asCourses(value: unknown): { courseCode: string; courseTitle: string; college: string; gradeAchieved?: string }[] {
+function asCourses(value: unknown): { courseCode: string; courseTitle: string; college: string; gradeAchieved?: string; professorName?: string }[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((v): v is Record<string, unknown> => v !== null && typeof v === 'object')
@@ -663,6 +662,7 @@ function asCourses(value: unknown): { courseCode: string; courseTitle: string; c
       courseTitle: safeString(v.courseTitle ?? v.course_title, ''),
       college: safeString(v.college, ''),
       gradeAchieved: safeString(v.gradeAchieved ?? v.grade_achieved, '') || undefined,
+      professorName: safeString(v.professorName ?? v.professor_name, '') || undefined,
     }));
 }
 
@@ -870,32 +870,6 @@ export interface AppNotification {
   is_read: boolean;
   is_deleted?: boolean;
   created_at: string;
-  [key: string]: unknown;
-}
-
-export interface Advertisement {
-  id: string;
-  $id?: string;
-  title?: string;
-  description?: string;
-  body?: string;
-  monthly_price?: number;
-  monthlyPrice?: number;
-  price?: number;
-  teaching_format?: string;
-  teachingFormat?: string;
-  advertisement_status?: string;
-  status?: string;
-  is_active?: boolean;
-  isActive?: boolean;
-  isDeleted?: boolean;
-  isFeatured?: boolean;
-  tutorId?: string;
-  tutor_id?: string;
-  tutor?: Record<string, unknown>;
-  createdBy?: string;
-  subject?: string;
-  level?: string;
   [key: string]: unknown;
 }
 
@@ -1298,6 +1272,20 @@ export const DataStore = {
     } catch {
       return null;
     }
+  },
+
+  getPortalNavOrder: async (userId: string, role: string): Promise<string[]> => {
+    const user = await DataStore.getUserRecord(userId);
+    const orders = user?.portalNavOrder;
+    return Array.isArray(orders?.[role]) ? orders[role].filter((item: unknown): item is string => typeof item === "string") : [];
+  },
+
+  savePortalNavOrder: async (userId: string, role: string, order: string[]): Promise<void> => {
+    const user = await DataStore.getUserRecord(userId);
+    await upsertDocument(COLLECTIONS.USERS, userId, {
+      ...(user ?? {}),
+      portalNavOrder: { ...(user?.portalNavOrder ?? {}), [role]: order },
+    });
   },
 
   // --- TUTORS ---
@@ -3788,81 +3776,6 @@ export const DataStore = {
     await batch.commit();
   },
 
-  // --- ADVERTISEMENTS ---
-  getAdvertisements: async (): Promise<any[]> => {
-    try {
-      const docs = await listDocuments(COLLECTIONS.TUTOR_ADS, [
-        Query.equal("isDeleted", false),
-        Query.orderDesc("$createdAt"),
-      ]);
-      return docs.map((ad) => ({
-        ...ad,
-        id: ad.$id || ad.id,
-        description: ad.description || ad.body || "",
-        advertisement_status: ad.status || ad.advertisement_status || "pending",
-        is_active: String(ad.status || "").toLowerCase() === "active",
-        teaching_format: ad.teachingFormat || ad.teaching_format || "",
-        monthly_price: ad.monthlyPrice ?? ad.monthly_price ?? null,
-      }));
-    } catch {
-      return [];
-    }
-  },
-
-  getTutorAdvertisements: async (tutorId: string): Promise<any[]> => {
-    try {
-      return await listDocuments(COLLECTIONS.TUTOR_ADS, [
-        Query.equal("tutorId", tutorId),
-        Query.equal("isDeleted", false),
-        Query.orderDesc("$createdAt"),
-      ]);
-    } catch {
-      return [];
-    }
-  },
-
-  saveAdvertisement: async (ad: {
-    id?: string;
-    tutor_id: string;
-    title: string;
-    description?: string;
-    price?: number;
-    monthly_price?: number;
-    teaching_format?: string;
-    is_active?: boolean;
-    is_featured?: boolean;
-    advertisement_status?: string;
-  }): Promise<void> => {
-    const now = new Date().toISOString();
-    const data = {
-      title: ad.title,
-      body: ad.description || "",
-      description: ad.description || "",
-      status: ad.advertisement_status || (ad.is_active ? "active" : "pending"),
-      Source: "app",
-      messageId: null,
-      createdBy: ad.tutor_id,
-      subject: "General",
-      level: "General",
-      createdAt: now,
-      tutorId: ad.tutor_id,
-      teachingFormat: ad.teaching_format || "online",
-      monthlyPrice: ad.monthly_price ?? ad.price ?? null,
-      price: ad.price ?? null,
-      isFeatured: ad.is_featured ?? false,
-      isDeleted: false,
-    };
-    await upsertDocument(COLLECTIONS.TUTOR_ADS, ad.id || ad.tutor_id || ID.unique(), data);
-  },
-
-  updateAdvertisementStatus: async (id: string, active: boolean): Promise<void> => {
-    await upsertDocument(COLLECTIONS.TUTOR_ADS, id, { status: active ? "active" : "paused" });
-  },
-
-  archiveAdvertisement: async (id: string): Promise<void> => {
-    await upsertDocument(COLLECTIONS.TUTOR_ADS, id, { isDeleted: true, status: "archived" });
-  },
-
   // ─────────────────────────────────────────────────────────────────────────────
   // TUTOR — get students assigned to a specific tutor
   // ─────────────────────────────────────────────────────────────────────────────
@@ -4218,15 +4131,14 @@ export const DataStore = {
       collection(db, "chat_conversations"),
       where("tutorId", "in", candidates.slice(0, 30)),
       where("isDeleted", "==", false),
-      orderBy("lastMessageAt", "desc"),
       limit(100),
     ));
-    return Promise.all(docs.docs.map(async (snapshot) => {
+    return (await Promise.all(docs.docs.map(async (snapshot) => {
       const d = snapshot.data();
       // Student profile data is private to that student; do not fetch it from a tutor view.
       const studentName = safeString(d.studentName, "Student");
       return { ...d, id: snapshot.id, studentName, studentAvatar: avatarFor(studentName) };
-    }));
+    }))).sort((a: any, b: any) => String(b.lastMessageAt ?? "").localeCompare(String(a.lastMessageAt ?? "")));
   },
 
   getConversationsForStudent: async (studentId: string): Promise<any[]> => {
@@ -4236,7 +4148,6 @@ export const DataStore = {
       collection(db, "chat_conversations"),
       where("studentId", "in", candidates.slice(0, 30)),
       where("isDeleted", "==", false),
-      orderBy("lastMessageAt", "desc"),
       limit(100),
     ));
     const tutors = await DataStore.getTutors();
@@ -4248,7 +4159,7 @@ export const DataStore = {
         tutorName: tutor?.name || "Tutor",
         tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
       };
-    });
+    }).sort((a: any, b: any) => String(b.lastMessageAt ?? "").localeCompare(String(a.lastMessageAt ?? "")));
   },
 
   watchConversationsForTutor: async (
@@ -4260,14 +4171,13 @@ export const DataStore = {
       collection(db, "chat_conversations"),
       where("tutorAuthUserId", "==", tutorId),
       where("isDeleted", "==", false),
-      orderBy("lastMessageAt", "desc"),
       limit(100),
     ), (snapshot) => {
       onUpdate(snapshot.docs.map((item) => {
         const data = item.data();
         const studentName = safeString(data.studentName, "Student");
         return { ...data, id: item.id, studentName, studentAvatar: avatarFor(studentName) };
-      }));
+      }).sort((a: any, b: any) => String(b.lastMessageAt ?? "").localeCompare(String(a.lastMessageAt ?? ""))));
     }, onError);
   },
 
@@ -4281,7 +4191,6 @@ export const DataStore = {
       collection(db, "chat_conversations"),
       where("studentId", "==", studentId),
       where("isDeleted", "==", false),
-      orderBy("lastMessageAt", "desc"),
       limit(100),
     ), (snapshot) => {
       onUpdate(snapshot.docs.map((item) => {
@@ -4293,7 +4202,7 @@ export const DataStore = {
           tutorName: tutor?.name || "Tutor",
           tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
         };
-      }));
+      }).sort((a: any, b: any) => String(b.lastMessageAt ?? "").localeCompare(String(a.lastMessageAt ?? ""))));
     }, onError);
   },
 
@@ -4444,7 +4353,7 @@ export const DataStore = {
     ));
     const docs = snapshot.docs.map((item) => ({ ...item.data(), id: item.id }));
     const tutors = await DataStore.getTutors();
-    return Promise.all(docs.map(async (d: any) => {
+    return (await Promise.all(docs.map(async (d: any) => {
       const student = await getDocument(COLLECTIONS.USERS, d.studentId);
       const studentName = student?.displayName || student?.name || student?.email || "Student";
       const tutor = tutors.find((t: any) =>
@@ -4457,7 +4366,7 @@ export const DataStore = {
         studentAvatar: avatarFor(studentName),
         tutorAvatar: tutor?.avatar_url || avatarFor("Tutor"),
       };
-    }));
+    }))).sort((a, b) => String(b.lastMessageAt ?? "").localeCompare(String(a.lastMessageAt ?? "")));
   },
 
   getAdminChatMessages: async (
@@ -4492,85 +4401,6 @@ export const DataStore = {
     if (!auth.currentUser) throw new Error("Sign in to download this attachment.");
     if (!fileId.startsWith("chat-attachments/")) throw new Error("Invalid chat attachment.");
     return getBlob(storageRef(storage, fileId), 10 * 1024 * 1024);
-  },
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // RECORDINGS
-  // ─────────────────────────────────────────────────────────────────────────────
-  getRecordingsForTutor: async (tutorId: string): Promise<any[]> => {
-    try {
-      const candidates = await resolveTutorIdCandidates(tutorId);
-      const docs = await listDocuments("recordings", [
-        Query.equal("tutorId", candidates.length > 1 ? candidates : candidates[0]),
-        Query.equal("isDeleted", false),
-        Query.orderDesc("recordedAt"),
-        Query.limit(50),
-      ]);
-      return docs.map((d: any) => ({ ...d, id: d.$id }));
-    } catch { return []; }
-  },
-
-  getRecordingsForStudent: async (studentId: string): Promise<any[]> => {
-    try {
-      const docs = await listDocuments("recordings", [
-        Query.equal("isDeleted", false),
-        Query.orderDesc("recordedAt"),
-        Query.limit(100),
-      ]);
-      // Filter where studentId appears in studentIds array
-      const filtered = docs.filter((d: any) =>
-        Array.isArray(d.studentIds) && d.studentIds.includes(studentId)
-      );
-      return filtered.map((d: any) => ({ ...d, id: d.$id }));
-    } catch { return []; }
-  },
-
-  createRecording: async (rec: {
-    tutorId: string;
-    studentIds?: string[];
-    lessonId?: string;
-    title: string;
-    description?: string;
-    fileId?: string;
-    fileName?: string;
-    externalUrl?: string;
-    storageProvider?: string;
-    durationSeconds?: number;
-    subject?: string;
-    recordedAt?: string;
-  }): Promise<any> => {
-    const doc = await createDocument("recordings", {
-      tutorId: rec.tutorId,
-      studentIds: rec.studentIds || [],
-      lessonId: rec.lessonId || null,
-      title: rec.title,
-      description: rec.description || "",
-      fileId: rec.fileId || null,
-      fileName: rec.fileName || null,
-      externalUrl: rec.externalUrl || null,
-      storageProvider: rec.storageProvider || "firebase",
-      durationSeconds: rec.durationSeconds || null,
-      subject: rec.subject || "",
-      recordedAt: rec.recordedAt || new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      isDeleted: false,
-    });
-    // Notify students
-    for (const sid of rec.studentIds || []) {
-      await DataStore.notifyUser({
-        userId: sid,
-        userRole: "student",
-        type: "recording",
-        title: "New Class Recording Available",
-        body: `A recording of "${rec.title}" is now available.`,
-        link: "/student/recordings",
-      });
-    }
-    return { ...doc, id: doc.$id };
-  },
-
-  deleteRecording: async (id: string): Promise<void> => {
-    await upsertDocument("recordings", id, { isDeleted: true });
   },
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -5271,7 +5101,12 @@ export const DataStore = {
   // --- EFFAT UNIVERSITY ---
 
   getEffatColleges(): string[] {
-    return ['Business', 'Engineering', 'Architecture', 'Humanities', 'General Courses'];
+    return [
+      'College of Business',
+      'College of Engineering',
+      'College of Architecture & Design',
+      'College of Humanities & Social Sciences',
+    ];
   },
 
   getEffatTutors: async (): Promise<Tutor[]> => {

@@ -557,12 +557,6 @@ function TutorDashboard() {
               href: "/tutor/chat",
               icon: MessageCircle,
             },
-            {
-              label: "Recordings",
-              description: "Revisit past classes",
-              href: "/tutor/recordings",
-              icon: Video,
-            },
           ].map((item) => {
             const Icon = item.icon;
 

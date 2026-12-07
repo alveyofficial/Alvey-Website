@@ -115,7 +115,6 @@ export interface AdminDashboardMetrics {
   completedLessons: number;
   cancelledLessons: number;
   averageTutorRating: number;
-  activeAdvertisements: number;
   totalReviews: number;
   aiAssistantEnabled: boolean;
   /** Lesson volume this calendar month vs. last, as a percentage. Null if there's no prior-month baseline. */
@@ -123,7 +122,7 @@ export interface AdminDashboardMetrics {
 }
 
 export async function getAdminDashboardMetrics(range?: DateRange): Promise<AdminDashboardMetrics> {
-  const [students, tutors, tutorApps, recruitmentApps, lessons, reviews, ads, aiConfig] =
+  const [students, tutors, tutorApps, recruitmentApps, lessons, reviews, aiConfig] =
     await Promise.all([
       DataStore.getAllStudents(),
       DataStore.getAllTutors(),
@@ -131,7 +130,6 @@ export async function getAdminDashboardMetrics(range?: DateRange): Promise<Admin
       DataStore.getRecruitmentApplicationsFromDB(),
       DataStore.getAllLessons(),
       DataStore.getAllReviews(),
-      DataStore.getAdvertisements(),
       DataStore.getPlatformSetting("ai_config"),
     ]);
 
@@ -190,9 +188,6 @@ export async function getAdminDashboardMetrics(range?: DateRange): Promise<Admin
       (l) => (l as Record<string, unknown>).status === "cancelled",
     ).length,
     averageTutorRating,
-    activeAdvertisements: ads.filter(
-      (a) => ((a as Record<string, unknown>).isActive ?? (a as Record<string, unknown>).is_active) === true,
-    ).length,
     totalReviews: reviews.length,
     aiAssistantEnabled: aiConfig?.enabled !== false,
     monthOverMonthLessonGrowthPct,

@@ -1,5 +1,6 @@
 ﻿import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { redirect } from "@tanstack/react-router";
 import { BookingModal } from "@/components/booking-modal";
 import {
   Star,
@@ -29,12 +30,14 @@ import {
 
 export const Route = createFileRoute("/_public/tutors/$tutorSlug")({
   loader: async ({ params }) => {
-    try {
-      const tutor = await DataStore.getTutorBySlug(params.tutorSlug);
-      return { tutor };
-    } catch {
-      return { tutor: null };
+    const tutor = await DataStore.getTutorBySlug(params.tutorSlug);
+    if (tutor?.tracks?.includes("effat") && !tutor.tracks.includes("igcse")) {
+      throw redirect({
+        to: "/effat/tutors/$tutorSlug",
+        params: { tutorSlug: tutor.slug },
+      });
     }
+    return { tutor };
   },
 
   head: ({ loaderData, params }) => {

@@ -6,7 +6,6 @@ import {
   FileText,
   Star,
   Bell,
-  DollarSign,
   TrendingUp,
   BookOpen,
   ShieldAlert,
@@ -140,12 +139,6 @@ function AdminDashboard() {
               label="Total Reviews"
               value={metrics.totalReviews}
               color="text-rose-600 bg-rose-50 dark:bg-rose-950/30"
-            />
-            <StatCard
-              icon={DollarSign}
-              label="Active Ads"
-              value={metrics.activeAdvertisements}
-              color="text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30"
             />
             <StatCard
               icon={TrendingUp}

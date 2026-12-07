@@ -333,7 +333,6 @@ function StudentDashboard() {
             { label: "My Tutors", href: "/student/my-tutors", icon: Users },
             { label: "Homework", href: "/student/homework", icon: BookMarked },
             { label: "Chat", href: "/student/chat", icon: MessageSquare },
-            { label: "Recordings", href: "/student/recordings", icon: Bell },
           ].map(({ label, href, icon: Icon }) => (
             <Button key={href} variant="outline" className="h-11 justify-start gap-2 text-sm" asChild>
               <Link to={href}><Icon className="h-4 w-4" />{label}</Link>
