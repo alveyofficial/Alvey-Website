@@ -71,7 +71,7 @@ function ArchivedTutorApplications() {
       ? (app.languagesSpoken as string[])
       : ["English"];
 
-    const existingTutor = await DataStore.getTutorProfileByUserId(userId);
+    const existingTutor = await DataStore.getTutorProfileForTrack(userId, "igcse");
     const tutorId = existingTutor?.id ?? userId;
     // 1. Assign tutor role and Firebase custom claim
     await DataStore.assignUserRole(userId, "tutor");

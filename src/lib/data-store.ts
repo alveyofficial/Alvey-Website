@@ -660,7 +660,9 @@ function asCourses(value: unknown): { courseCode: string; courseTitle: string; c
     .map(v => ({
       courseCode: normalizeCourseCode(safeString(v.courseCode ?? v.course_code, '')),
       courseTitle: safeString(v.courseTitle ?? v.course_title, ''),
-      college: safeString(v.college, ''),
+      college: safeString(v.college, '') === 'College of Humanities & Social Sciences'
+        ? 'College of Humanities'
+        : safeString(v.college, ''),
       gradeAchieved: safeString(v.gradeAchieved ?? v.grade_achieved, '') || undefined,
       professorName: safeString(v.professorName ?? v.professor_name, '') || undefined,
     }));
@@ -1190,21 +1192,6 @@ async function resolveTutorIdCandidates(tutorId: string): Promise<string[]> {
     const linked = safeString(doc.authUserId);
     if (linked) ids.add(linked);
   }
-  // Duplicate profiles repaired by an admin are deliberately unlinked from the
-  // Auth account. Keep their IDs in the read set so historical lessons,
-  // conversations, and payments remain visible after the repair.
-  const canonicalProfileIds = [...ids].filter((id) => id !== identity.id);
-  if (canonicalProfileIds.length) {
-    const archivedDuplicates = await Promise.all(canonicalProfileIds.map((id) =>
-      listDocuments(COLLECTIONS.TUTOR_PROFILES, [
-        Query.equal("duplicateOf", id),
-        Query.limit(20),
-      ]).catch(() => []),
-    ));
-    for (const duplicate of archivedDuplicates.flat()) {
-      ids.add(safeString(duplicate.id || duplicate.$id));
-    }
-  }
   return [...ids];
 }
 
@@ -1333,13 +1320,10 @@ export const DataStore = {
    * Look up a tutor by their URL slug.
    * Falls back to matching by id so old bookmarks still resolve.
    */
-  getTutorBySlug: async (slug: string): Promise<Tutor | null> => {
+  getTutorBySlug: async (slug: string, track?: "igcse" | "effat"): Promise<Tutor | null> => {
     const tutors = await DataStore.getTutors();
-    return (
-      tutors.find((t) => t.slug === slug) ||
-      tutors.find((t) => t.id === slug) ||
-      null
-    );
+    const matchingTrack = (tutor: Tutor) => !track || (tutor.tracks ?? ["igcse"]).includes(track);
+    return tutors.find((t) => matchingTrack(t) && (t.slug === slug || t.id === slug)) || null;
   },
 
   /**
@@ -1363,7 +1347,7 @@ export const DataStore = {
     return null;
   },
 
-  /** Look up an existing tutor profile by its verified Auth UID, including inactive profiles. */
+  /** Lists every active public profile owned by a tutor account. */
   getTutorProfilesByUserId: async (uid: string): Promise<Tutor[]> => {
     if (!uid) return [];
     try {
@@ -1372,91 +1356,17 @@ export const DataStore = {
         Query.limit(20),
       ]);
       return docs
-        .filter((doc: any) => safeString(doc.authUserId) === uid)
+        .filter((doc: any) => safeString(doc.authUserId) === uid && doc.active !== false)
         .map(mapTutorDoc);
     } catch {
       return [];
     }
   },
 
-  /**
-   * Resolve the single profile used by an authenticated tutor account.
-   *
-   * Older data can contain more than one profile for the same Auth account.
-   * That must not make the tutor portal unusable. An admin can choose a
-   * canonical profile through `repairDuplicateTutorProfiles`; until then we
-   * prefer the explicitly stored primary profile and use a stable fallback.
-   */
-  getTutorProfileByUserId: async (uid: string): Promise<Tutor | null> => {
-    if (!uid) return null;
+  /** Retrieves the concrete public profile for one marketplace track. */
+  getTutorProfileForTrack: async (uid: string, track: "igcse" | "effat"): Promise<Tutor | null> => {
     const profiles = await DataStore.getTutorProfilesByUserId(uid);
-    if (!profiles.length) return null;
-
-    let primaryProfileId = "";
-    try {
-      primaryProfileId = safeString((await getDocument(COLLECTIONS.USERS, uid))?.tutorProfileId);
-    } catch { /* use the stable fallback below */ }
-
-    const primary = profiles.find((profile) => profile.id === primaryProfileId);
-    if (primary) return primary;
-
-    return [...profiles].sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
-  },
-
-  /**
-   * Admin-only data repair for accounts accidentally linked to multiple tutor
-   * profiles. It keeps one canonical profile, combines track/course data, and
-   * unlinks the duplicates. Legacy records remain readable through the ID
-   * resolver, while new records use the canonical profile.
-   */
-  repairDuplicateTutorProfiles: async (uid: string, preferredProfileId?: string): Promise<Tutor> => {
-    const profiles = await DataStore.getTutorProfilesByUserId(uid);
-    if (!profiles.length) throw new Error("No tutor profile is linked to this account.");
-
-    const userDoc = await getDocument(COLLECTIONS.USERS, uid);
-    const savedPrimaryId = safeString(userDoc?.tutorProfileId);
-    const canonical = profiles.find((profile) => profile.id === preferredProfileId)
-      || profiles.find((profile) => profile.id === savedPrimaryId)
-      || [...profiles].sort((a, b) => a.id.localeCompare(b.id))[0];
-    if (!canonical) throw new Error("Could not select a canonical tutor profile.");
-
-    const duplicates = profiles.filter((profile) => profile.id !== canonical.id);
-    const tracks = [...new Set(profiles.flatMap((profile) => profile.tracks || []))];
-    const courses = [...new Map(
-      profiles.flatMap((profile) => profile.courses || []).map((course) => [
-        `${normalizeCourseCode(course.courseCode)}|${course.college}`,
-        course,
-      ]),
-    ).values()];
-
-    const batch = writeBatch(db);
-    batch.set(doc(db, COLLECTIONS.TUTOR_PROFILES, canonical.id), {
-      authUserId: uid,
-      active: true,
-      tracks: tracks.length ? tracks : ["igcse"],
-      courses,
-      updatedAt: new Date().toISOString(),
-    }, { merge: true });
-    batch.set(doc(db, COLLECTIONS.USERS, uid), {
-      tutorProfileId: canonical.id,
-      updatedAt: new Date().toISOString(),
-    }, { merge: true });
-    for (const duplicate of duplicates) {
-      batch.set(doc(db, COLLECTIONS.TUTOR_PROFILES, duplicate.id), {
-        authUserId: null,
-        active: false,
-        duplicateOf: canonical.id,
-        archivedAt: new Date().toISOString(),
-      }, { merge: true });
-    }
-    await batch.commit();
-
-    return {
-      ...canonical,
-      authUserId: uid,
-      tracks: tracks.length ? tracks : ["igcse"],
-      courses,
-    };
+    return profiles.find((profile) => (profile.tracks ?? ["igcse"]).includes(track)) ?? null;
   },
 
   getTutorProfileById: async (profileId: string): Promise<Tutor | null> => {
@@ -1958,6 +1868,19 @@ export const DataStore = {
       active:
         existing?.is_active ??
         true,
+
+      // Marketplace track data belongs to this concrete profile only.
+      tracks: tutor.tracks ?? existing?.tracks ?? ["igcse"],
+      effatRateSar: tutor.effatRateSar ?? existing?.effatRateSar ?? null,
+      groupEffatRateSar: tutor.groupEffatRateSar ?? existing?.groupEffatRateSar ?? null,
+      groups: tutor.groups ?? existing?.groups ?? false,
+      courses: (tutor.courses ?? existing?.courses ?? []).map((course) => ({
+        ...course,
+        courseCode: normalizeCourseCode(course.courseCode),
+        college: course.college === "College of Humanities & Social Sciences"
+          ? "College of Humanities"
+          : course.college,
+      })),
     };
 
     await upsertDocument(
@@ -2578,7 +2501,7 @@ export const DataStore = {
           tutor = await DataStore.getTutorProfileById(tutorId) || undefined;
         }
         if (!tutor && tutorAuthUserId) {
-          tutor = await DataStore.getTutorProfileByUserId(tutorAuthUserId) || undefined;
+          tutor = (await DataStore.getTutorProfilesByUserId(tutorAuthUserId))[0] || undefined;
         }
         if (tutor && tutorAuthUserId && tutor.authUserId !== tutorAuthUserId) {
           tutor = undefined;
@@ -3841,7 +3764,7 @@ export const DataStore = {
     tutorId: string,
     schedules: { day_of_week: number; start_time: string; end_time: string; timezone: string }[],
   ): Promise<void> => {
-    const profile = await DataStore.getTutorProfileByUserId(tutorId);
+    const profile = (await DataStore.getTutorProfilesByUserId(tutorId))[0];
     if (!profile?.id || profile.authUserId !== tutorId) throw new Error("Your tutor profile is not linked to this Firebase account.");
     for (const slot of schedules) {
       if (!Number.isInteger(slot.day_of_week) || slot.day_of_week < 0 || slot.day_of_week > 6
@@ -3943,7 +3866,7 @@ export const DataStore = {
   // ─────────────────────────────────────────────────────────────────────────────
   getLessonsForTutor: async (tutorId: string): Promise<any[]> => {
     try {
-      const canonicalProfile = await DataStore.getTutorProfileByUserId(tutorId);
+      const canonicalProfile = (await DataStore.getTutorProfilesByUserId(tutorId))[0];
       const legacyIds = await resolveTutorIdCandidates(tutorId);
       const queryFor = (field: string, value: string) => listDocuments(COLLECTIONS.LESSONS, [
         Query.equal(field, value),
@@ -4617,7 +4540,7 @@ export const DataStore = {
   },
 
   addScheduleException: async (tutorId: string, date: string, reason?: string, kind: "unavailable" | "limited" = "unavailable", startTime?: string, endTime?: string, timezone?: string): Promise<void> => {
-    const profile = await DataStore.getTutorProfileByUserId(tutorId);
+    const profile = (await DataStore.getTutorProfilesByUserId(tutorId))[0];
     if (!profile?.id || profile.authUserId !== tutorId) throw new Error("Tutor profile mapping could not be verified.");
     const parsedDate = new Date(`${date}T00:00:00Z`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) throw new Error("Choose a valid date.");
@@ -4774,15 +4697,6 @@ export const DataStore = {
     if (!bookingDoc) throw new Error(`Booking ${bookingId} not found`);
 
     const newStatus: BookingStatus = response === 'accept' ? 'awaiting_payment' : 'declined';
-    const user = auth.currentUser;
-    const token = user ? await user.getIdTokenResult(true) : null;
-
-    console.log("BOOKING PERMISSION CHECK", {
-      uid: user?.uid,
-      tokenRole: token?.claims.role,
-      bookingTutorUid: bookingDoc.tutorAuthUserId,
-      status: bookingDoc.status,
-    });
     await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, { status: newStatus });
 
     const { studentId, tutorName } = bookingDoc;
@@ -5197,7 +5111,7 @@ export const DataStore = {
       'College of Business',
       'College of Engineering',
       'College of Architecture & Design',
-      'College of Humanities & Social Sciences',
+      'College of Humanities',
     ];
   },
 

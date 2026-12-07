@@ -20,6 +20,7 @@ function TutorPublicProfile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tutor, setTutor] = useState<Tutor | null>(null);
+  const [profiles, setProfiles] = useState<Tutor[]>([]);
   const [form, setForm] = useState({
     headline: "",
     about: "",
@@ -30,6 +31,8 @@ function TutorPublicProfile() {
     teachingFormat: "",
     oneOnOneRateUsd: "",
     groupRateUsd: "",
+    effatRateSar: "",
+    groupEffatRateSar: "",
     videoLink: "",
     instagramHandle: "",
     highestQualification: "",
@@ -38,35 +41,39 @@ function TutorPublicProfile() {
     examResultSummary: "",
   });
 
+  const loadProfile = (profile: Tutor) => {
+    setTutor(profile);
+    setForm({
+      headline: profile.headline || "",
+      about: profile.about || "",
+      languages: (profile.languages || []).join(", "),
+      subjects: (profile.subjects || []).join(", "),
+      levels: (profile.levels || []).join(", "),
+      yearsExperience: String(profile.years_experience || ""),
+      teachingFormat: profile.teachingFormat || "",
+      oneOnOneRateUsd: String(profile.oneOnOneRateUsd || ""),
+      groupRateUsd: String(profile.groupRateUsd || ""),
+      effatRateSar: String(profile.effatRateSar || ""),
+      groupEffatRateSar: String(profile.groupEffatRateSar || ""),
+      videoLink: profile.videoLink || "",
+      instagramHandle: profile.instagramHandle || "",
+      highestQualification: profile.highestQualification || "",
+      teachingExperience: profile.teachingExperience || "",
+      examBoard: profile.examBoard || "",
+      examResultSummary: profile.examResultSummary || "",
+    });
+  };
+
   useEffect(() => {
     (async () => {
       const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id;
       if (!uid) { setLoading(false); return; }
 
-      // A Firebase Auth UID is not the same thing as a tutor-profile document
-      // ID. Resolve the authenticated account mapping instead.
-      const t = await DataStore.getTutorProfileByUserId(uid);
-      if (t) {
-        setTutor(t);
-        setForm({
-          headline: t.headline || "",
-          about: t.about || "",
-          languages: (t.languages || []).join(", "),
-          subjects: (t.subjects || []).join(", "),
-          levels: (t.levels || []).join(", "),
-          yearsExperience: String(t.years_experience || ""),
-          teachingFormat: t.teachingFormat || "",
-          oneOnOneRateUsd: String(t.oneOnOneRateUsd || ""),
-          groupRateUsd: String(t.groupRateUsd || ""),
-          videoLink: t.videoLink || "",
-          instagramHandle: t.instagramHandle || "",
-          highestQualification: t.highestQualification || "",
-          teachingExperience: t.teachingExperience || "",
-          examBoard: t.examBoard || "",
-          examResultSummary: t.examResultSummary || "",
-        });
-      }
+      const ownedProfiles = await DataStore.getTutorProfilesByUserId(uid);
+      setProfiles(ownedProfiles);
+      const initial = ownedProfiles.find((profile) => profile.tracks?.includes("igcse")) ?? ownedProfiles[0];
+      if (initial) loadProfile(initial);
       setLoading(false);
     })();
   }, []);
@@ -89,6 +96,8 @@ function TutorPublicProfile() {
         teachingFormat: form.teachingFormat,
         oneOnOneRateUsd: Number(form.oneOnOneRateUsd) || null,
         groupRateUsd: Number(form.groupRateUsd) || null,
+        effatRateSar: Number(form.effatRateSar) || null,
+        groupEffatRateSar: Number(form.groupEffatRateSar) || null,
         videoLink: form.videoLink || null,
         instagramHandle: form.instagramHandle || null,
         highestQualification: form.highestQualification || null,
@@ -149,8 +158,27 @@ function TutorPublicProfile() {
         }
       />
 
+      {profiles.length > 1 && (
+        <div className="mb-6 flex flex-wrap gap-2">
+          {profiles.map((profile) => {
+            const track = profile.tracks?.includes("effat") ? "Effat" : "IGCSE";
+            return (
+              <Button
+                key={profile.id}
+                type="button"
+                variant={profile.id === tutor.id ? "default" : "outline"}
+                onClick={() => loadProfile(profile)}
+              >
+                {track} Profile
+              </Button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Status badges */}
       <div className="flex gap-2 mb-6">
+        <Badge variant="outline">{tutor.tracks?.includes("effat") ? "Effat Tutor Profile" : "IGCSE Tutor Profile"}</Badge>
         {tutor.is_verified && <Badge className="bg-blue-600 text-white">Verified</Badge>}
         {tutor.is_featured && <Badge className="bg-amber-500 text-white">Featured</Badge>}
         {tutor.rating_avg > 0 && (
@@ -279,23 +307,27 @@ function TutorPublicProfile() {
           </CardHeader>
           <CardContent className="grid sm:grid-cols-2 gap-5">
             <div className="space-y-1.5">
-              <Label>1-on-1 Rate (USD/hr)</Label>
+              <Label>{tutor.tracks?.includes("effat") ? "1-on-1 Rate (SAR/session)" : "1-on-1 Rate (USD/hr)"}</Label>
               <Input
                 type="number"
                 min={0}
                 placeholder="50"
-                value={form.oneOnOneRateUsd}
-                onChange={(e) => setForm({ ...form, oneOnOneRateUsd: e.target.value })}
+                value={tutor.tracks?.includes("effat") ? form.effatRateSar : form.oneOnOneRateUsd}
+                onChange={(e) => setForm(tutor.tracks?.includes("effat")
+                  ? { ...form, effatRateSar: e.target.value }
+                  : { ...form, oneOnOneRateUsd: e.target.value })}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Group Rate (USD/hr)</Label>
+              <Label>{tutor.tracks?.includes("effat") ? "Group Rate (SAR/session)" : "Group Rate (USD/hr)"}</Label>
               <Input
                 type="number"
                 min={0}
                 placeholder="30"
-                value={form.groupRateUsd}
-                onChange={(e) => setForm({ ...form, groupRateUsd: e.target.value })}
+                value={tutor.tracks?.includes("effat") ? form.groupEffatRateSar : form.groupRateUsd}
+                onChange={(e) => setForm(tutor.tracks?.includes("effat")
+                  ? { ...form, groupEffatRateSar: e.target.value }
+                  : { ...form, groupRateUsd: e.target.value })}
               />
             </div>
             <div className="space-y-1.5">

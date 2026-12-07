@@ -760,7 +760,7 @@ function FindATutorPage() {
               </button>
               <h1 className="text-3xl font-extrabold tracking-tight">Effat University Tutors</h1>
               <p className="text-white/80 text-sm max-w-xl">
-                Book a session with verified Effat University tutors — priced in SAR.
+                Book a session with genius peer tutors, yes they can get you an A+
               </p>
             </div>
             <Button

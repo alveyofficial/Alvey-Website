@@ -125,7 +125,7 @@ function ReviewModal({
           ? (app.languages as string[])
           : ["English"];
 
-      const existingTutor = await DataStore.getTutorProfileByUserId(userId);
+      const existingTutor = await DataStore.getTutorProfileForTrack(userId, "igcse");
       const tutorId = existingTutor?.id ?? userId;
       await DataStore.assignUserRole(userId, "tutor");
       await DataStore.saveTutor({
@@ -804,24 +804,23 @@ function AdminTutorApplications() {
         professorName: c.professorName ?? "",
       }));
 
-      const existing = await DataStore.findTutorProfileByEmail(email);
+      const existingEffat = applicantUserId
+        ? await DataStore.getTutorProfileForTrack(applicantUserId, "effat")
+        : null;
 
-      if (existing) {
-        // Merge effat into tracks and append new courses (dedup by code)
-        const existingCodes = new Set((existing.courses ?? []).map((c: any) => c.courseCode));
-        const newCourses = effatCourses.filter((c) => !existingCodes.has(c.courseCode));
-        const profileId = existing.$id ?? existing.id;
-        await updateDoc(doc(db, "tutor_profiles", profileId), {
-          tracks: Array.from(new Set([...(existing.tracks ?? ["igcse"]), "effat"])),
+      if (existingEffat) {
+        await DataStore.updateTutorProfile({
+          id: existingEffat.id,
           effatRateSar: app.sarRate ?? null,
           groupEffatRateSar: app.groupSarRate ?? null,
           groups: !!app.openToGroups,
-          courses: [...(existing.courses ?? []), ...newCourses],
-          ...(applicantUserId && !existing.authUserId ? { authUserId: applicantUserId } : {}),
+          courses: effatCourses,
+          tracks: ["effat"],
         });
-        toast.success(`Merged "effat" into ${name}'s existing profile.`);
+        toast.success(`Updated ${name}'s Effat profile.`);
       } else {
-        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const slug = `${baseSlug}-effat`;
         await DataStore.saveTutor({
           id: "effat_" + crypto.randomUUID().slice(0, 8),
           authUserId: applicantUserId ?? undefined,
@@ -849,7 +848,7 @@ function AdminTutorApplications() {
           groups: !!app.openToGroups,
           courses: effatCourses,
         });
-        toast.success(`Draft Effat tutor profile created for ${name}.`);
+        toast.success(`Effat tutor profile created for ${name}.`);
       }
 
       await DataStore.updateEffatTutorApplicationStatus(id, "approved");
@@ -897,7 +896,7 @@ function AdminTutorApplications() {
         ? (app.languages as string[])
         : ["English"];
 
-    const existingTutor = await DataStore.getTutorProfileByUserId(userId);
+    const existingTutor = await DataStore.getTutorProfileForTrack(userId, "igcse");
     const tutorId = existingTutor?.id ?? userId;
     await DataStore.assignUserRole(userId, "tutor");
     await DataStore.saveTutor({

@@ -139,7 +139,7 @@ function AdminBlogs() {
     setLoading(true);
 
     try {
-      const data = await DataStore.getBlogPosts(true);
+      const data = await DataStore.getBlogPosts();
 
       setPosts(
         [...data].sort((a, b) => {

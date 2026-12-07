@@ -22,7 +22,7 @@ import { seoMeta, seoLinks, SITE } from "@/lib/seo";
 export const Route = createFileRoute("/_public/effat/tutors/$tutorSlug")({
   loader: async ({ params }) => {
     try {
-      const tutor = await DataStore.getTutorBySlug(params.tutorSlug);
+      const tutor = await DataStore.getTutorBySlug(params.tutorSlug, "effat");
       return { tutor };
     } catch {
       return { tutor: null };
@@ -87,7 +87,7 @@ function EffatTutorProfilePage() {
   useEffect(() => {
     (async () => {
       setLoading(true);
-      const tRecord = initialTutor ?? await DataStore.getTutorBySlug(tutorSlug);
+      const tRecord = initialTutor ?? await DataStore.getTutorBySlug(tutorSlug, "effat");
 
       if (!tRecord) {
         setTutor(null);
@@ -157,6 +157,7 @@ function EffatTutorProfilePage() {
   return (
     <main className="flex-1 w-full">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <Badge variant="outline" className="w-fit">Effat Tutor Profile</Badge>
 
         {/* Back */}
         <Link

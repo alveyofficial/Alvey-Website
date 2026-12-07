@@ -1,6 +1,5 @@
 ﻿import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { redirect } from "@tanstack/react-router";
 import { BookingModal } from "@/components/booking-modal";
 import {
   Star,
@@ -30,13 +29,7 @@ import {
 
 export const Route = createFileRoute("/_public/tutors/$tutorSlug")({
   loader: async ({ params }) => {
-    const tutor = await DataStore.getTutorBySlug(params.tutorSlug);
-    if (tutor?.tracks?.includes("effat") && !tutor.tracks.includes("igcse")) {
-      throw redirect({
-        to: "/effat/tutors/$tutorSlug",
-        params: { tutorSlug: tutor.slug },
-      });
-    }
+    const tutor = await DataStore.getTutorBySlug(params.tutorSlug, "igcse");
     return { tutor };
   },
 
@@ -111,7 +104,7 @@ function TutorProfilePage() {
 
       const tRecord = initialTutor
         ? initialTutor
-        : await DataStore.getTutorBySlug(tutorSlug);
+        : await DataStore.getTutorBySlug(tutorSlug, "igcse");
 
       if (!tRecord) {
         setTutor(null);
@@ -216,6 +209,7 @@ function TutorProfilePage() {
   return (
     <main className="flex-1 w-full">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <Badge variant="outline" className="w-fit">IGCSE Tutor Profile</Badge>
 
         {/* Back */}
         <Link

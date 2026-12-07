@@ -1085,8 +1085,6 @@ function ManageTutorModal({
   const [verified, setVerified] =
     useState(tutor.is_verified ?? false);
 
-  const [repairingProfileMapping, setRepairingProfileMapping] = useState(false);
-
   const [featured, setFeatured] =
     useState(tutor.is_featured ?? false);
 
@@ -1230,7 +1228,7 @@ function ManageTutorModal({
         groupEffatRateSar: groupEffatRateSar ? parseFloat(groupEffatRateSar) : null,
         groups,
         courses: courses
-          .filter((c) => c.courseCode && c.courseTitle)
+          .filter((c) => c.courseCode && c.college)
           .map((c) => ({
             ...c,
             courseCode: normalizeCourseCode(c.courseCode),
@@ -1268,26 +1266,6 @@ function ManageTutorModal({
     } finally {
       setArchiving(false);
       setConfirmArchive(false);
-    }
-  };
-
-  const handleRepairProfileMapping = async () => {
-    if (!tutor.authUserId) {
-      toast.error("This tutor does not have a linked Firebase account.");
-      return;
-    }
-    if (!window.confirm("Repair duplicate tutor profiles for this account? Duplicate profiles will be archived and their tracks/courses merged into this profile.")) {
-      return;
-    }
-    setRepairingProfileMapping(true);
-    try {
-      await DataStore.repairDuplicateTutorProfiles(tutor.authUserId, tutor.id);
-      toast.success("Tutor profile mapping repaired.");
-      onSaved();
-    } catch (err: any) {
-      toast.error(err?.message || "Could not repair the tutor profile mapping.");
-    } finally {
-      setRepairingProfileMapping(false);
     }
   };
 
@@ -1666,7 +1644,7 @@ function ManageTutorModal({
                                   "College of Business",
                                   "College of Engineering",
                                   "College of Architecture & Design",
-                                  "College of Humanities & Social Sciences",
+                                  "College of Humanities",
                                 ].map((c) => (
                                   <SelectItem key={c} value={c}>{c}</SelectItem>
                                 ))}
@@ -1969,16 +1947,6 @@ function ManageTutorModal({
           </Tabs>
 
           <DialogFooter className="mt-4 border-t pt-4">
-            {tutor.authUserId && (
-              <Button
-                variant="outline"
-                onClick={handleRepairProfileMapping}
-                disabled={saving || repairingProfileMapping}
-                className="mr-auto"
-              >
-                {repairingProfileMapping ? "Repairing mapping..." : "Repair Profile Mapping"}
-              </Button>
-            )}
             <Button
               variant="outline"
               onClick={onClose}

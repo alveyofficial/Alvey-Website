@@ -74,7 +74,7 @@ const EFFAT_COLLEGES = [
   "College of Business",
   "College of Engineering",
   "College of Architecture & Design",
-  "College of Humanities & Social Sciences",
+  "College of Humanities",
 ];
 
 const GRADES = ["A+", "A", "B+", "B", "B-", "C+", "C"];
