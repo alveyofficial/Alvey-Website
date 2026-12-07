@@ -14,6 +14,7 @@ import {
 import { maskChatMessage } from "./safety/maskMessage";
 import { analyzeReceipt } from "./payment/analyzeReceipt.js";
 import { approvePayment } from "./payment/approvePayment.js";
+import { notifyNewBooking } from "./bookings/notifyNewBooking";
 
 // ---------------------------------------------------------------------------
 // Global defaults
@@ -43,3 +44,9 @@ export { maskChatMessage };
 // ---------------------------------------------------------------------------
 
 export { analyzeReceipt, approvePayment };
+
+// ---------------------------------------------------------------------------
+// Booking notifications
+// ---------------------------------------------------------------------------
+
+export { notifyNewBooking };

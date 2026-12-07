@@ -44,7 +44,9 @@ function TutorPublicProfile() {
       const uid = userData.user?.id;
       if (!uid) { setLoading(false); return; }
 
-      const t = await DataStore.getTutorById(uid);
+      // A Firebase Auth UID is not the same thing as a tutor-profile document
+      // ID. Resolve the authenticated account mapping instead.
+      const t = await DataStore.getTutorProfileByUserId(uid);
       if (t) {
         setTutor(t);
         setForm({
@@ -126,7 +128,13 @@ function TutorPublicProfile() {
           <div className="flex gap-2">
             {tutor.slug && (
               <Button variant="outline" className="gap-2" asChild>
-                <a href={`/tutors/${tutor.slug}`} target="_blank" rel="noopener noreferrer">
+                <a
+                  href={tutor.tracks?.includes("effat") && !tutor.tracks?.includes("igcse")
+                    ? `/effat/tutors/${tutor.slug}`
+                    : `/tutors/${tutor.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <ExternalLink className="h-4 w-4" /> View Public Page
                 </a>
               </Button>

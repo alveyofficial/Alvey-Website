@@ -52,15 +52,17 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const link = event.notification.data && event.notification.data.link;
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ("focus" in client) {
+          if (link && "navigate" in client) client.navigate(link);
           return client.focus();
         }
       }
-      return self.clients.openWindow("/");
+      return self.clients.openWindow(link || "/");
     }),
   );
 });
@@ -92,5 +94,6 @@ messaging.onBackgroundMessage(function (payload) {
     body: body,
     icon: icon,
     badge: "/favicon.ico",
+    data: payload.data || {},
   });
 });
