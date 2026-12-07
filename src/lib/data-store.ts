@@ -109,6 +109,8 @@ export interface Tutor {
   groupEffatRateSar?: number | null;    // per-person group rate in SAR
   groups?: boolean;                      // tutor offers small-group Effat sessions
   courses?: { courseCode: string; courseTitle: string; college: string; gradeAchieved?: string; professorName?: string }[];
+  effatEmail?: string | null;           // Effat University email address
+  internalNotes?: string | null;        // Admin-only internal notes
 }
 
 export interface BlogPost {
@@ -756,6 +758,8 @@ function mapTutorDoc(doc: any): Tutor {
     groupEffatRateSar: doc.groupEffatRateSar != null ? safeNumber(doc.groupEffatRateSar) : null,
     groups: safeBool(doc.groups),
     courses: asCourses(doc.courses),
+    effatEmail: safeString(doc.effatEmail) || null,
+    internalNotes: safeString(doc.internalNotes) || null,
   };
 }
 
@@ -1515,7 +1519,15 @@ export const DataStore = {
       effatRateSar: tutor.effatRateSar ?? null,
       groupEffatRateSar: tutor.groupEffatRateSar ?? null,
       groups: tutor.groups ?? false,
-      courses: (tutor.courses ?? []).map(c => ({ ...c, courseCode: normalizeCourseCode(c.courseCode) })),
+      courses: (tutor.courses ?? []).map(c => ({
+        courseCode: normalizeCourseCode(c.courseCode),
+        courseTitle: c.courseTitle ?? "",
+        college: c.college === "College of Humanities & Social Sciences"
+          ? "College of Humanities"
+          : (c.college ?? ""),
+        gradeAchieved: c.gradeAchieved ?? null,
+        professorName: c.professorName ?? null,
+      })),
     };
 
     await upsertDocument(
@@ -1875,12 +1887,16 @@ export const DataStore = {
       groupEffatRateSar: tutor.groupEffatRateSar ?? existing?.groupEffatRateSar ?? null,
       groups: tutor.groups ?? existing?.groups ?? false,
       courses: (tutor.courses ?? existing?.courses ?? []).map((course) => ({
-        ...course,
         courseCode: normalizeCourseCode(course.courseCode),
+        courseTitle: course.courseTitle ?? "",
         college: course.college === "College of Humanities & Social Sciences"
           ? "College of Humanities"
-          : course.college,
+          : (course.college ?? ""),
+        gradeAchieved: course.gradeAchieved ?? null,
+        professorName: course.professorName ?? null,
       })),
+      effatEmail: tutor.effatEmail ?? existing?.effatEmail ?? null,
+      internalNotes: tutor.internalNotes ?? existing?.internalNotes ?? null,
     };
 
     await upsertDocument(

@@ -2231,11 +2231,15 @@ function ManageEffatTutorModal({
   const [phone, setPhone] = useState(tutor.phone || "");
   const [country, setCountry] = useState(tutor.countryOfResidence || "");
   const [languages, setLanguages] = useState((tutor.languages || []).join(", "));
+  const [dob, setDob] = useState(tutor.dateOfBirth || "");
+  const [email, setEmail] = useState(tutor.email || "");
+  const [effatEmail, setEffatEmail] = useState(tutor.effatEmail || "");
 
   // PROFILE
   const [headline, setHeadline] = useState(tutor.headline || "");
   const [about, setAbout] = useState(tutor.about || "");
   const [avatarUrl, setAvatarUrl] = useState(tutor.avatar_url || "");
+  const [teachingExperience, setTeachingExperience] = useState(tutor.teachingExperience || "");
 
   // RATES
   const [effatRateSar, setEffatRateSar] = useState(String(tutor.effatRateSar ?? ""));
@@ -2250,6 +2254,9 @@ function ManageEffatTutorModal({
   // STATUS
   const [verified, setVerified] = useState(tutor.is_verified ?? false);
   const [featured, setFeatured] = useState(tutor.is_featured ?? false);
+
+  // INTERNAL NOTES
+  const [internalNotes, setInternalNotes] = useState(tutor.internalNotes || "");
 
   const addCourse = () => {
     if (courses.length < 20) {
@@ -2285,21 +2292,33 @@ function ManageEffatTutorModal({
           .split(",")
           .map((l) => l.trim())
           .filter(Boolean),
+        dateOfBirth: dob.trim() || null,
+        email: email.trim() || null,
+        effatEmail: effatEmail.trim() || null,
         // PROFILE
         headline: headline.trim(),
         about: about.trim(),
         avatar_url: avatarUrl.trim(),
+        teachingExperience: teachingExperience.trim() || null,
         // RATES
         effatRateSar: effatRateSar ? parseFloat(effatRateSar) : null,
         groups,
         groupEffatRateSar: groupEffatRateSar ? parseFloat(groupEffatRateSar) : null,
-        // COURSES
+        // COURSES — sanitize optional fields to avoid undefined in Firestore
         courses: courses
           .filter((c) => c.courseCode && c.college)
-          .map((c) => ({ ...c, courseCode: normalizeCourseCode(c.courseCode) })),
+          .map((c) => ({
+            courseCode: normalizeCourseCode(c.courseCode),
+            courseTitle: c.courseTitle ?? "",
+            college: c.college ?? "",
+            gradeAchieved: c.gradeAchieved ?? null,
+            professorName: c.professorName ?? null,
+          })),
         // STATUS
         is_verified: verified,
         is_featured: featured,
+        // INTERNAL NOTES
+        internalNotes: internalNotes.trim() || null,
         // Keep track
         tracks: tutor.tracks ?? ["effat"],
       });
@@ -2371,6 +2390,32 @@ function ManageEffatTutorModal({
                   />
                 </Field>
 
+                <Field label="Personal Email">
+                  <Input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="personal@email.com"
+                  />
+                </Field>
+
+                <Field label="Effat University Email">
+                  <Input
+                    type="email"
+                    value={effatEmail}
+                    onChange={(e) => setEffatEmail(e.target.value)}
+                    placeholder="s1234567@effat.edu.sa"
+                  />
+                </Field>
+
+                <Field label="Date of Birth">
+                  <Input
+                    type="date"
+                    value={dob}
+                    onChange={(e) => setDob(e.target.value)}
+                  />
+                </Field>
+
                 <Field label="Country of Residence">
                   <Input
                     value={country}
@@ -2379,7 +2424,7 @@ function ManageEffatTutorModal({
                   />
                 </Field>
 
-                <Field label="Languages (comma-separated)">
+                <Field label="Languages (comma-separated)" className="sm:col-span-2">
                   <Input
                     value={languages}
                     onChange={(e) => setLanguages(e.target.value)}
@@ -2406,6 +2451,15 @@ function ManageEffatTutorModal({
                   className="min-h-[120px]"
                   value={about}
                   onChange={(e) => setAbout(e.target.value)}
+                />
+              </Field>
+
+              <Field label="Teaching Experience">
+                <Textarea
+                  className="min-h-[100px]"
+                  value={teachingExperience}
+                  onChange={(e) => setTeachingExperience(e.target.value)}
+                  placeholder="Describe previous tutoring or teaching experience..."
                 />
               </Field>
 
@@ -2555,6 +2609,17 @@ function ManageEffatTutorModal({
                   <p className="text-sm text-muted-foreground">Display this tutor as featured.</p>
                 </div>
               </label>
+            </div>
+
+            {/* ── INTERNAL NOTES ── */}
+            <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
+              <h3 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">Internal Notes</h3>
+              <Textarea
+                className="min-h-[100px]"
+                value={internalNotes}
+                onChange={(e) => setInternalNotes(e.target.value)}
+                placeholder="Admin-only notes — not visible to the tutor or students..."
+              />
             </div>
 
             {/* ── DANGER ZONE ── */}
