@@ -319,11 +319,18 @@ function FindATutorPage() {
   const [effatTutors, setEffatTutors] = useState<Tutor[]>([]);
   const [effatCourses, setEffatCourses] = useState<{ courseCode: string; courseTitle: string; college: string }[]>([]);
   const [effatColleges] = useState<string[]>(DataStore.getEffatColleges());
-  const [selectedEffatCourse, setSelectedEffatCourse] = useState("");
-  const [selectedEffatCollege, setSelectedEffatCollege] = useState("");
+  const [selectedEffatCourses, setSelectedEffatCourses] = useState<string[]>([]);
+  const [selectedEffatColleges, setSelectedEffatColleges] = useState<string[]>([]);
   const [onlyGroupFriendly, setOnlyGroupFriendly] = useState(false);
   const [effatLoading, setEffatLoading] = useState(false);
-
+  const [effatSearch, setEffatSearch] = useState("");
+  const [effatSortBy, setEffatSortBy] = useState("featured");
+  const [effatLanguage, setEffatLanguage] = useState("All");
+  const [effatLanguageOpen, setEffatLanguageOpen] = useState(false);
+  const [onlyEffatVerified, setOnlyEffatVerified] = useState(false);
+  const [effatMinSar, setEffatMinSar] = useState(0);
+  const [effatMaxSar, setEffatMaxSar] = useState(0);
+  const [effatSarBounds, setEffatSarBounds] = useState({ min: 0, max: 0 });
   // ── IGCSE-only tutors (exclude effat-only) ──────────────────────────────────
   const igcseTutors = useMemo(
     () => tutors.filter((t) => (t.tracks ?? ["igcse"]).includes("igcse")),
@@ -347,6 +354,30 @@ function FindATutorPage() {
       current.filter((subject) => visibleSubjects.includes(subject))
     );
   }, [selectedLevels, visibleSubjects]);
+
+  const visibleEffatCourses = useMemo(() => {
+    if (selectedEffatColleges.length === 0) return effatCourses;
+    return effatCourses.filter((course) =>
+      selectedEffatColleges.includes(course.college)
+    );
+  }, [effatCourses, selectedEffatColleges]);
+
+  const effatLanguages = useMemo(
+    () =>
+      Array.from(new Set(effatTutors.flatMap((tutor) => tutor.languages))).sort(
+        (a, b) => a.localeCompare(b)
+      ),
+    [effatTutors]
+  );
+
+  useEffect(() => {
+    if (selectedEffatColleges.length === 0) return;
+    setSelectedEffatCourses((current) =>
+      current.filter((courseCode) =>
+        visibleEffatCourses.some((course) => course.courseCode === courseCode)
+      )
+    );
+  }, [selectedEffatColleges, visibleEffatCourses]);
 
   // ── Load IGCSE data ─────────────────────────────────────────────────────────
   useEffect(() => {
@@ -403,6 +434,17 @@ function FindATutorPage() {
         ]);
         setEffatTutors(eTutors);
         setEffatCourses(eCourses);
+        // Compute SAR price bounds
+        const sarRates = eTutors
+          .map((t) => t.effatRateSar ?? 0)
+          .filter((r) => r > 0);
+        if (sarRates.length > 0) {
+          const mn = Math.min(...sarRates);
+          const mx = Math.max(...sarRates);
+          setEffatSarBounds({ min: mn, max: mx });
+          setEffatMinSar(mn);
+          setEffatMaxSar(mx);
+        }
       } catch (error) {
         console.error("FAILED TO LOAD EFFAT DATA:", error);
       } finally {
@@ -493,24 +535,97 @@ function FindATutorPage() {
   const filteredEffatTutors = useMemo(() => {
     let result = [...effatTutors];
 
-    if (selectedEffatCourse) {
-      result = result.filter((t) =>
-        (t.courses ?? []).some((c) => c.courseCode === selectedEffatCourse)
+    if (effatSearch.trim() !== "") {
+      const query = effatSearch.toLowerCase();
+      result = result.filter(
+        (tutor) =>
+          tutor.name.toLowerCase().includes(query) ||
+          tutor.headline.toLowerCase().includes(query) ||
+          tutor.about.toLowerCase().includes(query) ||
+          (tutor.courses ?? []).some((course) =>
+            course.courseCode.toLowerCase().includes(query)
+          )
       );
     }
 
-    if (selectedEffatCollege) {
-      result = result.filter((t) =>
-        (t.courses ?? []).some((c) => c.college === selectedEffatCollege)
+    if (selectedEffatCourses.length > 0) {
+      result = result.filter((tutor) =>
+        (tutor.courses ?? []).some((course) =>
+          selectedEffatCourses.includes(course.courseCode)
+        )
       );
+    }
+
+    if (selectedEffatColleges.length > 0) {
+      result = result.filter((tutor) =>
+        (tutor.courses ?? []).some((course) =>
+          selectedEffatColleges.includes(course.college)
+        )
+      );
+    }
+
+    if (effatLanguage !== "All") {
+      const selected = effatLanguage.toLowerCase();
+      result = result.filter((tutor) =>
+        tutor.languages.some((language) => language.toLowerCase() === selected)
+      );
+    }
+
+    if (effatSarBounds.max > 0) {
+      result = result.filter((tutor) => {
+        const rate = tutor.effatRateSar ?? 0;
+        return rate >= effatMinSar && rate <= effatMaxSar;
+      });
+    }
+
+    if (onlyEffatVerified) {
+      result = result.filter((tutor) => tutor.is_verified);
     }
 
     if (onlyGroupFriendly) {
       result = result.filter((t) => t.groups);
     }
 
+    if (effatSortBy === "highest_rated") {
+      result.sort((a, b) => b.rating_avg - a.rating_avg);
+    } else if (effatSortBy === "lowest_price") {
+      result.sort((a, b) => (a.effatRateSar ?? 0) - (b.effatRateSar ?? 0));
+    } else if (effatSortBy === "highest_price") {
+      result.sort((a, b) => (b.effatRateSar ?? 0) - (a.effatRateSar ?? 0));
+    } else if (effatSortBy === "experience") {
+      result.sort((a, b) => b.years_experience - a.years_experience);
+    } else if (effatSortBy === "alphabetical") {
+      result.sort((a, b) => a.name.localeCompare(b.name));
+    } else {
+      result.sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
+    }
+
     return result;
-  }, [effatTutors, selectedEffatCourse, selectedEffatCollege, onlyGroupFriendly]);
+  }, [
+    effatTutors,
+    effatSearch,
+    selectedEffatCourses,
+    selectedEffatColleges,
+    effatLanguage,
+    effatMinSar,
+    effatMaxSar,
+    effatSarBounds.max,
+    onlyEffatVerified,
+    onlyGroupFriendly,
+    effatSortBy,
+  ]);
+
+  const handleResetEffatFilters = () => {
+    setEffatSearch("");
+    setSelectedEffatCourses([]);
+    setSelectedEffatColleges([]);
+    setEffatLanguage("All");
+    setEffatMinSar(effatSarBounds.min || 0);
+    setEffatMaxSar(effatSarBounds.max || 0);
+    setOnlyEffatVerified(false);
+    setOnlyGroupFriendly(false);
+    setEffatSortBy("featured");
+  };
 
   // ── Scroll to results when IGCSE filters change ─────────────────────────────
   useEffect(() => {
@@ -531,7 +646,17 @@ function FindATutorPage() {
       effatGridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 50);
     return () => clearTimeout(timer);
-  }, [selectedEffatCourse, selectedEffatCollege, onlyGroupFriendly]);
+  }, [
+    selectedEffatCourses,
+    selectedEffatColleges,
+    onlyGroupFriendly,
+    effatSearch,
+    effatLanguage,
+    effatMinSar,
+    effatMaxSar,
+    onlyEffatVerified,
+    effatSortBy,
+  ]);
 
   const handleResetFilters = () => {
     setSearchQuery("");
@@ -624,98 +749,29 @@ function FindATutorPage() {
       <>
         {/* Header */}
         <section className="section-blend bg-gradient-to-r from-[#164E5E] to-[#3D7F8F] py-12 border-b border-[#164E5E]/30 [--section-blend-color:#164E5E]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3 text-white">
-            <button
-              type="button"
-              onClick={() => setView("chooser")}
-              className="text-sm text-white/70 hover:text-white flex items-center gap-1 transition-colors mb-2"
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3 text-white md:flex md:items-center md:justify-between">
+            <div>
+              <button
+                type="button"
+                onClick={() => setView("chooser")}
+                className="text-sm text-white/70 hover:text-white flex items-center gap-1 transition-colors mb-2"
+              >
+                ← Back to track selection
+              </button>
+              <h1 className="text-3xl font-extrabold tracking-tight">Effat University Tutors</h1>
+              <p className="text-white/80 text-sm max-w-xl">
+                Book a session with verified Effat University tutors — priced in SAR.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={handleResetEffatFilters}
+              className="text-xs h-9 rounded-xl border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white"
             >
-              ← Back to track selection
-            </button>
-            <h1 className="text-3xl font-extrabold tracking-tight">Effat University Tutors</h1>
-            <p className="text-white/80 text-sm max-w-xl">
-              Book a session with verified Effat University tutors — priced in SAR.
-            </p>
+              Reset Filters
+            </Button>
           </div>
         </section>
-
-        {/* Filters row */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex flex-wrap gap-2 items-center">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-1">
-              Filters:
-            </span>
-
-            {/* Course chips */}
-            {effatCourses.map((c) => (
-              <button
-                key={c.courseCode}
-                type="button"
-                onClick={() =>
-                  setSelectedEffatCourse((prev) =>
-                    prev === c.courseCode ? "" : c.courseCode
-                  )
-                }
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
-                  selectedEffatCourse === c.courseCode
-                    ? "border-[#164E5E] bg-[#164E5E] text-white"
-                    : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
-                )}
-              >
-                {c.courseCode}
-              </button>
-            ))}
-
-            {/* College chips */}
-            {effatColleges.map((col) => (
-              <button
-                key={col}
-                type="button"
-                onClick={() =>
-                  setSelectedEffatCollege((prev) => (prev === col ? "" : col))
-                }
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
-                  selectedEffatCollege === col
-                    ? "border-[#3D7F8F] bg-[#3D7F8F] text-white"
-                    : "border-border bg-background text-muted-foreground hover:border-[#3D7F8F] hover:text-foreground"
-                )}
-              >
-                {col}
-              </button>
-            ))}
-
-            {/* Small-group chip */}
-            <button
-              type="button"
-              onClick={() => setOnlyGroupFriendly((v) => !v)}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-medium transition-all flex items-center gap-1",
-                onlyGroupFriendly
-                  ? "border-[#164E5E] bg-[#164E5E] text-white"
-                  : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
-              )}
-            >
-              <Users className="h-3 w-3" /> Small Group Available
-            </button>
-
-            {/* Reset */}
-            {(selectedEffatCourse || selectedEffatCollege || onlyGroupFriendly) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedEffatCourse("");
-                  setSelectedEffatCollege("");
-                  setOnlyGroupFriendly(false);
-                }}
-                className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50 transition-all flex items-center gap-1"
-              >
-                <X className="h-3 w-3" /> Clear filters
-              </button>
-            )}
-          </div>
-        </div>
 
         {/* Loading */}
         {effatLoading && (
@@ -755,8 +811,169 @@ function FindATutorPage() {
 
         {/* Effat tutor grid */}
         {!effatLoading && effatTutors.length > 0 && (
-          <div ref={effatGridRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-            {filteredEffatTutors.length === 0 ? (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1">
+            <aside className="lg:col-span-3 space-y-6">
+              <div className="bg-slate-50/50 dark:bg-slate-900/10 p-5 rounded-2xl border border-border/80 space-y-6">
+                <h3 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <SlidersHorizontal className="h-4 w-4 text-primary" />Filters
+                </h3>
+
+                <div className="space-y-3">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Colleges
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {effatColleges.map((college) => {
+                      const selected = selectedEffatColleges.includes(college);
+                      return (
+                        <button
+                          key={college}
+                          type="button"
+                          onClick={() =>
+                            setSelectedEffatColleges((current) =>
+                              selected
+                                ? current.filter((item) => item !== college)
+                                : [...current, college]
+                            )
+                          }
+                          className={cn(
+                            "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                            selected
+                              ? "border-[#164E5E] bg-[#164E5E] text-white dark:border-[#6FD4D8] dark:bg-[#6FD4D8] dark:text-[#0D2330]"
+                              : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
+                          )}
+                        >
+                          {college}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Courses
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {visibleEffatCourses.map((course) => {
+                      const selected = selectedEffatCourses.includes(course.courseCode);
+                      return (
+                        <button
+                          key={`${course.college}-${course.courseCode}`}
+                          type="button"
+                          onClick={() =>
+                            setSelectedEffatCourses((current) =>
+                              selected
+                                ? current.filter((item) => item !== course.courseCode)
+                                : [...current, course.courseCode]
+                            )
+                          }
+                          className={cn(
+                            "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                            selected
+                              ? "border-[#164E5E] bg-[#164E5E] text-white dark:border-[#6FD4D8] dark:bg-[#6FD4D8] dark:text-[#0D2330]"
+                              : "border-border bg-background text-muted-foreground hover:border-[#164E5E] hover:text-foreground"
+                          )}
+                        >
+                          {course.courseCode}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Tutor Language
+                  </label>
+                  <Popover open={effatLanguageOpen} onOpenChange={setEffatLanguageOpen}>
+                    <PopoverTrigger asChild>
+                      <Button type="button" variant="outline" role="combobox" aria-expanded={effatLanguageOpen} className="w-full justify-between rounded-xl font-normal">
+                        {effatLanguage === "All" ? "All Languages" : effatLanguage}
+                        <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder="Search languages..." />
+                        <CommandList>
+                          <CommandEmpty>No language found.</CommandEmpty>
+                          <CommandGroup>
+                            <CommandItem value="All Languages" onSelect={() => { setEffatLanguage("All"); setEffatLanguageOpen(false); }}>
+                              <Check className={cn("mr-2 h-4 w-4", effatLanguage === "All" ? "opacity-100" : "opacity-0")} />
+                              All Languages
+                            </CommandItem>
+                            {effatLanguages.map((language) => (
+                              <CommandItem key={language} value={language} onSelect={() => { setEffatLanguage(language); setEffatLanguageOpen(false); }}>
+                                <Check className={cn("mr-2 h-4 w-4", effatLanguage === language ? "opacity-100" : "opacity-0")} />
+                                {language}
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span className="text-muted-foreground uppercase tracking-wider">Hourly Rate</span>
+                    <span className="text-primary">{effatMinSar} - {effatMaxSar} SAR/hr</span>
+                  </div>
+                  <div className="relative h-6">
+                    <div className="absolute top-1/2 left-0 right-0 h-2 -translate-y-1/2 rounded-full bg-muted" />
+                    <div className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-[#164E5E]" style={{
+                      left: `${effatSarBounds.max > effatSarBounds.min ? ((effatMinSar - effatSarBounds.min) / (effatSarBounds.max - effatSarBounds.min)) * 100 : 0}%`,
+                      right: `${effatSarBounds.max > effatSarBounds.min ? 100 - ((effatMaxSar - effatSarBounds.min) / (effatSarBounds.max - effatSarBounds.min)) * 100 : 0}%`,
+                    }} />
+                    <input type="range" min={effatSarBounds.min || 0} max={effatSarBounds.max || 100} step="1" value={effatMinSar} disabled={effatSarBounds.max <= 0} onChange={(event) => setEffatMinSar(Math.min(Number(event.target.value), effatMaxSar))} className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#164E5E] [&::-webkit-slider-thumb]:cursor-pointer" />
+                    <input type="range" min={effatSarBounds.min || 0} max={effatSarBounds.max || 100} step="1" value={effatMaxSar} disabled={effatSarBounds.max <= 0} onChange={(event) => setEffatMaxSar(Math.max(Number(event.target.value), effatMinSar))} className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#164E5E] [&::-webkit-slider-thumb]:cursor-pointer" />
+                  </div>
+                  <div className="flex justify-between text-xs text-muted-foreground"><span>{effatSarBounds.min} SAR</span><span>{effatSarBounds.max} SAR</span></div>
+                </div>
+
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center gap-3">
+                    <input id="onlyEffatVerifiedCheck" type="checkbox" checked={onlyEffatVerified} onChange={(event) => setOnlyEffatVerified(event.target.checked)} className="h-4.5 w-4.5 text-[#164E5E] rounded-md border-border cursor-pointer focus:ring-blue-500/20" />
+                    <label htmlFor="onlyEffatVerifiedCheck" className="text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">Verified Tutors Only</label>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <input id="onlyGroupFriendlyCheck" type="checkbox" checked={onlyGroupFriendly} onChange={(event) => setOnlyGroupFriendly(event.target.checked)} className="h-4.5 w-4.5 text-[#164E5E] rounded-md border-border cursor-pointer focus:ring-blue-500/20" />
+                    <label htmlFor="onlyGroupFriendlyCheck" className="text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer flex items-center gap-1.5"><Users className="h-4 w-4" />Small Group Available</label>
+                  </div>
+                </div>
+              </div>
+            </aside>
+
+            <main className="lg:col-span-9 space-y-6">
+              <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+                <div className="relative w-full sm:max-w-md">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
+                  <Input value={effatSearch} onChange={(event) => setEffatSearch(event.target.value)} placeholder="Search tutors or course codes..." className="pl-10 pr-4 h-10 rounded-xl bg-white dark:bg-[#0D2330] border-slate-200 dark:border-[#264653] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:ring-[#6FD4D8]" />
+                </div>
+                <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                  <span className="text-xs text-muted-foreground uppercase font-semibold whitespace-nowrap">Sort by</span>
+                  <select value={effatSortBy} onChange={(event) => setEffatSortBy(event.target.value)} className="bg-background border border-border rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 w-full sm:w-auto">
+                    <option value="featured">Featured First</option><option value="highest_rated">Highest Rated</option><option value="lowest_price">Lowest Price</option><option value="highest_price">Highest Price</option><option value="experience">Years Experience</option><option value="alphabetical">Alphabetical (A-Z)</option>
+                  </select>
+                </div>
+              </div>
+
+              {(selectedEffatCourses.length > 0 || selectedEffatColleges.length > 0 || effatLanguage !== "All" || onlyEffatVerified || onlyGroupFriendly || effatSearch !== "") && (
+                <div className="flex flex-wrap items-center gap-1.5 bg-blue-50/30 dark:bg-blue-950/10 p-3 rounded-xl border border-blue-100/30">
+                  <span className="text-xs text-muted-foreground font-medium mr-1.5">Active filters:</span>
+                  {effatSearch !== "" && <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">Search: &quot;{effatSearch}&quot;<X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setEffatSearch("")} /></Badge>}
+                  {selectedEffatCourses.map((course) => <Badge key={course} variant="secondary" className="gap-1 rounded-md px-2 py-0.5">Course: {course}<X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setSelectedEffatCourses((current) => current.filter((item) => item !== course))} /></Badge>)}
+                  {selectedEffatColleges.map((college) => <Badge key={college} variant="secondary" className="gap-1 rounded-md px-2 py-0.5">College: {college}<X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setSelectedEffatColleges((current) => current.filter((item) => item !== college))} /></Badge>)}
+                  {effatLanguage !== "All" && <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">Language: {effatLanguage}<X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setEffatLanguage("All")} /></Badge>}
+                  {onlyEffatVerified && <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">Verified Only<X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setOnlyEffatVerified(false)} /></Badge>}
+                  {onlyGroupFriendly && <Badge variant="secondary" className="gap-1 rounded-md px-2 py-0.5">Small Group Available<X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setOnlyGroupFriendly(false)} /></Badge>}
+                </div>
+              )}
+
+              <div ref={effatGridRef}>
+                {filteredEffatTutors.length === 0 ? (
               <div className="min-h-[40vh] flex items-center justify-center text-center">
                 <div>
                   <h2 className="text-xl font-bold">No tutors match these filters</h2>
@@ -878,6 +1095,8 @@ function FindATutorPage() {
                 <Link to="/apply" search={{ track: "effat" }}>Apply as an Effat Tutor</Link>
               </Button>
             </div>
+          </div>
+            </main>
           </div>
         )}
 

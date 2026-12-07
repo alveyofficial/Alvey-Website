@@ -271,12 +271,22 @@ function buildSystemInstruction({ cms, tutors, subjects, aiConfig, currentUrl, p
   const isDiscord = channel === 'discord';
   const isWhatsApp = channel === 'whatsapp';
 
-  // Channel-specific context line
+  // Channel-specific formatting and context
   const channelContext = isDiscord
-    ? 'You are running inside a Discord server. Users are typing in a Discord chat. Keep responses short — Discord is not a web page. Use Discord markdown (bold with **, bullet points with -, no HTML). Do not say "visit our website" without giving the actual link (alvey.study).'
+    ? `You are running inside a Discord server.
+- Keep responses concise — Discord is a chat, not a webpage.
+- Use Discord markdown: **bold**, bullet points with -, and hyperlinks formatted as [text](url).
+- Always use clickable hyperlinks when referencing Alvey pages, e.g. [Find a Tutor](https://alvey.study/find-a-tutor) not just the raw URL.
+- Do not use HTML. Do not use headers.`
     : isWhatsApp
-    ? 'You are running inside WhatsApp. Keep responses short and conversational. No markdown — just plain text.'
-    : `You are running on the Alvey website. The user is currently on: "${currentUrl || '/'}". Adapt your advice to what they are likely doing on this page.`;
+    ? `You are running inside WhatsApp.
+- Keep responses short and conversational.
+- No markdown. Plain text only.
+- Write full URLs directly since WhatsApp auto-links them, e.g. https://alvey.study/find-a-tutor`
+    : `You are running on the Alvey website (alvey.study).
+- The user is currently on: "${currentUrl || '/'}". Use this to understand what they are likely doing and tailor your response.
+- Use markdown hyperlinks: [Find a Tutor](https://alvey.study/find-a-tutor).
+- Keep responses structured but not overly long.`;
 
   // Build tutor section
   const tutorSection = tutors.length > 0
