@@ -4751,32 +4751,10 @@ export const DataStore = {
     const newStatus: BookingStatus = response === 'accept' ? 'awaiting_payment' : 'declined';
     await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, { status: newStatus });
 
-    if (response === 'accept') {
-      // Auto-set payment terms (1 session) so student can pay immediately
-      try {
-        const tutorProfile = await DataStore.getTutorProfileById(bookingDoc.tutorId);
-        if (tutorProfile) {
-          const isEffat = !!bookingDoc.sessionFormat;
-          const isGroup = bookingDoc.sessionFormat === 'group';
-          const classRateSAR = isEffat
-            ? (isGroup
-                ? (tutorProfile.groupEffatRateSar ?? tutorProfile.effatRateSar ?? 0)
-                : (tutorProfile.effatRateSar ?? 0))
-            : (tutorProfile.oneOnOneRateUsd ?? tutorProfile.hourly_rate ?? 0);
-          const tenant = isEffat ? 'effat' : 'main';
-          await upsertDocument(COLLECTIONS.BOOKINGS, bookingId, {
-            classQty: 1,
-            classRateSAR,
-            platformFeesSAR: 5,
-            discountSAR: 0,
-            totalAmountSAR: classRateSAR + 5,
-            tenant,
-          });
-        }
-      } catch (err) {
-        console.error('[respondToBooking] Failed to auto-set payment terms:', err);
-      }
-    }
+    // Payment terms (classRateSAR, totalAmountSAR, etc.) are written server-side
+    // by the setBookingPaymentTerms Cloud Function, which triggers on this
+    // status update. Writing them here from the client would be blocked by
+    // Firestore rules (tutors may only update the status field).
 
     const { studentId, tutorName } = bookingDoc;
     try {
