@@ -33,6 +33,7 @@ function StudentBookings() {
   const loadBookings = async (uid: string) => {
     const result = await DataStore.getBookingsForStudent(uid);
     setBookings(result);
+    return result;
   };
 
   useEffect(() => {
@@ -41,8 +42,15 @@ function StudentBookings() {
       const uid = userData.user?.id;
       if (!uid) { setLoading(false); return; }
       setUserId(uid);
-      await loadBookings(uid);
+      const result = await loadBookings(uid);
       setLoading(false);
+      // If any booking is awaiting_payment but has no total yet, auto-retry once after 4s
+      const needsRetry = result.some(
+        (b) => b.status === "awaiting_payment" && b.totalAmountSAR === null,
+      );
+      if (needsRetry) {
+        setTimeout(() => loadBookings(uid), 4000);
+      }
     })();
   }, []);
 
@@ -132,6 +140,17 @@ function StudentBookings() {
                   >
                     <CreditCard className="h-4 w-4" /> View Payment Instructions
                   </Button>
+                  {b.totalAmountSAR === null && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Payment amount is being calculated.{" "}
+                      <button
+                        className="underline font-medium"
+                        onClick={() => userId && loadBookings(userId)}
+                      >
+                        Refresh
+                      </button>
+                    </p>
+                  )}
                 </CardContent>
               )}
 

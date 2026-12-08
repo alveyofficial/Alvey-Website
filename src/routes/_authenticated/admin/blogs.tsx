@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useSearch } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -95,6 +95,7 @@ function toDatetimeLocal(iso?: string): string {
 }
 
 function AdminBlogs() {
+  const searchParams = useSearch({ strict: false }) as Record<string, string>;
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [showEditor, setShowEditor] = useState(false);
@@ -133,6 +134,10 @@ function AdminBlogs() {
   useEffect(() => {
     loadPosts();
     loadSlots();
+    // Auto-open new post editor when navigated from blogs page
+    if (searchParams.new === "1") {
+      openEditor();
+    }
   }, []);
 
   const loadPosts = async () => {

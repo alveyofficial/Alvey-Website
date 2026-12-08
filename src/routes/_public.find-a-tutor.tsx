@@ -674,7 +674,7 @@ function FindATutorPage() {
   if (view === "chooser") {
     return (
       <>
-        <section className="section-blend bg-slate-50 dark:bg-slate-900/10 py-12 border-b border-border/40 [--section-blend-color:#f8fafc] dark:[--section-blend-color:#0f172a1a]">
+        <section className="section-blend bg-slate-50 dark:bg-slate-900/10 py-8 border-b border-border/40 [--section-blend-color:#f8fafc] dark:[--section-blend-color:#0f172a1a]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-2">
             <h1 className="text-3xl font-extrabold tracking-tight">Find the Right Tutor</h1>
             <p className="text-muted-foreground text-sm max-w-xl mx-auto">
@@ -683,7 +683,7 @@ function FindATutorPage() {
           </div>
         </section>
 
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex-1">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
           <div className="grid sm:grid-cols-2 gap-6">
             {/* IGCSE / A-Level card */}
             <button
@@ -733,9 +733,9 @@ function FindATutorPage() {
           {/* Full-width striped ALVEY wordmark — decorative, sits below content */}
           <div
             aria-hidden="true"
-            className="pointer-events-none mt-16 w-full select-none flex items-center overflow-hidden px-2 sm:px-4 pb-4"
+            className="pointer-events-none mt-8 w-full select-none flex items-center overflow-hidden px-2 sm:px-4 pb-4"
           >
-            <span className="block w-full text-center whitespace-nowrap text-[clamp(3rem,12vw,10rem)] font-black italic leading-[0.85] tracking-[0.04em] text-transparent bg-clip-text bg-[repeating-linear-gradient(to_bottom,#164E5E_0px,#164E5E_1px,transparent_1px,transparent_9px)] dark:bg-[repeating-linear-gradient(to_bottom,#7FB4BE_0px,#7FB4BE_1px,transparent_1px,transparent_9px)] opacity-60">
+            <span className="block w-full text-center whitespace-nowrap text-[clamp(4rem,16vw,13rem)] font-black italic leading-[0.85] tracking-[0.04em] text-transparent bg-clip-text bg-[repeating-linear-gradient(to_bottom,#164E5E_0px,#164E5E_1px,transparent_1px,transparent_9px)] dark:bg-[repeating-linear-gradient(to_bottom,#7FB4BE_0px,#7FB4BE_1px,transparent_1px,transparent_9px)] opacity-60">
               ALVEY
             </span>
           </div>
