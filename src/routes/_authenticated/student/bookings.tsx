@@ -132,7 +132,15 @@ function StudentBookings() {
               )}
 
               {b.status === "awaiting_payment" && (
-                <CardContent className="pt-0">
+                <CardContent className="pt-0 space-y-3">
+                  {b.totalAmountSAR !== null && (
+                    <div className="rounded-lg border p-4 space-y-1">
+                      <p className="text-sm text-muted-foreground">Total amount due</p>
+                      <p className="text-2xl font-bold">
+                        SAR {b.totalAmountSAR.toFixed(2)}
+                      </p>
+                    </div>
+                  )}
                   <Button
                     size="sm"
                     className="gap-2"
