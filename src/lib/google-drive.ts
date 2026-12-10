@@ -21,8 +21,13 @@ export function getDriveClient(): drive_v3.Drive {
 
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? "";
   const rawKey = process.env.GOOGLE_PRIVATE_KEY ?? "";
-  // Normalize escaped newlines — handles secrets pasted with literal \n characters
-  const key = rawKey.replace(/\\n/g, "\n");
+  // Normalize the key regardless of how it was stored:
+  // - If stored with literal \n (escaped), replace them with real newlines
+  // - If stored with real newlines already, leave it alone
+  // - Strip any surrounding quotes that some secret managers add
+  const key = rawKey
+    .replace(/^["']|["']$/g, "")   // strip surrounding quotes
+    .replace(/\\n/g, "\n");        // convert literal \n to real newlines
 
   if (!email || !key || !DRIVE_ROOT_FOLDER_ID) {
     console.warn(
