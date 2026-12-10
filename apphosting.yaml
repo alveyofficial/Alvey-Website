@@ -11,3 +11,14 @@ runConfig:
   concurrency: 80
   minInstances: 0
   maxInstances: 2
+
+env:
+  # Plaintext env vars — not sensitive, set these in the Firebase Console under
+  # App Hosting → Backend → Environment variables
+  - variable: GOOGLE_SERVICE_ACCOUNT_EMAIL
+    value: "google-drive-api@alvey-website.iam.gserviceaccount.com"
+  - variable: DRIVE_COMPLETED_FOLDER_ID
+    value: "1ntIVbTAmaieGeVEte0lnH-Akvr_wBRsG"
+  # Private key is a secret — the only Drive credential that actually needs protecting
+  - variable: GOOGLE_PRIVATE_KEY
+    secret: GOOGLE_PRIVATE_KEY

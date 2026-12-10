@@ -26,7 +26,7 @@ export default defineConfig({
         "/manifest.webmanifest": { headers: { "cache-control": "no-store" } },
       },
       rolldownConfig: {
-        external: [/^firebase-admin(\/|$)/],
+        external: [/^firebase-admin(\/|$)/, /^googleapis(\/|$)/],
       },
     }),
   ],

@@ -17,14 +17,13 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as PublicIndexRouteImport } from './routes/_public.index'
 import { Route as ApiSitemapRouteImport } from './routes/api/sitemap'
 import { Route as ApiSendEmailRouteImport } from './routes/api/send-email'
+import { Route as ApiResourcesRouteImport } from './routes/api/resources'
 import { Route as ApiChatbotRouteImport } from './routes/api/chatbot'
 import { Route as PublicWorkWithUsRouteImport } from './routes/_public.work-with-us'
 import { Route as PublicTermsOfServiceRouteImport } from './routes/_public.terms-of-service'
 import { Route as PublicPrivacyPolicyRouteImport } from './routes/_public.privacy-policy'
 import { Route as PublicFindATutorRouteImport } from './routes/_public.find-a-tutor'
 import { Route as PublicEffatRouteImport } from './routes/_public.effat'
-import { Route as PublicEffatResourcesIndexRouteImport } from './routes/_public.effat-resources.index'
-import { Route as PublicEffatResourcesCollegeRouteImport } from './routes/_public.effat-resources.$college'
 import { Route as PublicCreditsRouteImport } from './routes/_public.credits'
 import { Route as PublicContactRouteImport } from './routes/_public.contact'
 import { Route as PublicBlogsRouteImport } from './routes/_public.blogs'
@@ -33,10 +32,12 @@ import { Route as AuthenticatedReviewsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated.profile'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated.notifications'
 import { Route as AuthenticatedCmsRouteImport } from './routes/_authenticated.cms'
+import { Route as PublicEffatResourcesIndexRouteImport } from './routes/_public.effat-resources.index'
 import { Route as PublicBlogsIndexRouteImport } from './routes/_public.blogs.index'
 import { Route as AuthenticatedTutorIndexRouteImport } from './routes/_authenticated/tutor/index'
 import { Route as AuthenticatedRecruitmentIndexRouteImport } from './routes/_authenticated/recruitment/index'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
+import { Route as ApiResourcesRefreshRouteImport } from './routes/api/resources/refresh'
 import { Route as ApiPublicTutorApplicationRouteImport } from './routes/api/public/tutor-application'
 import { Route as ApiPublicStatsRouteImport } from './routes/api/public/stats'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
@@ -45,6 +46,7 @@ import { Route as ApiAdminSendBroadcastRouteImport } from './routes/api/admin/se
 import { Route as ApiAdminResolveStudentRouteImport } from './routes/api/admin/resolve-student'
 import { Route as PublicTutorsTutorSlugRouteImport } from './routes/_public.tutors.$tutorSlug'
 import { Route as PublicEffatTutorsRouteImport } from './routes/_public.effat.tutors'
+import { Route as PublicEffatResourcesCollegeRouteImport } from './routes/_public.effat-resources.$college'
 import { Route as PublicBlogsSlugRouteImport } from './routes/_public.blogs.$slug'
 import { Route as AuthenticatedTutorStudentsRouteImport } from './routes/_authenticated/tutor/students'
 import { Route as AuthenticatedTutorSettingsRouteImport } from './routes/_authenticated/tutor/settings'
@@ -88,6 +90,7 @@ import { Route as AuthenticatedAdminCourseRequestsRouteImport } from './routes/_
 import { Route as AuthenticatedAdminChatsRouteImport } from './routes/_authenticated/admin/chats'
 import { Route as AuthenticatedAdminBlogsRouteImport } from './routes/_authenticated/admin/blogs'
 import { Route as AuthenticatedAdminAiAssistantRouteImport } from './routes/_authenticated/admin/ai-assistant'
+import { Route as ApiResourcesStreamFileIdRouteImport } from './routes/api/resources/stream.$fileId'
 import { Route as ApiPublicNewsletterUnsubscribeRouteImport } from './routes/api/public/newsletter/unsubscribe'
 import { Route as ApiPublicNewsletterSubscribeRouteImport } from './routes/api/public/newsletter/subscribe'
 import { Route as PublicEffatTutorsTutorSlugRouteImport } from './routes/_public.effat.tutors.$tutorSlug'
@@ -132,6 +135,11 @@ const ApiSendEmailRoute = ApiSendEmailRouteImport.update({
   path: '/api/send-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiResourcesRoute = ApiResourcesRouteImport.update({
+  id: '/api/resources',
+  path: '/api/resources',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiChatbotRoute = ApiChatbotRouteImport.update({
   id: '/api/chatbot',
   path: '/api/chatbot',
@@ -155,16 +163,6 @@ const PublicPrivacyPolicyRoute = PublicPrivacyPolicyRouteImport.update({
 const PublicFindATutorRoute = PublicFindATutorRouteImport.update({
   id: '/find-a-tutor',
   path: '/find-a-tutor',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicEffatResourcesIndexRoute = PublicEffatResourcesIndexRouteImport.update({
-  id: '/effat-resources/',
-  path: '/effat-resources/',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicEffatResourcesCollegeRoute = PublicEffatResourcesCollegeRouteImport.update({
-  id: '/effat-resources/$college',
-  path: '/effat-resources/$college',
   getParentRoute: () => PublicRoute,
 } as any)
 const PublicEffatRoute = PublicEffatRouteImport.update({
@@ -213,6 +211,12 @@ const AuthenticatedCmsRoute = AuthenticatedCmsRouteImport.update({
   path: '/cms',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const PublicEffatResourcesIndexRoute =
+  PublicEffatResourcesIndexRouteImport.update({
+    id: '/effat-resources/',
+    path: '/effat-resources/',
+    getParentRoute: () => PublicRoute,
+  } as any)
 const PublicBlogsIndexRoute = PublicBlogsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -233,6 +237,11 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
   getParentRoute: () => AuthenticatedRoute,
+} as any)
+const ApiResourcesRefreshRoute = ApiResourcesRefreshRouteImport.update({
+  id: '/refresh',
+  path: '/refresh',
+  getParentRoute: () => ApiResourcesRoute,
 } as any)
 const ApiPublicTutorApplicationRoute =
   ApiPublicTutorApplicationRouteImport.update({
@@ -275,6 +284,12 @@ const PublicEffatTutorsRoute = PublicEffatTutorsRouteImport.update({
   path: '/tutors',
   getParentRoute: () => PublicEffatRoute,
 } as any)
+const PublicEffatResourcesCollegeRoute =
+  PublicEffatResourcesCollegeRouteImport.update({
+    id: '/effat-resources/$college',
+    path: '/effat-resources/$college',
+    getParentRoute: () => PublicRoute,
+  } as any)
 const PublicBlogsSlugRoute = PublicBlogsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -529,6 +544,12 @@ const AuthenticatedAdminAiAssistantRoute =
     path: '/admin/ai-assistant',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiResourcesStreamFileIdRoute =
+  ApiResourcesStreamFileIdRouteImport.update({
+    id: '/stream/$fileId',
+    path: '/stream/$fileId',
+    getParentRoute: () => ApiResourcesRoute,
+  } as any)
 const ApiPublicNewsletterUnsubscribeRoute =
   ApiPublicNewsletterUnsubscribeRouteImport.update({
     id: '/api/public/newsletter/unsubscribe',
@@ -579,6 +600,7 @@ export interface FileRoutesByFullPath {
   '/terms-of-service': typeof PublicTermsOfServiceRoute
   '/work-with-us': typeof PublicWorkWithUsRoute
   '/api/chatbot': typeof ApiChatbotRoute
+  '/api/resources': typeof ApiResourcesRouteWithChildren
   '/api/send-email': typeof ApiSendEmailRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/admin/ai-assistant': typeof AuthenticatedAdminAiAssistantRoute
@@ -624,6 +646,7 @@ export interface FileRoutesByFullPath {
   '/tutor/settings': typeof AuthenticatedTutorSettingsRoute
   '/tutor/students': typeof AuthenticatedTutorStudentsRoute
   '/blogs/$slug': typeof PublicBlogsSlugRoute
+  '/effat-resources/$college': typeof PublicEffatResourcesCollegeRoute
   '/effat/tutors': typeof PublicEffatTutorsRouteWithChildren
   '/tutors/$tutorSlug': typeof PublicTutorsTutorSlugRoute
   '/api/admin/resolve-student': typeof ApiAdminResolveStudentRoute
@@ -632,15 +655,18 @@ export interface FileRoutesByFullPath {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/stats': typeof ApiPublicStatsRoute
   '/api/public/tutor-application': typeof ApiPublicTutorApplicationRoute
+  '/api/resources/refresh': typeof ApiResourcesRefreshRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/recruitment/': typeof AuthenticatedRecruitmentIndexRoute
   '/tutor/': typeof AuthenticatedTutorIndexRoute
   '/blogs/': typeof PublicBlogsIndexRoute
+  '/effat-resources/': typeof PublicEffatResourcesIndexRoute
   '/student/classroom/$lessonId': typeof AuthenticatedStudentClassroomLessonIdRoute
   '/tutor/classroom/$lessonId': typeof AuthenticatedTutorClassroomLessonIdRoute
   '/effat/tutors/$tutorSlug': typeof PublicEffatTutorsTutorSlugRoute
   '/api/public/newsletter/subscribe': typeof ApiPublicNewsletterSubscribeRoute
   '/api/public/newsletter/unsubscribe': typeof ApiPublicNewsletterUnsubscribeRoute
+  '/api/resources/stream/$fileId': typeof ApiResourcesStreamFileIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PublicIndexRoute
@@ -660,6 +686,7 @@ export interface FileRoutesByTo {
   '/terms-of-service': typeof PublicTermsOfServiceRoute
   '/work-with-us': typeof PublicWorkWithUsRoute
   '/api/chatbot': typeof ApiChatbotRoute
+  '/api/resources': typeof ApiResourcesRouteWithChildren
   '/api/send-email': typeof ApiSendEmailRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/admin/ai-assistant': typeof AuthenticatedAdminAiAssistantRoute
@@ -705,6 +732,7 @@ export interface FileRoutesByTo {
   '/tutor/settings': typeof AuthenticatedTutorSettingsRoute
   '/tutor/students': typeof AuthenticatedTutorStudentsRoute
   '/blogs/$slug': typeof PublicBlogsSlugRoute
+  '/effat-resources/$college': typeof PublicEffatResourcesCollegeRoute
   '/effat/tutors': typeof PublicEffatTutorsRouteWithChildren
   '/tutors/$tutorSlug': typeof PublicTutorsTutorSlugRoute
   '/api/admin/resolve-student': typeof ApiAdminResolveStudentRoute
@@ -713,15 +741,18 @@ export interface FileRoutesByTo {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/stats': typeof ApiPublicStatsRoute
   '/api/public/tutor-application': typeof ApiPublicTutorApplicationRoute
+  '/api/resources/refresh': typeof ApiResourcesRefreshRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/recruitment': typeof AuthenticatedRecruitmentIndexRoute
   '/tutor': typeof AuthenticatedTutorIndexRoute
   '/blogs': typeof PublicBlogsIndexRoute
+  '/effat-resources': typeof PublicEffatResourcesIndexRoute
   '/student/classroom/$lessonId': typeof AuthenticatedStudentClassroomLessonIdRoute
   '/tutor/classroom/$lessonId': typeof AuthenticatedTutorClassroomLessonIdRoute
   '/effat/tutors/$tutorSlug': typeof PublicEffatTutorsTutorSlugRoute
   '/api/public/newsletter/subscribe': typeof ApiPublicNewsletterSubscribeRoute
   '/api/public/newsletter/unsubscribe': typeof ApiPublicNewsletterUnsubscribeRoute
+  '/api/resources/stream/$fileId': typeof ApiResourcesStreamFileIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -744,6 +775,7 @@ export interface FileRoutesById {
   '/_public/terms-of-service': typeof PublicTermsOfServiceRoute
   '/_public/work-with-us': typeof PublicWorkWithUsRoute
   '/api/chatbot': typeof ApiChatbotRoute
+  '/api/resources': typeof ApiResourcesRouteWithChildren
   '/api/send-email': typeof ApiSendEmailRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/_public/': typeof PublicIndexRoute
@@ -790,6 +822,7 @@ export interface FileRoutesById {
   '/_authenticated/tutor/settings': typeof AuthenticatedTutorSettingsRoute
   '/_authenticated/tutor/students': typeof AuthenticatedTutorStudentsRoute
   '/_public/blogs/$slug': typeof PublicBlogsSlugRoute
+  '/_public/effat-resources/$college': typeof PublicEffatResourcesCollegeRoute
   '/_public/effat/tutors': typeof PublicEffatTutorsRouteWithChildren
   '/_public/tutors/$tutorSlug': typeof PublicTutorsTutorSlugRoute
   '/api/admin/resolve-student': typeof ApiAdminResolveStudentRoute
@@ -798,15 +831,18 @@ export interface FileRoutesById {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/stats': typeof ApiPublicStatsRoute
   '/api/public/tutor-application': typeof ApiPublicTutorApplicationRoute
+  '/api/resources/refresh': typeof ApiResourcesRefreshRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/recruitment/': typeof AuthenticatedRecruitmentIndexRoute
   '/_authenticated/tutor/': typeof AuthenticatedTutorIndexRoute
   '/_public/blogs/': typeof PublicBlogsIndexRoute
+  '/_public/effat-resources/': typeof PublicEffatResourcesIndexRoute
   '/_authenticated/student/classroom/$lessonId': typeof AuthenticatedStudentClassroomLessonIdRoute
   '/_authenticated/tutor/classroom/$lessonId': typeof AuthenticatedTutorClassroomLessonIdRoute
   '/_public/effat/tutors/$tutorSlug': typeof PublicEffatTutorsTutorSlugRoute
   '/api/public/newsletter/subscribe': typeof ApiPublicNewsletterSubscribeRoute
   '/api/public/newsletter/unsubscribe': typeof ApiPublicNewsletterUnsubscribeRoute
+  '/api/resources/stream/$fileId': typeof ApiResourcesStreamFileIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -829,6 +865,7 @@ export interface FileRouteTypes {
     | '/terms-of-service'
     | '/work-with-us'
     | '/api/chatbot'
+    | '/api/resources'
     | '/api/send-email'
     | '/api/sitemap'
     | '/admin/ai-assistant'
@@ -874,6 +911,7 @@ export interface FileRouteTypes {
     | '/tutor/settings'
     | '/tutor/students'
     | '/blogs/$slug'
+    | '/effat-resources/$college'
     | '/effat/tutors'
     | '/tutors/$tutorSlug'
     | '/api/admin/resolve-student'
@@ -882,15 +920,18 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/stats'
     | '/api/public/tutor-application'
+    | '/api/resources/refresh'
     | '/admin/'
     | '/recruitment/'
     | '/tutor/'
     | '/blogs/'
+    | '/effat-resources/'
     | '/student/classroom/$lessonId'
     | '/tutor/classroom/$lessonId'
     | '/effat/tutors/$tutorSlug'
     | '/api/public/newsletter/subscribe'
     | '/api/public/newsletter/unsubscribe'
+    | '/api/resources/stream/$fileId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -910,6 +951,7 @@ export interface FileRouteTypes {
     | '/terms-of-service'
     | '/work-with-us'
     | '/api/chatbot'
+    | '/api/resources'
     | '/api/send-email'
     | '/api/sitemap'
     | '/admin/ai-assistant'
@@ -955,6 +997,7 @@ export interface FileRouteTypes {
     | '/tutor/settings'
     | '/tutor/students'
     | '/blogs/$slug'
+    | '/effat-resources/$college'
     | '/effat/tutors'
     | '/tutors/$tutorSlug'
     | '/api/admin/resolve-student'
@@ -963,15 +1006,18 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/stats'
     | '/api/public/tutor-application'
+    | '/api/resources/refresh'
     | '/admin'
     | '/recruitment'
     | '/tutor'
     | '/blogs'
+    | '/effat-resources'
     | '/student/classroom/$lessonId'
     | '/tutor/classroom/$lessonId'
     | '/effat/tutors/$tutorSlug'
     | '/api/public/newsletter/subscribe'
     | '/api/public/newsletter/unsubscribe'
+    | '/api/resources/stream/$fileId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -993,6 +1039,7 @@ export interface FileRouteTypes {
     | '/_public/terms-of-service'
     | '/_public/work-with-us'
     | '/api/chatbot'
+    | '/api/resources'
     | '/api/send-email'
     | '/api/sitemap'
     | '/_public/'
@@ -1039,6 +1086,7 @@ export interface FileRouteTypes {
     | '/_authenticated/tutor/settings'
     | '/_authenticated/tutor/students'
     | '/_public/blogs/$slug'
+    | '/_public/effat-resources/$college'
     | '/_public/effat/tutors'
     | '/_public/tutors/$tutorSlug'
     | '/api/admin/resolve-student'
@@ -1047,15 +1095,18 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/stats'
     | '/api/public/tutor-application'
+    | '/api/resources/refresh'
     | '/_authenticated/admin/'
     | '/_authenticated/recruitment/'
     | '/_authenticated/tutor/'
     | '/_public/blogs/'
+    | '/_public/effat-resources/'
     | '/_authenticated/student/classroom/$lessonId'
     | '/_authenticated/tutor/classroom/$lessonId'
     | '/_public/effat/tutors/$tutorSlug'
     | '/api/public/newsletter/subscribe'
     | '/api/public/newsletter/unsubscribe'
+    | '/api/resources/stream/$fileId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1065,6 +1116,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   ApiChatbotRoute: typeof ApiChatbotRoute
+  ApiResourcesRoute: typeof ApiResourcesRouteWithChildren
   ApiSendEmailRoute: typeof ApiSendEmailRoute
   ApiSitemapRoute: typeof ApiSitemapRoute
   ApiAdminResolveStudentRoute: typeof ApiAdminResolveStudentRoute
@@ -1133,6 +1185,13 @@ declare module '@tanstack/react-router' {
       path: '/api/send-email'
       fullPath: '/api/send-email'
       preLoaderRoute: typeof ApiSendEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/resources': {
+      id: '/api/resources'
+      path: '/api/resources'
+      fullPath: '/api/resources'
+      preLoaderRoute: typeof ApiResourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chatbot': {
@@ -1233,6 +1292,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCmsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_public/effat-resources/': {
+      id: '/_public/effat-resources/'
+      path: '/effat-resources'
+      fullPath: '/effat-resources/'
+      preLoaderRoute: typeof PublicEffatResourcesIndexRouteImport
+      parentRoute: typeof PublicRoute
+    }
     '/_public/blogs/': {
       id: '/_public/blogs/'
       path: '/'
@@ -1260,6 +1326,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/resources/refresh': {
+      id: '/api/resources/refresh'
+      path: '/refresh'
+      fullPath: '/api/resources/refresh'
+      preLoaderRoute: typeof ApiResourcesRefreshRouteImport
+      parentRoute: typeof ApiResourcesRoute
     }
     '/api/public/tutor-application': {
       id: '/api/public/tutor-application'
@@ -1316,6 +1389,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/effat/tutors'
       preLoaderRoute: typeof PublicEffatTutorsRouteImport
       parentRoute: typeof PublicEffatRoute
+    }
+    '/_public/effat-resources/$college': {
+      id: '/_public/effat-resources/$college'
+      path: '/effat-resources/$college'
+      fullPath: '/effat-resources/$college'
+      preLoaderRoute: typeof PublicEffatResourcesCollegeRouteImport
+      parentRoute: typeof PublicRoute
     }
     '/_public/blogs/$slug': {
       id: '/_public/blogs/$slug'
@@ -1618,6 +1698,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAiAssistantRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/resources/stream/$fileId': {
+      id: '/api/resources/stream/$fileId'
+      path: '/stream/$fileId'
+      fullPath: '/api/resources/stream/$fileId'
+      preLoaderRoute: typeof ApiResourcesStreamFileIdRouteImport
+      parentRoute: typeof ApiResourcesRoute
+    }
     '/api/public/newsletter/unsubscribe': {
       id: '/api/public/newsletter/unsubscribe'
       path: '/api/public/newsletter/unsubscribe'
@@ -1823,14 +1910,14 @@ interface PublicRouteChildren {
   PublicContactRoute: typeof PublicContactRoute
   PublicCreditsRoute: typeof PublicCreditsRoute
   PublicEffatRoute: typeof PublicEffatRouteWithChildren
-  PublicEffatResourcesIndexRoute: typeof PublicEffatResourcesIndexRoute
-  PublicEffatResourcesCollegeRoute: typeof PublicEffatResourcesCollegeRoute
   PublicFindATutorRoute: typeof PublicFindATutorRoute
   PublicPrivacyPolicyRoute: typeof PublicPrivacyPolicyRoute
   PublicTermsOfServiceRoute: typeof PublicTermsOfServiceRoute
   PublicWorkWithUsRoute: typeof PublicWorkWithUsRoute
   PublicIndexRoute: typeof PublicIndexRoute
+  PublicEffatResourcesCollegeRoute: typeof PublicEffatResourcesCollegeRoute
   PublicTutorsTutorSlugRoute: typeof PublicTutorsTutorSlugRoute
+  PublicEffatResourcesIndexRoute: typeof PublicEffatResourcesIndexRoute
 }
 
 const PublicRouteChildren: PublicRouteChildren = {
@@ -1839,18 +1926,32 @@ const PublicRouteChildren: PublicRouteChildren = {
   PublicContactRoute: PublicContactRoute,
   PublicCreditsRoute: PublicCreditsRoute,
   PublicEffatRoute: PublicEffatRouteWithChildren,
-  PublicEffatResourcesIndexRoute: PublicEffatResourcesIndexRoute,
-  PublicEffatResourcesCollegeRoute: PublicEffatResourcesCollegeRoute,
   PublicFindATutorRoute: PublicFindATutorRoute,
   PublicPrivacyPolicyRoute: PublicPrivacyPolicyRoute,
   PublicTermsOfServiceRoute: PublicTermsOfServiceRoute,
   PublicWorkWithUsRoute: PublicWorkWithUsRoute,
   PublicIndexRoute: PublicIndexRoute,
+  PublicEffatResourcesCollegeRoute: PublicEffatResourcesCollegeRoute,
   PublicTutorsTutorSlugRoute: PublicTutorsTutorSlugRoute,
+  PublicEffatResourcesIndexRoute: PublicEffatResourcesIndexRoute,
 }
 
 const PublicRouteWithChildren =
   PublicRoute._addFileChildren(PublicRouteChildren)
+
+interface ApiResourcesRouteChildren {
+  ApiResourcesRefreshRoute: typeof ApiResourcesRefreshRoute
+  ApiResourcesStreamFileIdRoute: typeof ApiResourcesStreamFileIdRoute
+}
+
+const ApiResourcesRouteChildren: ApiResourcesRouteChildren = {
+  ApiResourcesRefreshRoute: ApiResourcesRefreshRoute,
+  ApiResourcesStreamFileIdRoute: ApiResourcesStreamFileIdRoute,
+}
+
+const ApiResourcesRouteWithChildren = ApiResourcesRoute._addFileChildren(
+  ApiResourcesRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
@@ -1859,6 +1960,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   ApiChatbotRoute: ApiChatbotRoute,
+  ApiResourcesRoute: ApiResourcesRouteWithChildren,
   ApiSendEmailRoute: ApiSendEmailRoute,
   ApiSitemapRoute: ApiSitemapRoute,
   ApiAdminResolveStudentRoute: ApiAdminResolveStudentRoute,

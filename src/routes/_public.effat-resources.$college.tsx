@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
 import {
   ArrowLeft, BookOpen, Upload, Trash2, Loader2, FileText, ExternalLink, Plus,
@@ -17,8 +17,10 @@ import {
 import { toast } from "sonner";
 import { DataStore, type EffatResource } from "@/lib/data-store";
 import { getAdminStatus } from "@/hooks/use-admin";
-import { firebase } from "@/integrations/firebase/client";
+import { firebase, auth } from "@/integrations/firebase/client";
 import { EFFAT_COLLEGES } from "./_public.effat-resources.index";
+import { DriveResourcesSection } from "@/features/classroom/components/drive-resources-section";
+import { PdfViewer } from "@/features/classroom/components/pdf-viewer";
 
 export const Route = createFileRoute("/_public/effat-resources/$college")({
   component: EffatResourcesCollege,
@@ -194,6 +196,7 @@ function UploadResourceModal({
 function EffatResourcesCollege() {
   const { college: encodedCollege } = useParams({ from: "/_public/effat-resources/$college" });
   const college = decodeURIComponent(encodedCollege);
+  const navigate = useNavigate();
 
   const [resources, setResources] = useState<EffatResource[]>([]);
   const [loading, setLoading] = useState(true);
@@ -201,6 +204,9 @@ function EffatResourcesCollege() {
   const [viewing, setViewing] = useState<EffatResource | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+
+  // Drive PDF viewer state
+  const [drivePdf, setDrivePdf] = useState<{ fileId: string; userEmail: string } | null>(null);
 
   const collegeInfo = EFFAT_COLLEGES.find((c) => c.slug === college);
 
@@ -228,6 +234,16 @@ function EffatResourcesCollege() {
     } finally {
       setDeleting(null);
     }
+  };
+
+  const handleViewDrivePdf = (fileId: string) => {
+    const user = auth.currentUser;
+    if (!user) {
+      toast.info("Sign in to view study kits.");
+      navigate({ to: "/auth" });
+      return;
+    }
+    setDrivePdf({ fileId, userEmail: user.email ?? "student" });
   };
 
   // Group resources by courseCode
@@ -272,22 +288,32 @@ function EffatResourcesCollege() {
 
       {/* Content */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+        {/* ── Drive Study Kits (always shown if data exists) ───────────────── */}
+        <DriveResourcesSection college={college} onViewPdf={handleViewDrivePdf} />
+
+        {/* ── Admin-uploaded resources ─────────────────────────────────────── */}
         {loading ? (
           <div className="flex justify-center py-16">
             <Loader2 className="h-8 w-8 animate-spin text-[#164E5E]" />
           </div>
         ) : resources.length === 0 ? (
-          <div className="text-center py-16 space-y-3">
-            <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/40" />
-            <p className="text-muted-foreground font-medium">No resources yet for this college.</p>
-            {isAdmin && (
+          isAdmin ? (
+            <div className="text-center py-8 space-y-3">
+              <BookOpen className="h-10 w-10 mx-auto text-muted-foreground/40" />
+              <p className="text-muted-foreground font-medium text-sm">No uploaded resources yet for this college.</p>
               <Button onClick={() => setUploadOpen(true)} className="gap-2 mt-2">
                 <Upload className="h-4 w-4" /> Upload the first resource
               </Button>
-            )}
-          </div>
+            </div>
+          ) : null
         ) : (
           <div className="space-y-6">
+            {/* Section heading for uploaded resources */}
+            <div className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-[#164E5E] dark:text-[#6FD4D8]" />
+              <h2 className="text-lg font-bold tracking-tight">Uploaded Resources</h2>
+            </div>
+
             {Object.entries(grouped).map(([courseLabel, courseResources]) => (
               <div key={courseLabel} className="rounded-2xl border border-border/60 overflow-hidden">
                 {/* Course header */}
@@ -355,8 +381,17 @@ function EffatResourcesCollege() {
         )}
       </section>
 
-      {/* PDF viewer */}
+      {/* PDF viewer (admin-uploaded resources — iframe) */}
       {viewing && <PdfViewerModal resource={viewing} onClose={() => setViewing(null)} />}
+
+      {/* PDF viewer (Drive study kits — canvas-based) */}
+      {drivePdf && (
+        <PdfViewer
+          fileId={drivePdf.fileId}
+          userEmail={drivePdf.userEmail}
+          onClose={() => setDrivePdf(null)}
+        />
+      )}
 
       {/* Upload modal */}
       {uploadOpen && (
