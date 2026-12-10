@@ -5,7 +5,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { DataStore, type PlatformReview } from "@/lib/data-store";
 import { seoMeta, seoLinks, jsonLdScript, websiteSchema, organizationSchema, serviceSchema } from "@/lib/seo";
-import { motion } from "framer-motion";
+import {
+  animate,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+} from "framer-motion";
 
 const HOME_DESCRIPTION =
   "Find an online tutor or find students — Alvey makes it easy for both! We connect students and tutors all over the world. Whether you're doing IGCSE or AS/A-Levels, Alvey has you covered. IGCSE Tutors, A-Level Tutors, we have it all!";
@@ -50,6 +57,380 @@ type Level = {
   description: string;
   slug: string;
 };
+
+
+function AcademicTrackCircuit({
+  levels,
+  loading,
+}: {
+  levels: Level[];
+  loading: boolean;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(ref, { once: true, amount: 0.2 });
+  const shouldReduceMotion = useReducedMotion();
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    if (!isInView) return;
+
+    if (shouldReduceMotion) {
+      setStep(7);
+      return;
+    }
+
+    const delays = [200, 900, 1400, 1750, 2250, 2750, 3100];
+    const timers = delays.map((delay, index) =>
+      window.setTimeout(() => setStep(index + 1), delay)
+    );
+
+    return () => timers.forEach(window.clearTimeout);
+  }, [isInView, shouldReduceMotion]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col md:flex-row justify-center gap-4">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div
+            key={index}
+            className="h-44 w-full md:flex-1 rounded-2xl bg-muted animate-pulse"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={ref}
+      className="mx-auto flex max-w-6xl flex-col items-stretch md:flex-row md:items-center"
+    >
+      {levels.map((level, index) => {
+        const isEffat = level.slug.toLowerCase() === "university";
+        const shellStep = [1, 3, 6][index] ?? 7;
+        const textStep = [1, 4, 7][index] ?? 7;
+        const lineStep = index === 0 ? 2 : 5;
+        const revealed = step >= shellStep;
+        const textVisible = step >= textStep;
+
+        return (
+          <div key={level.name} className="contents">
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.985 }}
+              animate={{
+                opacity: revealed ? 1 : 0,
+                y: revealed ? 0 : 16,
+                scale: revealed ? 1 : 0.985,
+              }}
+              transition={{
+                duration: shouldReduceMotion ? 0 : 0.65,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              whileHover={revealed && !shouldReduceMotion ? { y: -4 } : {}}
+              className="min-w-0 w-full md:flex-1"
+            >
+              <Link
+                to="/find-a-tutor"
+                search={
+                  isEffat
+                    ? { track: "effat", level: undefined, subject: undefined }
+                    : { level: level.slug, subject: "", track: "igcse" }
+                }
+                className="group block h-full"
+              >
+                <Card className="relative h-full min-h-[176px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition-all duration-300 group-hover:border-[#3D7F8F]/60 group-hover:shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:group-hover:border-[#6FD4D8]/50">
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#164E5E]/[0.035] via-transparent to-[#3D7F8F]/[0.07] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+
+                  <CardContent className="relative flex min-h-[176px] flex-col justify-center px-7 py-7">
+                    <motion.div
+                      initial={{ opacity: 0, y: 7 }}
+                      animate={{
+                        opacity: textVisible ? 1 : 0,
+                        y: textVisible ? 0 : 7,
+                      }}
+                      transition={{
+                        duration: shouldReduceMotion ? 0 : 0.5,
+                        ease: "easeOut",
+                      }}
+                    >
+
+                      <h3 className="text-2xl font-bold tracking-tight text-slate-900 transition-colors duration-300 group-hover:text-[#164E5E] dark:text-white dark:group-hover:text-[#6FD4D8]">
+                        {level.name}
+                      </h3>
+
+                      <p className="mt-2 text-sm leading-relaxed text-slate-500 transition-colors duration-300 group-hover:text-slate-600 dark:text-slate-400 dark:group-hover:text-slate-300">
+                        {level.description}
+                      </p>
+                    </motion.div>
+                  </CardContent>
+                </Card>
+              </Link>
+            </motion.div>
+
+            {index < 2 && (
+              <>
+                <div className="flex h-10 w-full items-center justify-center md:hidden">
+                  <motion.div
+                    className="h-full w-[2px] origin-top rounded-full bg-gradient-to-b from-[#164E5E] to-[#6FD4D8] shadow-[0_0_9px_rgba(61,127,143,0.3)]"
+                    initial={{ scaleY: 0 }}
+                    animate={{ scaleY: step >= lineStep ? 1 : 0 }}
+                    transition={{
+                      duration: shouldReduceMotion ? 0 : 0.65,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  />
+                </div>
+
+                <div className="hidden w-12 shrink-0 items-center md:flex lg:w-16">
+                  <motion.div
+                    className="h-[2px] w-full origin-left rounded-full bg-gradient-to-r from-[#164E5E] to-[#6FD4D8] shadow-[0_0_9px_rgba(61,127,143,0.3)]"
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: step >= lineStep ? 1 : 0 }}
+                    transition={{
+                      duration: shouldReduceMotion ? 0 : 0.65,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function AnimatedStat({ value, suffix = "" }: { value: number; suffix?: string }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(ref, { once: true, amount: 0.5 });
+  const shouldReduceMotion = useReducedMotion();
+  const count = useMotionValue(0);
+  const display = useTransform(count, (latest) =>
+    Number.isInteger(value) ? Math.round(latest).toString() : latest.toFixed(1)
+  );
+
+  useEffect(() => {
+    if (!isInView) return;
+
+    if (shouldReduceMotion) {
+      count.set(value);
+      return;
+    }
+
+    const controls = animate(count, value, {
+      duration: 1.15,
+      ease: "easeOut",
+    });
+
+    return () => controls.stop();
+  }, [isInView, shouldReduceMotion, count, value]);
+
+  return (
+    <div ref={ref} className="text-5xl font-extrabold text-[#164E5E] dark:text-[#6FD4D8]">
+      <motion.span>{display}</motion.span>{suffix}
+    </div>
+  );
+}
+
+function AnimatedReviewContent({ review }: { review: PlatformReview }) {
+  const text = review.body ?? "";
+  const ref = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(ref, { once: true, amount: 0.55 });
+  const shouldReduceMotion = useReducedMotion();
+
+  const [displayedText, setDisplayedText] = useState("");
+  const [isComplete, setIsComplete] = useState(!text);
+
+  useEffect(() => {
+    if (!isInView) return;
+
+    if (shouldReduceMotion || !text) {
+      setDisplayedText(text);
+      setIsComplete(true);
+      return;
+    }
+
+    setDisplayedText("");
+    setIsComplete(false);
+
+    let index = 0;
+    const intervalMs = Math.max(5, Math.min(18, 900 / text.length));
+
+    const timer = window.setInterval(() => {
+      index = Math.min(index + 1, text.length);
+      setDisplayedText(text.slice(0, index));
+
+      if (index >= text.length) {
+        window.clearInterval(timer);
+        setIsComplete(true);
+      }
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [isInView, shouldReduceMotion, text]);
+
+  return (
+    <div ref={ref} className="flex flex-1 flex-col">
+      {text && (
+        <p
+          aria-label={`“${text}”`}
+          className="mt-7 text-lg leading-8 font-medium text-[#263B42] dark:text-gray-200"
+        >
+          “{displayedText}”
+        </p>
+      )}
+
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{
+          opacity: isComplete ? 1 : 0,
+          y: isComplete ? 0 : 6,
+        }}
+        transition={{ duration: shouldReduceMotion ? 0 : 0.25 }}
+        className="mt-auto pt-8 flex items-center gap-3"
+      >
+        <div className="h-11 w-11 shrink-0 rounded-full bg-[#164E5E] text-white flex items-center justify-center font-bold">
+          {review.authorInitials}
+        </div>
+
+        <div className="min-w-0">
+          <p className="font-semibold text-[#164E5E] dark:text-white truncate">
+            {review.authorName}
+          </p>
+
+          {review.title && (
+            <p className="text-sm text-muted-foreground dark:text-slate-400 truncate">
+              {review.title}
+            </p>
+          )}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+
+
+function HowItWorksCards() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(ref, { once: true, amount: 0.2 });
+  const shouldReduceMotion = useReducedMotion();
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+
+    const update = () => setIsDesktop(media.matches);
+
+    update();
+    media.addEventListener("change", update);
+
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const [dealt, setDealt] = useState(false);
+
+  useEffect(() => {
+    if (!isInView) return;
+
+    if (shouldReduceMotion) {
+      setDealt(true);
+      return;
+    }
+
+    const timer = window.setTimeout(() => setDealt(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [isInView, shouldReduceMotion]);
+
+  const steps = [
+    {
+      num: "01",
+      title: "Find Tutors",
+      desc: "Search tutors by subject and level. Its easy.. Trust me!",
+    },
+    {
+      num: "02",
+      title: "Compare Them!",
+      desc: "Read tutor profiles and reviews. Be judgy, its fun!",
+    },
+    {
+      num: "03",
+      title: "Choose the Best One...",
+      desc: "Contact us and schedule a demo. Test us and the tutor..",
+    },
+    {
+      num: "04",
+      title: "FLLLEXXX!!!",
+      desc: "Now that you easily got a tutor, Flex to your friends about us!",
+    },
+  ];
+
+  return (
+    <div
+      ref={ref}
+      className="relative grid grid-cols-1 gap-6 md:grid-cols-4 md:gap-8"
+    >
+      {steps.map((step, index) => (
+        <motion.div
+          key={step.num}
+          layout
+          initial={false}
+          animate={
+            !isDesktop || dealt
+              ? { x: 0, y: 0, rotate: 0, scale: 1 }
+              : {
+                x: 0,
+                y: -index * 5,
+                rotate: (index - 1.5) * 2,
+                scale: 1 - index * 0.025,
+              }
+          }
+          transition={{
+            layout: {
+              duration: shouldReduceMotion ? 0 : 0.85,
+              delay: shouldReduceMotion ? 0 : index * 0.3,
+              ease: [0.22, 1, 0.36, 1],
+            },
+            default: {
+              duration: shouldReduceMotion ? 0 : 0.85,
+              delay: shouldReduceMotion ? 0 : index * 0.3,
+              ease: [0.22, 1, 0.36, 1],
+            },
+          }}
+          style={{
+            zIndex: isDesktop && !dealt ? 4 - index : 0,
+            gridRow: isDesktop ? 1 : "auto",
+            gridColumn: isDesktop
+              ? dealt
+                ? index + 1
+                : 1
+              : "auto",
+          }}
+          className="relative min-w-0"
+        >
+          <Card className="h-full min-h-[176px] rounded-3xl border-0 bg-white shadow-lg transition-shadow duration-300 hover:shadow-2xl dark:bg-slate-900">
+            <CardContent className="p-10">
+              <p className="text-5xl font-black text-[#3D7F8F] dark:text-[#6FD4D8]">
+                {step.num}
+              </p>
+
+              <h3 className="mt-6 text-2xl font-bold text-[#164E5E] dark:text-white">
+                {step.title}
+              </h3>
+
+              <p className="mt-4 leading-7 text-gray-700 dark:text-gray-300">
+                {step.desc}
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
+
+
 function Index() {
   const [platformReviews, setPlatformReviews] = useState<PlatformReview[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
@@ -222,15 +603,15 @@ duration-300
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, x: 100 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.6, ease: "easeOut" }}
             className="relative hidden lg:flex items-center justify-center"
           >
             <div>
               <img
                 src="/logo.webp"
-                className="w-64 md:w-80 lg:w-[490px] object-contain drop-shadow-[0_30px_50px_rgba(22,78,94,.25)] animate-float dark:[filter:brightness(0)_saturate(100%)_invert(90%)_sepia(30%)_saturate(684%)_hue-rotate(145deg)_brightness(102%)_contrast(101%)]"
+                className="w-64 md:w-80 lg:w-[490px] object-contain drop-shadow-[0_30px_50px_rgba(22,78,94,.25)] dark:[filter:brightness(0)_saturate(100%)_invert(90%)_sepia(30%)_saturate(684%)_hue-rotate(145deg)_brightness(102%)_contrast(101%)]"
               />
             </div>
           </motion.div>
@@ -239,14 +620,61 @@ duration-300
 
       </section>
 
+      {/* Statistics Section */}
+      <section className="section-blend py-20 bg-white dark:bg-[#08131A] [--section-blend-color:white] dark:[--section-blend-color:#08131A]">
+        <div className="max-w-7xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+          {[
+            { value: stats.tutors, label: "Tutors" },
+            { value: stats.members, label: "Members" },
+            { value: stats.subjects, label: "Subjects" },
+            { value: stats.rating, label: "Average Rating", suffix: "/5" },
+          ].map((stat) => (
+            <div key={stat.label} className="space-y-2">
+              {stat.label === "Average Rating" && stat.value <= 0 ? (
+                <div className="text-5xl font-extrabold text-[#164E5E] dark:text-[#6FD4D8]">
+                  No reviews
+                </div>
+              ) : (
+                <AnimatedStat value={stat.value} suffix={stat.suffix} />
+              )}
+              <div className="text-sm font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                {stat.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Browse by Academic Level */}
+      <section className="py-24 px-4 max-w-7xl mx-auto">
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: "-100px" }}
+          variants={fadeInUp}
+          className="text-center mb-16"
+        >
+          <h2 className="text-4xl font-bold mb-4 tracking-tight">
+            Find a Tutor for{" "}
+            <span className="text-striped">
+              Your Level
+            </span>
+          </h2>
+          <p className="text-lg text-muted-foreground">
+            Explore tutors who can help you reach your academic goals.
+          </p>
+        </motion.div>
+        <AcademicTrackCircuit levels={levels} loading={levelsLoading} />
+      </section>
+
       {/* Effat University Section */}
       <section className="py-16 px-4">
         <div className="max-w-7xl mx-auto">
           <motion.div
-            initial="hidden"
-            whileInView="visible"
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
             viewport={{ once: true, margin: "-100px" }}
-            variants={fadeInUp}
+            transition={{ duration: 0.8, ease: "easeOut" }}
             className="rounded-3xl bg-gradient-to-br from-[#164E5E] to-[#3D7F8F] p-10 md:p-14 text-white shadow-xl"
           >
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-8">
@@ -289,139 +717,12 @@ duration-300
         </div>
       </section>
 
-      {/* Statistics Section */}
-      <section className="section-blend py-20 bg-white dark:bg-[#08131A] [--section-blend-color:white] dark:[--section-blend-color:#08131A]">
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-100px" }}
-          variants={staggerContainer}
-          className="max-w-7xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-          {[
-            {
-              value: `${stats.tutors}`,
-              label: "Tutors",
-            },
-            {
-              value: `${stats.members}`,
-              label: "Members",
-            },
-            {
-              value: `${stats.subjects}`,
-              label: "Subjects",
-            },
-            {
-              value: stats.rating > 0 ? `${stats.rating}/5` : "No reviews",
-              label: "Average Rating",
-            },
-          ].map((stat, i) => (
-            <motion.div key={i} variants={fadeInUp} className="space-y-2">
-              <div className="text-5xl font-extrabold text-[#164E5E] dark:text-[#6FD4D8]">{stat.value}</div>
-              <div className="text-sm font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300">
-                {stat.label}
-              </div>
-            </motion.div>
-          ))}
-        </motion.div>
-      </section>
-
-      {/* Browse by Academic Level */}
-      <section className="py-24 px-4 max-w-7xl mx-auto">
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-100px" }}
-          variants={fadeInUp}
-          className="text-center mb-16"
-        >
-          <h2 className="text-4xl font-bold mb-4 tracking-tight">
-            Find a Tutor for{" "}
-            <span className="text-striped">
-              Your Level
-            </span>
-          </h2>
-          <p className="text-lg text-muted-foreground">
-            Explore tutors who can help you reach your academic goals.
-          </p>
-        </motion.div>
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-50px" }}
-          variants={staggerContainer}
-          className="flex flex-wrap justify-center gap-4 md:gap-6"
-        >
-          {levelsLoading
-            ? Array.from({ length: 8 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-24 w-full sm:w-[calc(50%-0.5rem)] md:w-[calc(25%-1.125rem)] max-w-sm rounded-2xl bg-muted animate-pulse"
-              />
-            ))
-            : levels.map((level) => (
-              <motion.div
-                key={level.name}
-                variants={fadeInUp}
-                whileHover={{ y: -5 }}
-                className="w-full sm:w-[calc(50%-0.5rem)] md:w-[280px] lg:w-[300px] max-w-sm flex"
-              >
-                {level.slug.toLowerCase() === "university" ? (
-                  <Link
-                    to="/find-a-tutor"
-                    search={{ track: "effat", level: undefined, subject: undefined }}
-                    className="w-full"
-                  >
-                    <Card
-                      className="h-full w-full rounded-3xl border border-[#262345] border-b-[3px] border-b-[#D1D5DB] dark:border-b-[#1F2937] bg-white dark:bg-slate-900 shadow-md hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white hover:shadow-2xl hover:-translate-y-2 transition-all duration-300"
-                    >
-                      <CardContent className="py-8 px-6 flex flex-col items-center text-center">
-                        <h3 className="font-semibold text-lg">
-                          {level.name}
-                        </h3>
-
-                        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300 transition-colors">
-                          {level.description}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ) : (
-                  <Link
-                    to="/find-a-tutor"
-                    search={{
-                      level: level.slug,
-                      subject: "",
-                      track: "igcse",
-                    }}
-                    className="w-full"
-                  >
-                    <Card
-                      className="h-full w-full rounded-3xl border border-[#262345] border-b-[3px] border-b-[#D1D5DB] dark:border-b-[#1F2937] bg-white dark:bg-slate-900 shadow-md hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white hover:shadow-2xl hover:-translate-y-2 transition-all duration-300"
-                    >
-                      <CardContent className="py-8 px-6 flex flex-col items-center text-center">
-                        <h3 className="font-semibold text-lg">
-                          {level.name}
-                        </h3>
-
-                        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300 transition-colors">
-                          {level.description}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                )}
-              </motion.div>
-            ))}
-        </motion.div>
-      </section>
 
       {/* How it Works */}
       <section className="section-blend py-32 bg-white dark:bg-[#08131A] [--section-blend-color:white] dark:[--section-blend-color:#08131A]">
-
         <div className="max-w-7xl mx-auto px-8">
-
           <div className="text-center mb-20">
-            <h2 className="text-5xl font-black text-[#164E5E]">
+            <h2 className="text-5xl font-black text-[#164E5E] dark:text-[#6FD4D8]">
               How Alvey works
             </h2>
 
@@ -430,57 +731,8 @@ duration-300
             </p>
           </div>
 
-          <div className="grid lg:grid-cols-4 gap-8">
-
-            {[
-              {
-                num: "01",
-                title: "Find Tutors",
-                desc: "Search tutors by subject and level. Its easy.. Trust me!"
-              },
-              {
-                num: "02",
-                title: "Compare Them!",
-                desc: "Read tutor profiles and reviews. Be judgy, its fun!"
-              },
-              {
-                num: "03",
-                title: "Choose the Best One...",
-                desc: "Contact us and schedule a demo. Test us and the tutor.."
-              },
-              {
-                num: "04",
-                title: "FLLLEXXX!!!",
-                desc: "Now that you easily got a tutor, Flex to your friends about us!"
-              }
-            ].map((step) => (
-              <Card
-                key={step.num}
-                className="rounded-3xl border-0 bg-white dark:bg-slate-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-3">
-
-                <CardContent className="p-10">
-
-                  <p className="text-5xl font-black text-[#3D7F8F] dark:text-[#6FD4D8]">
-                    {step.num}
-                  </p>
-
-                  <h3 className="mt-6 text-2xl font-bold text-[#164E5E]">
-                    {step.title}
-                  </h3>
-
-                  <p className="mt-4 text-gray-700 dark:text-gray-300 leading-7">
-                    {step.desc}
-                  </p>
-
-                </CardContent>
-
-              </Card>
-            ))}
-
-          </div>
-
+          <HowItWorksCards />
         </div>
-
       </section>
 
       {/* Platform Reviews */}
@@ -626,31 +878,7 @@ duration-300
                         ))}
                       </div>
 
-                      {/* Review body */}
-                      {review.body && (
-                        <p className="mt-7 text-lg leading-8 font-medium text-[#263B42] dark:text-gray-200">
-                          “{review.body}”
-                        </p>
-                      )}
-
-                      {/* Author */}
-                      <div className="mt-auto pt-8 flex items-center gap-3">
-                        <div className="h-11 w-11 shrink-0 rounded-full bg-[#164E5E] text-white flex items-center justify-center font-bold">
-                          {review.authorInitials}
-                        </div>
-
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#164E5E] dark:text-white truncate">
-                            {review.authorName}
-                          </p>
-
-                          {review.title && (
-                            <p className="text-sm text-muted-foreground dark:text-slate-400 truncate">
-                              {review.title}
-                            </p>
-                          )}
-                        </div>
-                      </div>
+                      <AnimatedReviewContent review={review} />
                     </CardContent>
                   </Card>
                 </motion.div>
