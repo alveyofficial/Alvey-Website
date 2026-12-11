@@ -162,51 +162,36 @@ interface DrivePdf {
   modifiedTime: string;
 }
 
-async function fetchAllFolders(
+/**
+ * Lists all immediate children (files or folders) of a given parent folder ID.
+ * Uses `'<id>' in parents` so it works for a folder shared with a service account
+ * even when the service account has no files in its own Drive.
+ */
+async function listChildren(
   drive: import("googleapis").drive_v3.Drive,
-): Promise<Map<string, DriveFolder>> {
-  const map = new Map<string, DriveFolder>();
+  parentId: string,
+  mimeFilter?: string,
+): Promise<{ id: string; name: string; mimeType: string; parents: string[]; modifiedTime: string }[]> {
+  const results: { id: string; name: string; mimeType: string; parents: string[]; modifiedTime: string }[] = [];
   let pageToken: string | undefined;
+  const mimeClause = mimeFilter ? ` and mimeType='${mimeFilter}'` : "";
 
   do {
     const res = await drive.files.list({
-      q: "mimeType='application/vnd.google-apps.folder' and trashed=false",
-      fields: "nextPageToken,files(id,name,parents)",
+      q: `'${parentId}' in parents and trashed=false${mimeClause}`,
+      fields: "nextPageToken,files(id,name,mimeType,parents,modifiedTime)",
       pageSize: 1000,
+      includeItemsFromAllDrives: true,
+      supportsAllDrives: true,
       ...(pageToken ? { pageToken } : {}),
     });
 
     for (const f of res.data.files ?? []) {
       if (f.id && f.name) {
-        map.set(f.id, { id: f.id, name: f.name, parents: f.parents ?? [] });
-      }
-    }
-
-    pageToken = res.data.nextPageToken ?? undefined;
-  } while (pageToken);
-
-  return map;
-}
-
-async function fetchAllPdfs(
-  drive: import("googleapis").drive_v3.Drive,
-): Promise<DrivePdf[]> {
-  const all: DrivePdf[] = [];
-  let pageToken: string | undefined;
-
-  do {
-    const res = await drive.files.list({
-      q: "mimeType='application/pdf' and trashed=false",
-      fields: "nextPageToken,files(id,name,parents,modifiedTime)",
-      pageSize: 1000,
-      ...(pageToken ? { pageToken } : {}),
-    });
-
-    for (const f of res.data.files ?? []) {
-      if (f.id && f.name) {
-        all.push({
+        results.push({
           id: f.id,
           name: f.name,
+          mimeType: f.mimeType ?? "",
           parents: f.parents ?? [],
           modifiedTime: f.modifiedTime ?? "",
         });
@@ -216,7 +201,58 @@ async function fetchAllPdfs(
     pageToken = res.data.nextPageToken ?? undefined;
   } while (pageToken);
 
-  return all;
+  return results;
+}
+
+const FOLDER_MIME = "application/vnd.google-apps.folder";
+const PDF_MIME = "application/pdf";
+
+/**
+ * Fetches all folders and PDFs under the root folder by walking the tree:
+ *   root → college folders → (optional course subfolders) → PDFs
+ *
+ * This approach uses parent-scoped queries so it works when the service account
+ * only has access via an explicit share on the root folder (not full Drive access).
+ */
+async function fetchFoldersAndPdfs(
+  drive: import("googleapis").drive_v3.Drive,
+  rootFolderId: string,
+): Promise<{ folders: Map<string, DriveFolder>; pdfs: DrivePdf[] }> {
+  const folders = new Map<string, DriveFolder>();
+  const pdfs: DrivePdf[] = [];
+
+  // Level 1: college folders directly under root
+  const level1 = await listChildren(drive, rootFolderId, FOLDER_MIME);
+  for (const item of level1) {
+    folders.set(item.id, { id: item.id, name: item.name, parents: [rootFolderId] });
+  }
+
+  // Level 2: for each college folder, fetch its direct children (subfolders + PDFs)
+  await Promise.all(
+    level1.map(async (college) => {
+      const level2 = await listChildren(drive, college.id);
+      for (const item of level2) {
+        if (item.mimeType === FOLDER_MIME) {
+          folders.set(item.id, { id: item.id, name: item.name, parents: [college.id] });
+        } else if (item.mimeType === PDF_MIME) {
+          pdfs.push({ id: item.id, name: item.name, parents: [college.id], modifiedTime: item.modifiedTime });
+        }
+      }
+
+      // Level 3: for each subfolder inside the college, fetch its PDFs
+      const level2Folders = level2.filter((i) => i.mimeType === FOLDER_MIME);
+      await Promise.all(
+        level2Folders.map(async (subfolder) => {
+          const level3 = await listChildren(drive, subfolder.id, PDF_MIME);
+          for (const item of level3) {
+            pdfs.push({ id: item.id, name: item.name, parents: [subfolder.id], modifiedTime: item.modifiedTime });
+          }
+        }),
+      );
+    }),
+  );
+
+  return { folders, pdfs };
 }
 
 // ---------------------------------------------------------------------------
@@ -337,14 +373,33 @@ async function fetchResourcesFromDrive(): Promise<ResourcesResponse> {
   const { getDriveClient, DRIVE_ROOT_FOLDER_ID } = await import(
     "@/lib/google-drive"
   );
+
+  if (!DRIVE_ROOT_FOLDER_ID) {
+    console.error(
+      "[api/resources] DRIVE_COMPLETED_FOLDER_ID env var is not set — returning empty college list.",
+    );
+    return { colleges: [], cachedAt: Date.now() };
+  }
+
   const drive = getDriveClient();
 
-  const [folders, pdfs] = await Promise.all([
-    fetchAllFolders(drive),
-    fetchAllPdfs(drive),
-  ]);
+  const { folders, pdfs } = await fetchFoldersAndPdfs(drive, DRIVE_ROOT_FOLDER_ID);
 
-  return buildTree(DRIVE_ROOT_FOLDER_ID, folders, pdfs);
+  console.info(
+    `[api/resources] Drive walk returned ${folders.size} folders, ${pdfs.length} PDFs for root=${DRIVE_ROOT_FOLDER_ID}`,
+  );
+
+  const result = buildTree(DRIVE_ROOT_FOLDER_ID, folders, pdfs);
+
+  if (result.colleges.length === 0) {
+    console.warn(
+      "[api/resources] Built tree has 0 colleges. " +
+        "Check that the service account has Viewer access to the Drive folder " +
+        `(root=${DRIVE_ROOT_FOLDER_ID}) and that files follow the naming contract.`,
+    );
+  }
+
+  return result;
 }
 
 async function getResources(forceRefresh = false): Promise<ResourcesResponse> {
