@@ -105,7 +105,7 @@ function WorkWithUs() {
 
       // TODO: trigger website-notifications Cloud Function when deployed
       try {
-        const notifyUrl = (import.meta as any).env?.VITE_NOTIFICATIONS_FUNCTION_URL;
+        const notifyUrl = import.meta.env.VITE_NOTIFICATIONS_FUNCTION_URL;
         if (notifyUrl) {
           await fetch(notifyUrl, {
             method: "POST",
