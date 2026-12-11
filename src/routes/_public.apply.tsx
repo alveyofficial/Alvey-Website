@@ -1,10 +1,5 @@
 import { createFileRoute, useSearch, useNavigate } from "@tanstack/react-router";
-import {
-  useEffect,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,8 +23,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage
 
 export const Route = createFileRoute("/_public/apply")({
   validateSearch: (search: Record<string, unknown>) => ({
-    track:
-      typeof search.track === "string" ? search.track : undefined,
+    track: typeof search.track === "string" ? search.track : undefined,
   }),
   head: () => ({
     meta: seoMeta({
@@ -179,7 +173,8 @@ function Apply() {
             Application Submitted!
           </h1>
           <p className="text-xl text-muted-foreground mb-8">
-            Thank you for your interest in joining Alvey. We will review your application and get back to you soon.
+            Thank you for your interest in joining Alvey. We will review your application and get
+            back to you soon.
           </p>
         </motion.div>
       </div>
@@ -199,7 +194,8 @@ function Apply() {
             Effat Application Submitted!
           </h1>
           <p className="text-xl text-muted-foreground mb-8">
-            Your Effat tutor application has been submitted! We'll review your courses and get back to you on WhatsApp.
+            Your Effat tutor application has been submitted! We'll review your courses and get back
+            to you on WhatsApp.
           </p>
         </motion.div>
       </div>
@@ -216,33 +212,59 @@ function Apply() {
         onBack={() => setView("chooser")}
         onSuccess={() => setIgcseSuccess(true)}
         // shared
-        email={sharedEmail} setEmail={setSharedEmail}
-        fullName={sharedFullName} setFullName={setSharedFullName}
-        dateOfBirth={sharedDateOfBirth} setDateOfBirth={setSharedDateOfBirth}
-        languagesSpoken={sharedLanguagesSpoken} setLanguagesSpoken={setSharedLanguagesSpoken}
-        teachingExperience={sharedTeachingExperience} setTeachingExperience={setSharedTeachingExperience}
-        bio={sharedBio} setBio={setSharedBio}
-        agreedToTerms={sharedAgreedToTerms} setAgreedToTerms={setSharedAgreedToTerms}
+        email={sharedEmail}
+        setEmail={setSharedEmail}
+        fullName={sharedFullName}
+        setFullName={setSharedFullName}
+        dateOfBirth={sharedDateOfBirth}
+        setDateOfBirth={setSharedDateOfBirth}
+        languagesSpoken={sharedLanguagesSpoken}
+        setLanguagesSpoken={setSharedLanguagesSpoken}
+        teachingExperience={sharedTeachingExperience}
+        setTeachingExperience={setSharedTeachingExperience}
+        bio={sharedBio}
+        setBio={setSharedBio}
+        agreedToTerms={sharedAgreedToTerms}
+        setAgreedToTerms={setSharedAgreedToTerms}
         // igcse-specific
-        phoneNumber={igcsePhoneNumber} setPhoneNumber={setIgcsePhoneNumber}
-        discordUsername={igcseDiscordUsername} setDiscordUsername={setIgcseDiscordUsername}
-        highestQualification={igcseHighestQualification} setHighestQualification={setIgcseHighestQualification}
-        highestQualificationLink={igcseHighestQualificationLink} setHighestQualificationLink={setIgcseHighestQualificationLink}
-        countryOfResidence={igcseCountryOfResidence} setCountryOfResidence={setIgcseCountryOfResidence}
-        subjectName={igcseSubjectName} setSubjectName={setIgcseSubjectName}
-        subjectCode={igcseSubjectCode} setSubjectCode={setIgcseSubjectCode}
-        examBoard={igcseExamBoard} setExamBoard={setIgcseExamBoard}
-        teachingLevel={igcseTeachingLevel} setTeachingLevel={setIgcseTeachingLevel}
-        examResultSummary={igcseExamResultSummary} setExamResultSummary={setIgcseExamResultSummary}
-        resultDocumentLink={igcseResultDocumentLink} setResultDocumentLink={setIgcseResultDocumentLink}
-        teachingFormat={igcseTeachingFormat} setTeachingFormat={setIgcseTeachingFormat}
-        oneOnOneRateUsd={igcseOneOnOneRateUsd} setOneOnOneRateUsd={setIgcseOneOnOneRateUsd}
-        groupRateUsd={igcseGroupRateUsd} setGroupRateUsd={setIgcseGroupRateUsd}
-        maxGroupStudents={igcseMaxGroupStudents} setMaxGroupStudents={setIgcseMaxGroupStudents}
-        weeklyClassesPerStudent={igcseWeeklyClassesPerStudent} setWeeklyClassesPerStudent={setIgcseWeeklyClassesPerStudent}
-        classDurationMinutes={igcseClassDurationMinutes} setClassDurationMinutes={setIgcseClassDurationMinutes}
-        testimonial={igcseTestimonial} setTestimonial={setIgcseTestimonial}
-        videoLink={igcseVideoLink} setVideoLink={setIgcseVideoLink}
+        phoneNumber={igcsePhoneNumber}
+        setPhoneNumber={setIgcsePhoneNumber}
+        discordUsername={igcseDiscordUsername}
+        setDiscordUsername={setIgcseDiscordUsername}
+        highestQualification={igcseHighestQualification}
+        setHighestQualification={setIgcseHighestQualification}
+        highestQualificationLink={igcseHighestQualificationLink}
+        setHighestQualificationLink={setIgcseHighestQualificationLink}
+        countryOfResidence={igcseCountryOfResidence}
+        setCountryOfResidence={setIgcseCountryOfResidence}
+        subjectName={igcseSubjectName}
+        setSubjectName={setIgcseSubjectName}
+        subjectCode={igcseSubjectCode}
+        setSubjectCode={setIgcseSubjectCode}
+        examBoard={igcseExamBoard}
+        setExamBoard={setIgcseExamBoard}
+        teachingLevel={igcseTeachingLevel}
+        setTeachingLevel={setIgcseTeachingLevel}
+        examResultSummary={igcseExamResultSummary}
+        setExamResultSummary={setIgcseExamResultSummary}
+        resultDocumentLink={igcseResultDocumentLink}
+        setResultDocumentLink={setIgcseResultDocumentLink}
+        teachingFormat={igcseTeachingFormat}
+        setTeachingFormat={setIgcseTeachingFormat}
+        oneOnOneRateUsd={igcseOneOnOneRateUsd}
+        setOneOnOneRateUsd={setIgcseOneOnOneRateUsd}
+        groupRateUsd={igcseGroupRateUsd}
+        setGroupRateUsd={setIgcseGroupRateUsd}
+        maxGroupStudents={igcseMaxGroupStudents}
+        setMaxGroupStudents={setIgcseMaxGroupStudents}
+        weeklyClassesPerStudent={igcseWeeklyClassesPerStudent}
+        setWeeklyClassesPerStudent={setIgcseWeeklyClassesPerStudent}
+        classDurationMinutes={igcseClassDurationMinutes}
+        setClassDurationMinutes={setIgcseClassDurationMinutes}
+        testimonial={igcseTestimonial}
+        setTestimonial={setIgcseTestimonial}
+        videoLink={igcseVideoLink}
+        setVideoLink={setIgcseVideoLink}
       />
     );
   }
@@ -252,21 +274,35 @@ function Apply() {
       onBack={() => setView("chooser")}
       onSuccess={() => setEffatSuccess(true)}
       // shared
-      email={sharedEmail} setEmail={setSharedEmail}
-      fullName={sharedFullName} setFullName={setSharedFullName}
-      dateOfBirth={sharedDateOfBirth} setDateOfBirth={setSharedDateOfBirth}
-      languagesSpoken={sharedLanguagesSpoken} setLanguagesSpoken={setSharedLanguagesSpoken}
-      teachingExperience={sharedTeachingExperience} setTeachingExperience={setSharedTeachingExperience}
-      bio={sharedBio} setBio={setSharedBio}
-      agreedToTerms={sharedAgreedToTerms} setAgreedToTerms={setSharedAgreedToTerms}
+      email={sharedEmail}
+      setEmail={setSharedEmail}
+      fullName={sharedFullName}
+      setFullName={setSharedFullName}
+      dateOfBirth={sharedDateOfBirth}
+      setDateOfBirth={setSharedDateOfBirth}
+      languagesSpoken={sharedLanguagesSpoken}
+      setLanguagesSpoken={setSharedLanguagesSpoken}
+      teachingExperience={sharedTeachingExperience}
+      setTeachingExperience={setSharedTeachingExperience}
+      bio={sharedBio}
+      setBio={setSharedBio}
+      agreedToTerms={sharedAgreedToTerms}
+      setAgreedToTerms={setSharedAgreedToTerms}
       // effat-specific
-      whatsappNumber={effatWhatsappNumber} setWhatsappNumber={setEffatWhatsappNumber}
-      effatEmail={effatEmail} setEffatEmail={setEffatEmail}
-      effatEmailError={effatEmailError} setEffatEmailError={setEffatEmailError}
-      courses={effatCourses} setCourses={setEffatCourses}
-      sarRate={effatSarRate} setSarRate={setEffatSarRate}
-      openToGroups={effatOpenToGroups} setOpenToGroups={setEffatOpenToGroups}
-      groupSarRate={effatGroupSarRate} setGroupSarRate={setEffatGroupSarRate}
+      whatsappNumber={effatWhatsappNumber}
+      setWhatsappNumber={setEffatWhatsappNumber}
+      effatEmail={effatEmail}
+      setEffatEmail={setEffatEmail}
+      effatEmailError={effatEmailError}
+      setEffatEmailError={setEffatEmailError}
+      courses={effatCourses}
+      setCourses={setEffatCourses}
+      sarRate={effatSarRate}
+      setSarRate={setEffatSarRate}
+      openToGroups={effatOpenToGroups}
+      setOpenToGroups={setEffatOpenToGroups}
+      groupSarRate={effatGroupSarRate}
+      setGroupSarRate={setEffatGroupSarRate}
     />
   );
 }
@@ -278,7 +314,7 @@ function TrackChooser({ onSelect }: { onSelect: (v: "igcse" | "effat") => void }
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        transition={{ duration: 0.35 }}
         className="text-center mb-12"
       >
         <h1 className="text-4xl font-extrabold mb-4 tracking-tight">Apply as a Tutor</h1>
@@ -287,61 +323,47 @@ function TrackChooser({ onSelect }: { onSelect: (v: "igcse" | "effat") => void }
         </p>
       </motion.div>
 
-
-
       {/* IGCSE card */}
-      <div className="grid sm:grid-cols-2 gap-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
+      <div className="alvey-card-grid grid sm:grid-cols-2 gap-6">
+        <button
+          onClick={() => onSelect("igcse")}
+          className="alvey-interactive-card group w-full text-left bg-card text-foreground p-8"
         >
-          <button
-            onClick={() => onSelect("igcse")}
-            className="w-full text-left bg-card text-foreground border-2 border-border hover:border-[#164E5E] hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white active:bg-gradient-to-br active:from-[#164E5E] active:to-[#3D7F8F] rounded-3xl p-8 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group track-card track-card--igcse"
-          >
-            <div className="h-12 w-12 rounded-2xl bg-[#164E5E]/10 group-hover:bg-white/20 group-active:bg-white/20 flex items-center justify-center mb-5 transition-colors">
-              <GraduationCap className="h-6 w-6 text-[#164E5E] group-hover:text-white group-active:text-white transition-colors" />
-            </div>
+          <div className="alvey-card-icon h-12 w-12 rounded-2xl bg-[#164E5E]/10 flex items-center justify-center mb-5 text-[#164E5E] dark:text-[#7FB4BE]">
+            <GraduationCap className="h-6 w-6" />
+          </div>
 
-            <h2 className="text-xl font-bold mb-2">IGCSE / A-Level Tutor</h2>
+          <h2 className="text-xl font-bold mb-2">IGCSE / A-Level Tutor</h2>
 
-            <p className="text-muted-foreground group-hover:text-white/80 group-active:text-white/80 text-sm leading-relaxed transition-colors">
-              Teach the subjects you excelled in, IGCSE, AS, and A-Level curricula across Cambridge, Edexcel, and AQA.
-            </p>
+          <p className="text-muted-foreground text-sm leading-relaxed">
+            Teach the subjects you excelled in, IGCSE, AS, and A-Level curricula across Cambridge,
+            Edexcel, and AQA.
+          </p>
 
-            <div className="mt-6 text-sm font-semibold text-[#164E5E] dark:text-[#6FD4D8] group-hover:text-white/90 group-active:text-white/90 transition-colors">
-              Apply now →
-            </div>
-          </button>
-        </motion.div>
-
+          <div className="alvey-card-action mt-6 text-sm font-semibold text-[#164E5E] dark:text-[#7FB4BE]">
+            Apply now →
+          </div>
+        </button>
 
         {/* Effat card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
+        <button
+          onClick={() => onSelect("effat")}
+          className="alvey-interactive-card group w-full text-left bg-card text-foreground p-8"
         >
-          <button
-            onClick={() => onSelect("effat")}
-            className="w-full text-left bg-card text-foreground border-2 border-border hover:border-[#164E5E] hover:bg-gradient-to-br hover:from-[#164E5E] hover:to-[#3D7F8F] hover:text-white active:bg-gradient-to-br active:from-[#164E5E] active:to-[#3D7F8F] rounded-3xl p-8 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group track-card track-card--effat"
-          >
-            <div className="h-12 w-12 rounded-2xl bg-[#164E5E]/10 group-hover:bg-white/20 group-active:bg-white/20 flex items-center justify-center mb-5 transition-colors">
-              <BookOpen className="h-6 w-6 text-[#164E5E] group-hover:text-white group-active:text-white transition-colors" />
-            </div>
-            <h2 className="text-xl font-bold mb-2">Effat University Tutor</h2>
-            <p className="text-muted-foreground group-hover:text-white/80 group-active:text-white/80 text-sm leading-relaxed transition-colors">
-              Help fellow Effat students in courses you aced, sessions booked per-session in SAR, no monthly commitments.
-            </p>
-            <div className="mt-6 text-sm font-semibold text-[#164E5E] group-hover:text-white/90 group-active:text-white/90 transition-colors">
-              Apply now →
-            </div>
-          </button>
-        </motion.div>
+          <div className="alvey-card-icon h-12 w-12 rounded-2xl bg-[#164E5E]/10 flex items-center justify-center mb-5 text-[#164E5E] dark:text-[#7FB4BE]">
+            <BookOpen className="h-6 w-6" />
+          </div>
+          <h2 className="text-xl font-bold mb-2">Effat University Tutor</h2>
+          <p className="text-muted-foreground text-sm leading-relaxed">
+            Help fellow Effat students in courses you aced, sessions booked per-session in SAR, no
+            monthly commitments.
+          </p>
+          <div className="alvey-card-action mt-6 text-sm font-semibold text-[#164E5E] dark:text-[#7FB4BE]">
+            Apply now →
+          </div>
+        </button>
       </div>
     </div>
-
   );
 }
 
@@ -350,64 +372,117 @@ interface IgcseFormProps {
   onBack: () => void;
   onSuccess: () => void;
   // shared
-  email: string; setEmail: (v: string) => void;
-  fullName: string; setFullName: (v: string) => void;
-  dateOfBirth: string; setDateOfBirth: (v: string) => void;
-  languagesSpoken: string; setLanguagesSpoken: (v: string) => void;
-  teachingExperience: string; setTeachingExperience: (v: string) => void;
-  bio: string; setBio: (v: string) => void;
-  agreedToTerms: boolean; setAgreedToTerms: (v: boolean) => void;
+  email: string;
+  setEmail: (v: string) => void;
+  fullName: string;
+  setFullName: (v: string) => void;
+  dateOfBirth: string;
+  setDateOfBirth: (v: string) => void;
+  languagesSpoken: string;
+  setLanguagesSpoken: (v: string) => void;
+  teachingExperience: string;
+  setTeachingExperience: (v: string) => void;
+  bio: string;
+  setBio: (v: string) => void;
+  agreedToTerms: boolean;
+  setAgreedToTerms: (v: boolean) => void;
   // igcse-specific
-  phoneNumber: string; setPhoneNumber: (v: string) => void;
-  discordUsername: string; setDiscordUsername: (v: string) => void;
-  highestQualification: string; setHighestQualification: (v: string) => void;
-  highestQualificationLink: string; setHighestQualificationLink: (v: string) => void;
-  countryOfResidence: string; setCountryOfResidence: (v: string) => void;
-  subjectName: string; setSubjectName: (v: string) => void;
-  subjectCode: string; setSubjectCode: (v: string) => void;
-  examBoard: string; setExamBoard: (v: string) => void;
-  teachingLevel: string; setTeachingLevel: (v: string) => void;
-  examResultSummary: string; setExamResultSummary: (v: string) => void;
-  resultDocumentLink: string; setResultDocumentLink: (v: string) => void;
-  teachingFormat: string; setTeachingFormat: (v: string) => void;
-  oneOnOneRateUsd: string; setOneOnOneRateUsd: (v: string) => void;
-  groupRateUsd: string; setGroupRateUsd: (v: string) => void;
-  maxGroupStudents: string; setMaxGroupStudents: (v: string) => void;
-  weeklyClassesPerStudent: string; setWeeklyClassesPerStudent: (v: string) => void;
-  classDurationMinutes: string; setClassDurationMinutes: (v: string) => void;
-  testimonial: string; setTestimonial: (v: string) => void;
-  videoLink: string; setVideoLink: (v: string) => void;
+  phoneNumber: string;
+  setPhoneNumber: (v: string) => void;
+  discordUsername: string;
+  setDiscordUsername: (v: string) => void;
+  highestQualification: string;
+  setHighestQualification: (v: string) => void;
+  highestQualificationLink: string;
+  setHighestQualificationLink: (v: string) => void;
+  countryOfResidence: string;
+  setCountryOfResidence: (v: string) => void;
+  subjectName: string;
+  setSubjectName: (v: string) => void;
+  subjectCode: string;
+  setSubjectCode: (v: string) => void;
+  examBoard: string;
+  setExamBoard: (v: string) => void;
+  teachingLevel: string;
+  setTeachingLevel: (v: string) => void;
+  examResultSummary: string;
+  setExamResultSummary: (v: string) => void;
+  resultDocumentLink: string;
+  setResultDocumentLink: (v: string) => void;
+  teachingFormat: string;
+  setTeachingFormat: (v: string) => void;
+  oneOnOneRateUsd: string;
+  setOneOnOneRateUsd: (v: string) => void;
+  groupRateUsd: string;
+  setGroupRateUsd: (v: string) => void;
+  maxGroupStudents: string;
+  setMaxGroupStudents: (v: string) => void;
+  weeklyClassesPerStudent: string;
+  setWeeklyClassesPerStudent: (v: string) => void;
+  classDurationMinutes: string;
+  setClassDurationMinutes: (v: string) => void;
+  testimonial: string;
+  setTestimonial: (v: string) => void;
+  videoLink: string;
+  setVideoLink: (v: string) => void;
 }
 
 // ── IGCSE form ────────────────────────────────────────────────────────────────
 function IgcseForm({
-  onBack, onSuccess,
-  email, setEmail,
-  fullName, setFullName,
-  dateOfBirth, setDateOfBirth,
-  languagesSpoken, setLanguagesSpoken,
-  teachingExperience, setTeachingExperience,
-  bio, setBio,
-  agreedToTerms, setAgreedToTerms,
-  phoneNumber, setPhoneNumber,
-  discordUsername, setDiscordUsername,
-  highestQualification, setHighestQualification,
-  highestQualificationLink, setHighestQualificationLink,
-  countryOfResidence, setCountryOfResidence,
-  subjectName, setSubjectName,
-  subjectCode, setSubjectCode,
-  examBoard, setExamBoard,
-  teachingLevel, setTeachingLevel,
-  examResultSummary, setExamResultSummary,
-  resultDocumentLink, setResultDocumentLink,
-  teachingFormat, setTeachingFormat,
-  oneOnOneRateUsd, setOneOnOneRateUsd,
-  groupRateUsd, setGroupRateUsd,
-  maxGroupStudents, setMaxGroupStudents,
-  weeklyClassesPerStudent, setWeeklyClassesPerStudent,
-  classDurationMinutes, setClassDurationMinutes,
-  testimonial, setTestimonial,
-  videoLink, setVideoLink,
+  onBack,
+  onSuccess,
+  email,
+  setEmail,
+  fullName,
+  setFullName,
+  dateOfBirth,
+  setDateOfBirth,
+  languagesSpoken,
+  setLanguagesSpoken,
+  teachingExperience,
+  setTeachingExperience,
+  bio,
+  setBio,
+  agreedToTerms,
+  setAgreedToTerms,
+  phoneNumber,
+  setPhoneNumber,
+  discordUsername,
+  setDiscordUsername,
+  highestQualification,
+  setHighestQualification,
+  highestQualificationLink,
+  setHighestQualificationLink,
+  countryOfResidence,
+  setCountryOfResidence,
+  subjectName,
+  setSubjectName,
+  subjectCode,
+  setSubjectCode,
+  examBoard,
+  setExamBoard,
+  teachingLevel,
+  setTeachingLevel,
+  examResultSummary,
+  setExamResultSummary,
+  resultDocumentLink,
+  setResultDocumentLink,
+  teachingFormat,
+  setTeachingFormat,
+  oneOnOneRateUsd,
+  setOneOnOneRateUsd,
+  groupRateUsd,
+  setGroupRateUsd,
+  maxGroupStudents,
+  setMaxGroupStudents,
+  weeklyClassesPerStudent,
+  setWeeklyClassesPerStudent,
+  classDurationMinutes,
+  setClassDurationMinutes,
+  testimonial,
+  setTestimonial,
+  videoLink,
+  setVideoLink,
 }: IgcseFormProps) {
   const [loading, setLoading] = useState(false);
 
@@ -424,7 +499,10 @@ function IgcseForm({
 
     setLoading(true);
     try {
-      const languages = languagesSpoken.split(",").map((l) => l.trim()).filter(Boolean);
+      const languages = languagesSpoken
+        .split(",")
+        .map((l) => l.trim())
+        .filter(Boolean);
       const currentUser = await getCurrentUser();
 
       const payload = {
@@ -463,14 +541,14 @@ function IgcseForm({
       };
 
       // Submit via server API endpoint (admin SDK writes to tutor_applications)
-      const idToken = await (await import("firebase/auth")).getIdToken(
-        (await import("@/integrations/firebase/client")).auth.currentUser!
-      );
+      const idToken = await (
+        await import("firebase/auth")
+      ).getIdToken((await import("@/integrations/firebase/client")).auth.currentUser!);
       const res = await fetch("/api/public/tutor-application", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${idToken}`,
+          Authorization: `Bearer ${idToken}`,
         },
         body: JSON.stringify({ action: "submit", application: payload }),
       });
@@ -500,9 +578,12 @@ function IgcseForm({
       </button>
 
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-extrabold mb-4 tracking-tight">IGCSE / A-Level Tutor Application</h1>
+        <h1 className="text-4xl font-extrabold mb-4 tracking-tight">
+          IGCSE / A-Level Tutor Application
+        </h1>
         <p className="text-lg text-muted-foreground">
-          Thank you for your interest in joining Alvey as a tutor! This form will collect your teaching details as part of the application process.
+          Thank you for your interest in joining Alvey as a tutor! This form will collect your
+          teaching details as part of the application process.
         </p>
       </div>
 
@@ -512,34 +593,75 @@ function IgcseForm({
           <h2 className="text-2xl font-semibold border-b pb-4">1. Personal Details</h2>
           <div className="space-y-4">
             <div>
-              <Label>Email <span className="text-destructive">*</span></Label>
-              <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Label>
+                Email <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             <div>
-              <Label>What is your full name? <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">To be shown on your profile once you're accepted as a tutor.</p>
+              <Label>
+                What is your full name? <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                To be shown on your profile once you're accepted as a tutor.
+              </p>
               <Input required value={fullName} onChange={(e) => setFullName(e.target.value)} />
             </div>
             <div>
-              <Label>What is your date of birth? <span className="text-destructive">*</span></Label>
-              <Input type="date" required value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+              <Label>
+                What is your date of birth? <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                type="date"
+                required
+                value={dateOfBirth}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+              />
             </div>
             <div>
-              <Label>What is your phone number? <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">To help us contact you in case you aren't responding on discord.</p>
-              <Input type="tel" required value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+              <Label>
+                What is your phone number? <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                To help us contact you in case you aren't responding on discord.
+              </p>
+              <Input
+                type="tel"
+                required
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+              />
             </div>
             <div>
-              <Label>What is your discord username? <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">Kindly try not to change your username after submitting this form.</p>
-              <Input required value={discordUsername} onChange={(e) => setDiscordUsername(e.target.value)} />
+              <Label>
+                What is your discord username? <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                Kindly try not to change your username after submitting this form.
+              </p>
+              <Input
+                required
+                value={discordUsername}
+                onChange={(e) => setDiscordUsername(e.target.value)}
+              />
             </div>
             <div>
-              <Label>What is your highest qualification? <span className="text-destructive">*</span></Label>
+              <Label>
+                What is your highest qualification? <span className="text-destructive">*</span>
+              </Label>
               <Select value={highestQualification} onValueChange={setHighestQualification}>
-                <SelectTrigger className="mt-2"><SelectValue placeholder="Select qualification" /></SelectTrigger>
+                <SelectTrigger className="mt-2">
+                  <SelectValue placeholder="Select qualification" />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="High School / IGCSE / O Levels">High School / IGCSE / O Levels</SelectItem>
+                  <SelectItem value="High School / IGCSE / O Levels">
+                    High School / IGCSE / O Levels
+                  </SelectItem>
                   <SelectItem value="A Levels / AS Levels">A Levels / AS Levels</SelectItem>
                   <SelectItem value="Bachelor's Degree">Bachelor's Degree</SelectItem>
                   <SelectItem value="Master's Degree">Master's Degree</SelectItem>
@@ -548,18 +670,44 @@ function IgcseForm({
               </Select>
             </div>
             <div>
-              <Label>Please add a link to a picture or screenshot of your highest qualification (PDF or Image link)</Label>
-              <Input type="url" placeholder="https://..." value={highestQualificationLink} onChange={(e) => setHighestQualificationLink(e.target.value)} />
+              <Label>
+                Please add a link to a picture or screenshot of your highest qualification (PDF or
+                Image link)
+              </Label>
+              <Input
+                type="url"
+                placeholder="https://..."
+                value={highestQualificationLink}
+                onChange={(e) => setHighestQualificationLink(e.target.value)}
+              />
             </div>
             <div>
-              <Label>Which country are you currently based in? <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">To help us identify your time zone.</p>
-              <Input required value={countryOfResidence} onChange={(e) => setCountryOfResidence(e.target.value)} />
+              <Label>
+                Which country are you currently based in?{" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                To help us identify your time zone.
+              </p>
+              <Input
+                required
+                value={countryOfResidence}
+                onChange={(e) => setCountryOfResidence(e.target.value)}
+              />
             </div>
             <div>
-              <Label>Which languages do you speak fluently? <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">To help us understand your language proficiency (comma separated).</p>
-              <Input required placeholder="English, Spanish" value={languagesSpoken} onChange={(e) => setLanguagesSpoken(e.target.value)} />
+              <Label>
+                Which languages do you speak fluently? <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                To help us understand your language proficiency (comma separated).
+              </p>
+              <Input
+                required
+                placeholder="English, Spanish"
+                value={languagesSpoken}
+                onChange={(e) => setLanguagesSpoken(e.target.value)}
+              />
             </div>
           </div>
         </div>
@@ -567,41 +715,96 @@ function IgcseForm({
         {/* Section 2: Subject Details */}
         <div className="bg-card border rounded-2xl p-8 shadow-sm space-y-6">
           <h2 className="text-2xl font-semibold border-b pb-4">2. Subject Details</h2>
-          <p className="text-sm text-muted-foreground mb-4">The details of the subject you wish to teach.</p>
+          <p className="text-sm text-muted-foreground mb-4">
+            The details of the subject you wish to teach.
+          </p>
           <div className="space-y-4">
             <div>
-              <Label>What subject do you wish to teach? <span className="text-destructive">*</span></Label>
+              <Label>
+                What subject do you wish to teach? <span className="text-destructive">*</span>
+              </Label>
               <p className="text-xs text-muted-foreground mb-2">For example: Accounting</p>
-              <Input required value={subjectName} onChange={(e) => setSubjectName(e.target.value)} />
+              <Input
+                required
+                value={subjectName}
+                onChange={(e) => setSubjectName(e.target.value)}
+              />
             </div>
             <div>
-              <Label>What is the subject code? <span className="text-destructive">*</span></Label>
+              <Label>
+                What is the subject code? <span className="text-destructive">*</span>
+              </Label>
               <p className="text-xs text-muted-foreground mb-2">For example: 0452</p>
-              <Input required value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)} />
+              <Input
+                required
+                value={subjectCode}
+                onChange={(e) => setSubjectCode(e.target.value)}
+              />
             </div>
             <div>
-              <Label>Which examination board is this subject linked to? <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">For example: Cambridge, Edexcel, AQA, etc.</p>
+              <Label>
+                Which examination board is this subject linked to?{" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                For example: Cambridge, Edexcel, AQA, etc.
+              </p>
               <Input required value={examBoard} onChange={(e) => setExamBoard(e.target.value)} />
             </div>
             <div>
-              <Label>What level will you be teaching for this subject? <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">For example: IGCSE, A Level, AS Level, etc.</p>
-              <Input required value={teachingLevel} onChange={(e) => setTeachingLevel(e.target.value)} />
+              <Label>
+                What level will you be teaching for this subject?{" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                For example: IGCSE, A Level, AS Level, etc.
+              </p>
+              <Input
+                required
+                value={teachingLevel}
+                onChange={(e) => setTeachingLevel(e.target.value)}
+              />
             </div>
             <div>
-              <Label>Please share the academic result you achieved in this subject and the year and session you took the exam. <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">For example: A*/9, May June, 2022 etc</p>
-              <Input required value={examResultSummary} onChange={(e) => setExamResultSummary(e.target.value)} />
+              <Label>
+                Please share the academic result you achieved in this subject and the year and
+                session you took the exam. <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                For example: A*/9, May June, 2022 etc
+              </p>
+              <Input
+                required
+                value={examResultSummary}
+                onChange={(e) => setExamResultSummary(e.target.value)}
+              />
             </div>
             <div>
-              <Label>Please share a link to an image or PDF of your academic results for this subject.</Label>
-              <Input type="url" placeholder="https://..." value={resultDocumentLink} onChange={(e) => setResultDocumentLink(e.target.value)} />
+              <Label>
+                Please share a link to an image or PDF of your academic results for this subject.
+              </Label>
+              <Input
+                type="url"
+                placeholder="https://..."
+                value={resultDocumentLink}
+                onChange={(e) => setResultDocumentLink(e.target.value)}
+              />
             </div>
             <div>
-              <Label>Can you briefly describe your previous teaching or tutoring experience? <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">Include years of experience, student ages, and levels if possible. If none, please mention that.</p>
-              <Textarea required className="min-h-[100px]" value={teachingExperience} onChange={(e) => setTeachingExperience(e.target.value)} />
+              <Label>
+                Can you briefly describe your previous teaching or tutoring experience?{" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                Include years of experience, student ages, and levels if possible. If none, please
+                mention that.
+              </p>
+              <Textarea
+                required
+                className="min-h-[100px]"
+                value={teachingExperience}
+                onChange={(e) => setTeachingExperience(e.target.value)}
+              />
             </div>
           </div>
         </div>
@@ -609,11 +812,20 @@ function IgcseForm({
         {/* Section 3: Classes & Commission */}
         <div className="bg-card border rounded-2xl p-8 shadow-sm space-y-6">
           <h2 className="text-2xl font-semibold border-b pb-4">3. Classes & Commission Policies</h2>
-          <p className="text-sm text-muted-foreground mb-4">Details of the classes and Alvey's commission policies.</p>
+          <p className="text-sm text-muted-foreground mb-4">
+            Details of the classes and Alvey's commission policies.
+          </p>
           <div className="space-y-6">
             <div>
-              <Label>Will you be teaching one-on-one, group classes, or both? <span className="text-destructive">*</span></Label>
-              <RadioGroup value={teachingFormat} onValueChange={setTeachingFormat} className="mt-2 space-y-2">
+              <Label>
+                Will you be teaching one-on-one, group classes, or both?{" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <RadioGroup
+                value={teachingFormat}
+                onValueChange={setTeachingFormat}
+                className="mt-2 space-y-2"
+              >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="one_on_one" id="fmt-1" />
                   <Label htmlFor="fmt-1">One-on-one</Label>
@@ -630,52 +842,127 @@ function IgcseForm({
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <Label>Rates for One-on-one (USD) <span className="text-destructive">*</span></Label>
+                <Label>
+                  Rates for One-on-one (USD) <span className="text-destructive">*</span>
+                </Label>
                 <p className="text-xs text-muted-foreground mb-2">Enter 0 if only group</p>
-                <Input type="number" required min="0" step="0.5" value={oneOnOneRateUsd} onChange={(e) => setOneOnOneRateUsd(e.target.value)} />
+                <Input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.5"
+                  value={oneOnOneRateUsd}
+                  onChange={(e) => setOneOnOneRateUsd(e.target.value)}
+                />
               </div>
               <div>
-                <Label>Rates for Group classes (USD) <span className="text-destructive">*</span></Label>
+                <Label>
+                  Rates for Group classes (USD) <span className="text-destructive">*</span>
+                </Label>
                 <p className="text-xs text-muted-foreground mb-2">Enter 0 if only one-on-one</p>
-                <Input type="number" required min="0" step="0.5" value={groupRateUsd} onChange={(e) => setGroupRateUsd(e.target.value)} />
+                <Input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.5"
+                  value={groupRateUsd}
+                  onChange={(e) => setGroupRateUsd(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid sm:grid-cols-3 gap-4">
               <div>
-                <Label>Students per group class <span className="text-destructive">*</span></Label>
-                <Input type="number" required min="0" value={maxGroupStudents} onChange={(e) => setMaxGroupStudents(e.target.value)} />
+                <Label>
+                  Students per group class <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  type="number"
+                  required
+                  min="0"
+                  value={maxGroupStudents}
+                  onChange={(e) => setMaxGroupStudents(e.target.value)}
+                />
               </div>
               <div>
-                <Label>Classes per week/month <span className="text-destructive">*</span></Label>
-                <Input type="number" required min="0" value={weeklyClassesPerStudent} onChange={(e) => setWeeklyClassesPerStudent(e.target.value)} />
+                <Label>
+                  Classes per week/month <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  type="number"
+                  required
+                  min="0"
+                  value={weeklyClassesPerStudent}
+                  onChange={(e) => setWeeklyClassesPerStudent(e.target.value)}
+                />
               </div>
               <div>
-                <Label>Class duration (minutes) <span className="text-destructive">*</span></Label>
-                <Input type="number" required min="0" value={classDurationMinutes} onChange={(e) => setClassDurationMinutes(e.target.value)} />
+                <Label>
+                  Class duration (minutes) <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  type="number"
+                  required
+                  min="0"
+                  value={classDurationMinutes}
+                  onChange={(e) => setClassDurationMinutes(e.target.value)}
+                />
               </div>
             </div>
             <div>
-              <Label>If available, please provide a reference or testimonial from a former student.</Label>
+              <Label>
+                If available, please provide a reference or testimonial from a former student.
+              </Label>
               <Textarea value={testimonial} onChange={(e) => setTestimonial(e.target.value)} />
             </div>
             <div>
-              <Label>Please insert a link of a 10-15 minute video of you teaching your subject. <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">Can be a class recording or a normal recording of you teaching a difficult topic (YouTube or Drive link).</p>
-              <Input type="url" required placeholder="https://..." value={videoLink} onChange={(e) => setVideoLink(e.target.value)} />
+              <Label>
+                Please insert a link of a 10-15 minute video of you teaching your subject.{" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                Can be a class recording or a normal recording of you teaching a difficult topic
+                (YouTube or Drive link).
+              </p>
+              <Input
+                type="url"
+                required
+                placeholder="https://..."
+                value={videoLink}
+                onChange={(e) => setVideoLink(e.target.value)}
+              />
             </div>
             <div>
-              <Label>Please provide a short professional bio about yourself and why a student should choose you. <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">This will be included in your ad. (under 60 words)</p>
-              <Textarea required className="min-h-[100px]" value={bio} onChange={(e) => setBio(e.target.value)} />
+              <Label>
+                Please provide a short professional bio about yourself and why a student should
+                choose you. <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                This will be included in your ad. (under 60 words)
+              </p>
+              <Textarea
+                required
+                className="min-h-[100px]"
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+              />
             </div>
             <div className="p-6 bg-muted/30 rounded-xl space-y-4 border">
               <h3 className="font-semibold text-lg">Alvey Commission Terms</h3>
               <p className="text-sm text-muted-foreground">
-                Alvey keeps a 20% commission from the fees you receive through our platform every month. This money is used for maintaining and improving Alvey, including platform management, community support and growth, and advertising tutors like you!
+                Alvey keeps a 20% commission from the fees you receive through our platform every
+                month. This money is used for maintaining and improving Alvey, including platform
+                management, community support and growth, and advertising tutors like you!
               </p>
               <div className="flex items-center space-x-2 pt-2">
-                <Checkbox id="terms" checked={agreedToTerms} onCheckedChange={(c) => setAgreedToTerms(c === true)} />
-                <label htmlFor="terms" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                <Checkbox
+                  id="terms"
+                  checked={agreedToTerms}
+                  onCheckedChange={(c) => setAgreedToTerms(c === true)}
+                />
+                <label
+                  htmlFor="terms"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
                   Yes, I agree to the terms
                 </label>
               </div>
@@ -684,8 +971,19 @@ function IgcseForm({
         </div>
 
         <div className="flex justify-end pt-6">
-          <Button type="submit" size="lg" disabled={loading} className="w-full sm:w-auto px-12 text-lg rounded-xl">
-            {loading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Submitting...</> : "Submit Application"}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={loading}
+            className="w-full sm:w-auto px-12 text-lg rounded-xl"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Submitting...
+              </>
+            ) : (
+              "Submit Application"
+            )}
           </Button>
         </div>
       </form>
@@ -698,40 +996,69 @@ interface EffatFormProps {
   onBack: () => void;
   onSuccess: () => void;
   // shared
-  email: string; setEmail: (v: string) => void;
-  fullName: string; setFullName: (v: string) => void;
-  dateOfBirth: string; setDateOfBirth: (v: string) => void;
-  languagesSpoken: string; setLanguagesSpoken: (v: string) => void;
-  teachingExperience: string; setTeachingExperience: (v: string) => void;
-  bio: string; setBio: (v: string) => void;
-  agreedToTerms: boolean; setAgreedToTerms: (v: boolean) => void;
+  email: string;
+  setEmail: (v: string) => void;
+  fullName: string;
+  setFullName: (v: string) => void;
+  dateOfBirth: string;
+  setDateOfBirth: (v: string) => void;
+  languagesSpoken: string;
+  setLanguagesSpoken: (v: string) => void;
+  teachingExperience: string;
+  setTeachingExperience: (v: string) => void;
+  bio: string;
+  setBio: (v: string) => void;
+  agreedToTerms: boolean;
+  setAgreedToTerms: (v: boolean) => void;
   // effat-specific
-  whatsappNumber: string; setWhatsappNumber: (v: string) => void;
-  effatEmail: string; setEffatEmail: (v: string) => void;
-  effatEmailError: string; setEffatEmailError: (v: string) => void;
-  courses: CourseBlock[]; setCourses: Dispatch<SetStateAction<CourseBlock[]>>;
-  sarRate: string; setSarRate: (v: string) => void;
-  openToGroups: boolean; setOpenToGroups: (v: boolean) => void;
-  groupSarRate: string; setGroupSarRate: (v: string) => void;
+  whatsappNumber: string;
+  setWhatsappNumber: (v: string) => void;
+  effatEmail: string;
+  setEffatEmail: (v: string) => void;
+  effatEmailError: string;
+  setEffatEmailError: (v: string) => void;
+  courses: CourseBlock[];
+  setCourses: Dispatch<SetStateAction<CourseBlock[]>>;
+  sarRate: string;
+  setSarRate: (v: string) => void;
+  openToGroups: boolean;
+  setOpenToGroups: (v: boolean) => void;
+  groupSarRate: string;
+  setGroupSarRate: (v: string) => void;
 }
 
 // ── Effat form ────────────────────────────────────────────────────────────────
 function EffatForm({
-  onBack, onSuccess,
-  email, setEmail,
-  fullName, setFullName,
-  dateOfBirth, setDateOfBirth,
-  languagesSpoken, setLanguagesSpoken,
-  teachingExperience, setTeachingExperience,
-  bio, setBio,
-  agreedToTerms, setAgreedToTerms,
-  whatsappNumber, setWhatsappNumber,
-  effatEmail, setEffatEmail,
-  effatEmailError, setEffatEmailError,
-  courses, setCourses,
-  sarRate, setSarRate,
-  openToGroups, setOpenToGroups,
-  groupSarRate, setGroupSarRate,
+  onBack,
+  onSuccess,
+  email,
+  setEmail,
+  fullName,
+  setFullName,
+  dateOfBirth,
+  setDateOfBirth,
+  languagesSpoken,
+  setLanguagesSpoken,
+  teachingExperience,
+  setTeachingExperience,
+  bio,
+  setBio,
+  agreedToTerms,
+  setAgreedToTerms,
+  whatsappNumber,
+  setWhatsappNumber,
+  effatEmail,
+  setEffatEmail,
+  effatEmailError,
+  setEffatEmailError,
+  courses,
+  setCourses,
+  sarRate,
+  setSarRate,
+  openToGroups,
+  setOpenToGroups,
+  groupSarRate,
+  setGroupSarRate,
 }: EffatFormProps) {
   const [loading, setLoading] = useState(false);
 
@@ -752,9 +1079,7 @@ function EffatForm({
 
   const updateCourse = (idx: number, field: keyof CourseBlock, value: any) => {
     setCourses((currentCourses) =>
-      currentCourses.map((c, i) =>
-        i === idx ? { ...c, [field]: value } : c
-      )
+      currentCourses.map((c, i) => (i === idx ? { ...c, [field]: value } : c)),
     );
   };
   const uploadProof = async (idx: number, file: File) => {
@@ -821,7 +1146,10 @@ function EffatForm({
 
     setLoading(true);
     try {
-      const languages = languagesSpoken.split(",").map((l) => l.trim()).filter(Boolean);
+      const languages = languagesSpoken
+        .split(",")
+        .map((l) => l.trim())
+        .filter(Boolean);
 
       const payload = {
         track: "effat",
@@ -843,7 +1171,7 @@ function EffatForm({
         bio: bio || undefined,
         sarRate: sarRateNum,
         openToGroups,
-        groupSarRate: openToGroups ? (parseFloat(groupSarRate) || 0) : undefined,
+        groupSarRate: openToGroups ? parseFloat(groupSarRate) || 0 : undefined,
         agreedToTerms,
       };
 
@@ -855,7 +1183,7 @@ function EffatForm({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${idToken}`,
+          Authorization: `Bearer ${idToken}`,
         },
         body: JSON.stringify({ action: "submit", application: payload }),
       });
@@ -891,42 +1219,77 @@ function EffatForm({
         </div>
         <h1 className="text-4xl font-extrabold mb-4 tracking-tight">Effat Tutor Application</h1>
         <p className="text-lg text-muted-foreground">
-          Help fellow Effat students in courses you aced. Sessions are booked per-session, no monthly commitments.
+          Help fellow Effat students in courses you aced. Sessions are booked per-session, no
+          monthly commitments.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-12">
-
         {/* Section 1: Personal Details */}
         <div className="bg-card border rounded-2xl p-8 shadow-sm space-y-6">
           <h2 className="text-2xl font-semibold border-b pb-4">1. Personal Details</h2>
           <div className="space-y-4">
             <div>
-              <Label>Email <span className="text-destructive">*</span></Label>
-              <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Label>
+                Email <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             <div>
-              <Label>Full Name <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">Shown on your profile once accepted.</p>
+              <Label>
+                Full Name <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                Shown on your profile once accepted.
+              </p>
               <Input required value={fullName} onChange={(e) => setFullName(e.target.value)} />
             </div>
             <div>
-              <Label>Date of Birth <span className="text-destructive">*</span></Label>
-              <Input type="date" required value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+              <Label>
+                Date of Birth <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                type="date"
+                required
+                value={dateOfBirth}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+              />
             </div>
             <div>
-              <Label>WhatsApp Number <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">We use WhatsApp for tutor coordination.</p>
-              <Input type="tel" required value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} placeholder="+966 5X XXX XXXX" />
+              <Label>
+                WhatsApp Number <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                We use WhatsApp for tutor coordination.
+              </p>
+              <Input
+                type="tel"
+                required
+                value={whatsappNumber}
+                onChange={(e) => setWhatsappNumber(e.target.value)}
+                placeholder="+966 5X XXX XXXX"
+              />
             </div>
             <div>
-              <Label>Effat University Email <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">Your @effat.edu.sa or @effatuniversity.edu.sa email for verification.</p>
+              <Label>
+                Effat University Email <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                Your @effat.edu.sa or @effatuniversity.edu.sa email for verification.
+              </p>
               <Input
                 type="email"
                 required
                 value={effatEmail}
-                onChange={(e) => { setEffatEmail(e.target.value); setEffatEmailError(""); }}
+                onChange={(e) => {
+                  setEffatEmail(e.target.value);
+                  setEffatEmailError("");
+                }}
                 onBlur={(e) => validateEffatEmail(e.target.value)}
                 placeholder="student@effat.edu.sa"
                 className={effatEmailError ? "border-destructive" : ""}
@@ -936,9 +1299,18 @@ function EffatForm({
               )}
             </div>
             <div>
-              <Label>Languages Spoken <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">Comma separated, e.g. Arabic, English</p>
-              <Input required placeholder="Arabic, English" value={languagesSpoken} onChange={(e) => setLanguagesSpoken(e.target.value)} />
+              <Label>
+                Languages Spoken <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                Comma separated, e.g. Arabic, English
+              </p>
+              <Input
+                required
+                placeholder="Arabic, English"
+                value={languagesSpoken}
+                onChange={(e) => setLanguagesSpoken(e.target.value)}
+              />
             </div>
           </div>
         </div>
@@ -946,7 +1318,9 @@ function EffatForm({
         {/* Section 2: Course Details */}
         <div className="bg-card border rounded-2xl p-8 shadow-sm space-y-6">
           <h2 className="text-2xl font-semibold border-b pb-4">2. Course Details</h2>
-          <p className="text-sm text-muted-foreground">Add up to 4 courses you want to tutor. You must have achieved at least a B in each.</p>
+          <p className="text-sm text-muted-foreground">
+            Add up to 4 courses you want to tutor. You must have achieved at least a B in each.
+          </p>
 
           <div className="space-y-8">
             {courses.map((course, idx) => (
@@ -965,17 +1339,23 @@ function EffatForm({
                 </p>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <Label>Course Code <span className="text-destructive">*</span></Label>
+                    <Label>
+                      Course Code <span className="text-destructive">*</span>
+                    </Label>
                     <Input
                       required
                       placeholder="e.g. ACCT 202"
                       value={course.courseCode}
                       onChange={(e) => updateCourse(idx, "courseCode", e.target.value)}
-                      onBlur={(e) => updateCourse(idx, "courseCode", normalizeCourseCode(e.target.value))}
+                      onBlur={(e) =>
+                        updateCourse(idx, "courseCode", normalizeCourseCode(e.target.value))
+                      }
                     />
                   </div>
                   <div>
-                    <Label>Course Title <span className="text-destructive">*</span></Label>
+                    <Label>
+                      Course Title <span className="text-destructive">*</span>
+                    </Label>
                     <Input
                       required
                       placeholder="e.g. Managerial Accounting"
@@ -986,23 +1366,41 @@ function EffatForm({
                 </div>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <Label>College / Department <span className="text-destructive">*</span></Label>
-                    <Select value={course.college} onValueChange={(v) => updateCourse(idx, "college", v)}>
-                      <SelectTrigger><SelectValue placeholder="Select college" /></SelectTrigger>
+                    <Label>
+                      College / Department <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      value={course.college}
+                      onValueChange={(v) => updateCourse(idx, "college", v)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select college" />
+                      </SelectTrigger>
                       <SelectContent>
                         {EFFAT_COLLEGES.map((c) => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div>
-                    <Label>Grade Achieved <span className="text-destructive">*</span></Label>
-                    <Select value={course.gradeAchieved} onValueChange={(v) => updateCourse(idx, "gradeAchieved", v)}>
-                      <SelectTrigger><SelectValue placeholder="Select grade" /></SelectTrigger>
+                    <Label>
+                      Grade Achieved <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      value={course.gradeAchieved}
+                      onValueChange={(v) => updateCourse(idx, "gradeAchieved", v)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select grade" />
+                      </SelectTrigger>
                       <SelectContent>
                         {GRADES.map((g) => (
-                          <SelectItem key={g} value={g}>{g}</SelectItem>
+                          <SelectItem key={g} value={g}>
+                            {g}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -1017,9 +1415,16 @@ function EffatForm({
                   />
                 </div>
                 <div>
-                  <Label>Grade Proof (transcript or result screenshot) <span className="text-destructive">*</span></Label>
+                  <Label>
+                    Grade Proof (transcript or result screenshot){" "}
+                    <span className="text-destructive">*</span>
+                  </Label>
                   <p className="text-xs text-muted-foreground mb-2">
-                    Open Banner → Student Services → Student Records → Final Grades → select the semester you took the course → screenshot the full page showing your name, student ID, semester, and your grade in the course row. Example: for Financial Accounting, the screenshot should show your name top-right, your student ID, the semester, and the grade (e.g. A+) next to the course. PDF or image, max 5 MB.
+                    Open Banner → Student Services → Student Records → Final Grades → select the
+                    semester you took the course → screenshot the full page showing your name,
+                    student ID, semester, and your grade in the course row. Example: for Financial
+                    Accounting, the screenshot should show your name top-right, your student ID, the
+                    semester, and the grade (e.g. A+) next to the course. PDF or image, max 5 MB.
                   </p>
                   {course.proofUrl ? (
                     <div className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
@@ -1047,7 +1452,12 @@ function EffatForm({
           </div>
 
           {courses.length < 4 && (
-            <Button type="button" variant="outline" onClick={addCourse} className="rounded-xl gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={addCourse}
+              className="rounded-xl gap-2"
+            >
               <Plus className="h-4 w-4" />
               Add another course
             </Button>
@@ -1059,14 +1469,30 @@ function EffatForm({
           <h2 className="text-2xl font-semibold border-b pb-4">3. Teaching Details</h2>
           <div className="space-y-4">
             <div>
-              <Label>Teaching / Tutoring Experience <span className="text-destructive">*</span></Label>
-              <p className="text-xs text-muted-foreground mb-2">Any previous tutoring, study groups, or academic support experience. If none, say so.</p>
-              <Textarea required className="min-h-[100px]" value={teachingExperience} onChange={(e) => setTeachingExperience(e.target.value)} />
+              <Label>
+                Teaching / Tutoring Experience <span className="text-destructive">*</span>
+              </Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                Any previous tutoring, study groups, or academic support experience. If none, say
+                so.
+              </p>
+              <Textarea
+                required
+                className="min-h-[100px]"
+                value={teachingExperience}
+                onChange={(e) => setTeachingExperience(e.target.value)}
+              />
             </div>
             <div>
               <Label>Short Bio (optional)</Label>
-              <p className="text-xs text-muted-foreground mb-2">Why should a student choose you? Under 60 words.</p>
-              <Textarea className="min-h-[80px]" value={bio} onChange={(e) => setBio(e.target.value)} />
+              <p className="text-xs text-muted-foreground mb-2">
+                Why should a student choose you? Under 60 words.
+              </p>
+              <Textarea
+                className="min-h-[80px]"
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+              />
             </div>
           </div>
         </div>
@@ -1076,7 +1502,9 @@ function EffatForm({
           <h2 className="text-2xl font-semibold border-b pb-4">4. Rates</h2>
           <div className="space-y-4">
             <div>
-              <Label>Hourly Rate (SAR) <span className="text-destructive">*</span></Label>
+              <Label>
+                Hourly Rate (SAR) <span className="text-destructive">*</span>
+              </Label>
               <Input
                 type="number"
                 required
@@ -1097,14 +1525,19 @@ function EffatForm({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Platform commission (25%)</span>
-                  <span className="font-medium text-destructive">−{Math.floor(sarRateNum * 0.25)} SAR</span>
+                  <span className="font-medium text-destructive">
+                    −{Math.floor(sarRateNum * 0.25)} SAR
+                  </span>
                 </div>
                 <div className="border-t pt-1.5 flex justify-between font-bold">
                   <span>You receive per hour</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">{Math.floor(sarRateNum * 0.75)} SAR</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    {Math.floor(sarRateNum * 0.75)} SAR
+                  </span>
                 </div>
                 <p className="text-xs text-muted-foreground pt-1">
-                  The 25% commission covers platform maintenance, payment processing, and tutor support.
+                  The 25% commission covers platform maintenance, payment processing, and tutor
+                  support.
                 </p>
               </div>
             )}
@@ -1122,8 +1555,12 @@ function EffatForm({
 
             {openToGroups && (
               <div>
-                <Label>Group Rate per person (SAR) <span className="text-destructive">*</span></Label>
-                <p className="text-xs text-muted-foreground mb-2">How much do you charge per student for a group session?</p>
+                <Label>
+                  Group Rate per person (SAR) <span className="text-destructive">*</span>
+                </Label>
+                <p className="text-xs text-muted-foreground mb-2">
+                  How much do you charge per student for a group session?
+                </p>
                 <Input
                   type="number"
                   required={openToGroups}
@@ -1142,11 +1579,15 @@ function EffatForm({
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Platform commission (25%)</span>
-                      <span className="font-medium text-destructive">−{Math.floor(parseFloat(groupSarRate) * 0.25)} SAR</span>
+                      <span className="font-medium text-destructive">
+                        −{Math.floor(parseFloat(groupSarRate) * 0.25)} SAR
+                      </span>
                     </div>
                     <div className="border-t pt-1.5 flex justify-between font-bold">
                       <span>You receive per person</span>
-                      <span className="text-emerald-600 dark:text-emerald-400">{Math.floor(parseFloat(groupSarRate) * 0.75)} SAR</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        {Math.floor(parseFloat(groupSarRate) * 0.75)} SAR
+                      </span>
                     </div>
                   </div>
                 )}
@@ -1161,12 +1602,38 @@ function EffatForm({
           <div className="p-6 bg-muted/30 rounded-xl space-y-4 border">
             <h3 className="font-semibold text-lg">Alvey Effat Tutoring Terms</h3>
             <ul className="text-sm text-muted-foreground space-y-2 list-none">
-              <li>• Alvey charges a <strong>25% platform commission</strong> on each session.</li>
-              <li>• Payments will be received from the student 100% beforehand, and given to the tutor after the session ends.</li>
-              <li>• Attempting to avoid the platform fees by taking students off platform is not allowed.</li>
+              <li>
+                • Alvey charges a <strong>25% platform commission</strong> on each session.
+              </li>
+              <li>
+                • Payments will be received from the student 100% beforehand, and given to the tutor
+                after the session ends.
+              </li>
+              <li>
+                • Attempting to avoid the platform fees by taking students off platform is not
+                allowed.
+              </li>
             </ul>
             <p className="text-sm text-muted-foreground pt-1">
-              Please also review the <a href="/terms-of-service" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Alvey Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Privacy Policy</a>.
+              Please also review the{" "}
+              <a
+                href="/terms-of-service"
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-foreground"
+              >
+                Alvey Terms of Service
+              </a>{" "}
+              and{" "}
+              <a
+                href="/privacy-policy"
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-foreground"
+              >
+                Privacy Policy
+              </a>
+              .
             </p>
             <div className="flex items-center space-x-2 pt-2">
               <Checkbox
@@ -1174,7 +1641,10 @@ function EffatForm({
                 checked={agreedToTerms}
                 onCheckedChange={(c) => setAgreedToTerms(c === true)}
               />
-              <label htmlFor="effat-terms" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+              <label
+                htmlFor="effat-terms"
+                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              >
                 Yes, I agree to Alvey's Effat tutoring terms
               </label>
             </div>
@@ -1188,7 +1658,13 @@ function EffatForm({
             disabled={loading || !agreedToTerms}
             className="w-full sm:w-auto px-12 text-lg rounded-xl bg-[#164E5E] hover:bg-[#3D7F8F] text-white"
           >
-            {loading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Submitting...</> : "Submit Effat Application"}
+            {loading ? (
+              <>
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Submitting...
+              </>
+            ) : (
+              "Submit Effat Application"
+            )}
           </Button>
         </div>
       </form>

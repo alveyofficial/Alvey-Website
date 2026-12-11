@@ -1,7 +1,14 @@
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
 import {
-  ArrowLeft, BookOpen, Upload, Trash2, Loader2, FileText, ExternalLink, Plus,
+  ArrowLeft,
+  BookOpen,
+  Upload,
+  Trash2,
+  Loader2,
+  FileText,
+  ExternalLink,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -28,15 +35,14 @@ export const Route = createFileRoute("/_public/effat-resources/$college")({
 
 // ── PDF viewer modal ──────────────────────────────────────────────────────────
 
-function PdfViewerModal({
-  resource,
-  onClose,
-}: {
-  resource: EffatResource;
-  onClose: () => void;
-}) {
+function PdfViewerModal({ resource, onClose }: { resource: EffatResource; onClose: () => void }) {
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="max-w-5xl w-full max-h-[95vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-5 py-4 border-b shrink-0">
           <DialogTitle className="flex items-center gap-2 text-base">
@@ -98,7 +104,10 @@ function UploadResourceModal({
     try {
       const { data: userData } = await firebase.auth.getUser();
       const uid = userData.user?.id ?? "admin";
-      const { url, path } = await DataStore.uploadEffatResourcePdf(file, courseCode.trim().toUpperCase());
+      const { url, path } = await DataStore.uploadEffatResourcePdf(
+        file,
+        courseCode.trim().toUpperCase(),
+      );
       await DataStore.createEffatResource({
         courseCode: courseCode.trim().toUpperCase(),
         courseTitle: courseTitle.trim(),
@@ -120,7 +129,12 @@ function UploadResourceModal({
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -131,7 +145,9 @@ function UploadResourceModal({
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Course Code <span className="text-destructive">*</span></Label>
+              <Label>
+                Course Code <span className="text-destructive">*</span>
+              </Label>
               <Input
                 placeholder="e.g. MGMT 101"
                 value={courseCode}
@@ -140,7 +156,9 @@ function UploadResourceModal({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Course Title <span className="text-destructive">*</span></Label>
+              <Label>
+                Course Title <span className="text-destructive">*</span>
+              </Label>
               <Input
                 placeholder="e.g. Principles of Management"
                 value={courseTitle}
@@ -158,7 +176,9 @@ function UploadResourceModal({
             />
           </div>
           <div className="space-y-1.5">
-            <Label>PDF File <span className="text-destructive">*</span></Label>
+            <Label>
+              PDF File <span className="text-destructive">*</span>
+            </Label>
             <input
               type="file"
               accept="application/pdf"
@@ -181,7 +201,11 @@ function UploadResourceModal({
               Cancel
             </Button>
             <Button type="submit" disabled={uploading} className="gap-2">
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              {uploading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
               {uploading ? "Uploading…" : "Upload"}
             </Button>
           </DialogFooter>
@@ -219,7 +243,9 @@ function EffatResourcesCollege() {
 
   useEffect(() => {
     load();
-    getAdminStatus().then(setIsAdmin).catch(() => setIsAdmin(false));
+    getAdminStatus()
+      .then(setIsAdmin)
+      .catch(() => setIsAdmin(false));
   }, [college]);
 
   const handleDelete = async (id: string) => {
@@ -257,9 +283,7 @@ function EffatResourcesCollege() {
   return (
     <main className="flex-1">
       {/* Header */}
-      <section
-        className={`bg-gradient-to-r ${collegeInfo?.gradient ?? "from-[#164E5E] to-[#3D7F8F]"} py-12 border-b`}
-      >
+      <section className="bg-gradient-to-r from-[#164E5E] to-[#3D7F8F] py-12 border-b border-[#164E5E]/30">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 text-white">
           <Link
             to="/effat-resources/"
@@ -300,7 +324,9 @@ function EffatResourcesCollege() {
           isAdmin ? (
             <div className="text-center py-8 space-y-3">
               <BookOpen className="h-10 w-10 mx-auto text-muted-foreground/40" />
-              <p className="text-muted-foreground font-medium text-sm">No uploaded resources yet for this college.</p>
+              <p className="text-muted-foreground font-medium text-sm">
+                No uploaded resources yet for this college.
+              </p>
               <Button onClick={() => setUploadOpen(true)} className="gap-2 mt-2">
                 <Upload className="h-4 w-4" /> Upload the first resource
               </Button>
@@ -315,7 +341,10 @@ function EffatResourcesCollege() {
             </div>
 
             {Object.entries(grouped).map(([courseLabel, courseResources]) => (
-              <div key={courseLabel} className="rounded-2xl border border-border/60 overflow-hidden">
+              <div
+                key={courseLabel}
+                className="rounded-2xl border border-border/60 overflow-hidden"
+              >
                 {/* Course header */}
                 <div className="bg-muted/40 px-5 py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0">
@@ -342,8 +371,11 @@ function EffatResourcesCollege() {
                             {r.description || `${r.courseCode} Resource`}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Added {new Date(r.createdAt).toLocaleDateString(undefined, {
-                              month: "short", day: "numeric", year: "numeric",
+                            Added{" "}
+                            {new Date(r.createdAt).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
                             })}
                           </p>
                         </div>
@@ -366,9 +398,11 @@ function EffatResourcesCollege() {
                             disabled={deleting === r.id}
                             onClick={() => handleDelete(r.id)}
                           >
-                            {deleting === r.id
-                              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              : <Trash2 className="h-3.5 w-3.5" />}
+                            {deleting === r.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
                           </Button>
                         )}
                       </div>

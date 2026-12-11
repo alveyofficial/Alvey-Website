@@ -18,7 +18,6 @@
  * 2. Register it in @theme inline as --color-<name>: var(--<name>)
  */
 
-
 body {
   font-family: "Inter", sans-serif;
 }
@@ -82,11 +81,11 @@ h6 {
 :root {
   --radius: 0.625rem;
   --background: oklch(0.99 0.006 220);
-  --foreground: oklch(0.20 0.035 210);
+  --foreground: oklch(0.2 0.035 210);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.20 0.035 210);
+  --card-foreground: oklch(0.2 0.035 210);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.20 0.035 210);
+  --popover-foreground: oklch(0.2 0.035 210);
   --primary: oklch(0.35 0.075 205);
   --primary-foreground: oklch(0.985 0 0);
   --ring: oklch(0.35 0.075 205);
@@ -102,11 +101,11 @@ h6 {
   --input: oklch(0.89 0.02 215);
   --chart-1: oklch(0.36 0.075 210);
   --chart-2: oklch(0.55 0.075 205);
-  --chart-3: oklch(0.70 0.08 200);
+  --chart-3: oklch(0.7 0.08 200);
   --chart-4: oklch(0.45 0.06 220);
-  --chart-5: oklch(0.80 0.06 205);
+  --chart-5: oklch(0.8 0.06 205);
   --sidebar: oklch(0.98 0.008 220);
-  --sidebar-foreground: oklch(0.20 0.035 210);
+  --sidebar-foreground: oklch(0.2 0.035 210);
   --sidebar-primary: oklch(0.36 0.075 210);
   --sidebar-primary-foreground: oklch(0.985 0.003 220);
   --sidebar-accent: oklch(0.93 0.025 215);
@@ -137,9 +136,9 @@ h6 {
   --ring: oklch(0.78 0.09 190);
   --chart-1: oklch(0.36 0.075 210);
   --chart-2: oklch(0.55 0.075 205);
-  --chart-3: oklch(0.70 0.08 200);
+  --chart-3: oklch(0.7 0.08 200);
   --chart-4: oklch(0.45 0.06 220);
-  --chart-5: oklch(0.80 0.06 205);
+  --chart-5: oklch(0.8 0.06 205);
   --sidebar: oklch(0.15 0.04 215);
   --sidebar-foreground: oklch(0.96 0.015 210);
   --sidebar-primary: oklch(0.55 0.075 205);
@@ -197,14 +196,15 @@ h6 {
     top: calc(-1 * var(--section-blend-height, 4rem));
     height: var(--section-blend-height, 4rem);
     pointer-events: none;
-    background: linear-gradient(to bottom,
-        transparent 0%,
-        var(--section-blend-color, transparent) 100%);
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      var(--section-blend-color, transparent) 100%
+    );
   }
 }
 
 @keyframes float {
-
   0% {
     transform: translateY(0px);
   }
@@ -216,7 +216,6 @@ h6 {
   100% {
     transform: translateY(0px);
   }
-
 }
 
 .animate-float {
@@ -224,12 +223,12 @@ h6 {
 }
 
 ::selection {
-  background-color: #164E5E;
+  background-color: #164e5e;
   color: white;
 }
 
 .dark ::selection {
-  background-color: #3D7F8F;
+  background-color: #3d7f8f;
   color: white;
 }
 
@@ -237,11 +236,13 @@ h6 {
   font-family: "Manrope", sans-serif;
   font-style: normal;
   font-weight: 800;
-  background-image: repeating-linear-gradient(0deg,
-      #164E5E 0px,
-      #164E5E 2px,
-      transparent 2px,
-      transparent 4px);
+  background-image: repeating-linear-gradient(
+    0deg,
+    #164e5e 0px,
+    #164e5e 2px,
+    transparent 2px,
+    transparent 4px
+  );
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
@@ -249,106 +250,117 @@ h6 {
 }
 
 .dark .text-striped {
-  background-image: repeating-linear-gradient(0deg,
-      #6FD4D8 0px,
-      #6FD4D8 2px,
-      transparent 2px,
-      transparent 4px);
+  background-image: repeating-linear-gradient(
+    0deg,
+    #6fd4d8 0px,
+    #6fd4d8 2px,
+    transparent 2px,
+    transparent 4px
+  );
 }
 
-/* Converging light rays for tutor track cards */
-.track-card {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
+/* Shared interactive card treatment */
+.alvey-interactive-card {
+  border: 1px solid color-mix(in srgb, var(--color-border) 78%, #3d7f8f 22%);
+  border-radius: 1rem;
+  background-color: var(--color-card, var(--color-background));
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
 }
 
-.track-card>* {
-  position: relative;
-  z-index: 2;
+.alvey-interactive-card:hover,
+.alvey-interactive-card:focus-within {
+  border-color: #3d7f8f;
+  background-color: color-mix(in srgb, var(--color-card, var(--color-background)) 94%, #3d7f8f 6%);
+  box-shadow: 0 8px 20px rgba(22, 78, 94, 0.12);
+  transform: translateY(-2px);
 }
 
-.track-card::before,
-.track-card::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: 76px;
-  width: 50%;
-  height: 76px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 400ms ease;
+.alvey-interactive-card:active {
+  transform: translateY(0) scale(0.99);
+  box-shadow: 0 2px 8px rgba(22, 78, 94, 0.1);
 }
 
-.track-card::before {
-  left: 0;
-  transform: scaleX(0);
-  transform-origin: left center;
-  clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%);
+.alvey-interactive-card:focus-visible {
+  outline: 2px solid #164e5e;
+  outline-offset: 3px;
 }
 
-.track-card::after {
-  right: 0;
-  transform: scaleX(0);
-  transform-origin: right center;
-  clip-path: polygon(100% 0, 0 42%, 0 58%, 100% 100%);
+.alvey-interactive-card .alvey-card-icon,
+.alvey-interactive-card .alvey-card-action {
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    transform 180ms ease;
 }
 
-.track-card--igcse::before,
-.track-card--igcse::after {
-  background: linear-gradient(90deg,
-      transparent,
-      rgba(255, 255, 255, 0.22),
-      rgba(180, 245, 255, 0.8));
+.alvey-interactive-card:hover .alvey-card-icon,
+.alvey-interactive-card:focus-within .alvey-card-icon {
+  background-color: color-mix(in srgb, #164e5e 16%, transparent);
 }
 
-.track-card--effat::before,
-.track-card--effat::after {
-  background: linear-gradient(90deg,
-      transparent,
-      rgba(255, 255, 255, 0.22),
-      rgba(180, 245, 255, 0.8));
+.alvey-interactive-card:hover .alvey-card-action,
+.alvey-interactive-card:focus-within .alvey-card-action {
+  color: #164e5e;
+  transform: translateX(3px);
 }
 
-.track-card:hover::before,
-.track-card:hover::after,
-.track-card:focus-visible::before,
-.track-card:focus-visible::after {
-  opacity: 1;
-  animation: converge-light 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.dark .alvey-interactive-card:hover .alvey-card-action,
+.dark .alvey-interactive-card:focus-within .alvey-card-action {
+  color: #7fb4be;
 }
 
-.track-card:hover::after,
-.track-card:focus-visible::after {
-  animation-delay: 80ms;
-}
-
-@keyframes converge-light {
+@keyframes alvey-card-enter {
   from {
-    transform: scaleX(0);
-    filter: blur(5px);
+    opacity: 0;
+    transform: translateY(12px);
   }
 
   to {
-    transform: scaleX(1);
-    filter: blur(1px);
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+.alvey-card-grid > * {
+  animation: alvey-card-enter 350ms ease backwards;
+}
 
-  .track-card::before,
-  .track-card::after {
-    animation: none !important;
+.alvey-card-grid > *:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.alvey-card-grid > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.alvey-card-grid > *:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alvey-card-grid > * {
+    animation: none;
+  }
+
+  .alvey-interactive-card {
     transition: none;
   }
 
-  .track-card:hover::before,
-  .track-card:hover::after,
-  .track-card:focus-visible::before,
-  .track-card:focus-visible::after {
-    opacity: 1;
-    transform: scaleX(1);
+  .alvey-interactive-card .alvey-card-icon,
+  .alvey-interactive-card .alvey-card-action {
+    transition: none;
+  }
+
+  .alvey-interactive-card:hover,
+  .alvey-interactive-card:focus-within {
+    transform: none;
+  }
+
+  .alvey-interactive-card:active {
+    transform: none;
   }
 }
