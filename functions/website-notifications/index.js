@@ -56,7 +56,7 @@ const DISCORD_ROLES = {
   websiteManager: "1509972063056826459",
 };
 
-const CONTACT_INBOX_EMAIL = "tutorslink001@gmail.com";
+const CONTACT_INBOX_EMAIL = "support@alvey.study";
 const CONTACT_DISCORD_USER_ID = "873095080938975232";
 
 function escapeHtml(value) {

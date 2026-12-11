@@ -126,10 +126,10 @@ function Contact() {
                   For questions and general support
                 </p>
                 <a
-                  href="mailto:tutorslink001@gmail.com"
+                  href="mailto:support@alvey.study"
                   className="mt-2 inline-block break-all font-medium text-[#164E5E] underline-offset-4 transition-colors hover:text-[#3D7F8F] hover:underline dark:text-[#65b8c5] dark:hover:text-[#91d3dc]"
                 >
-                  tutorslink001@gmail.com
+                  support@alvey.study
                 </a>
               </div>
             </div>
