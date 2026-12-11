@@ -56,6 +56,18 @@ const DISCORD_ROLES = {
   websiteManager: "1509972063056826459",
 };
 
+const CONTACT_INBOX_EMAIL = "tutorslink001@gmail.com";
+const CONTACT_DISCORD_USER_ID = "873095080938975232";
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // Human-readable titles per notification type
 const NOTIFICATION_TITLES = {
   tutor_application: "🎓 New Tutor Application",
@@ -107,15 +119,26 @@ exports.websiteNotifications = onRequest(
     const type = data.type || "unknown";
     logger.info("Received notification", { type });
 
+    if (type === "contact_message") {
+      data.name = typeof data.name === "string" ? data.name.trim().slice(0, 120) : "";
+      data.email = typeof data.email === "string" ? data.email.trim().slice(0, 254) : "";
+      data.message = typeof data.message === "string" ? data.message.trim().slice(0, 5000) : "";
+
+      if (
+        !data.name ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) ||
+        !data.message
+      ) {
+        res.status(400).json({ success: false, error: "Invalid contact form submission" });
+        return;
+      }
+    }
+
     // ── Discord webhook ───────────────────────────────────────────────────────
     const webhookUrl = discordWebhookUrl.value();
 
     if (!webhookUrl) {
       logger.error("DISCORD_WEBHOOK_URL is not set");
-      // Return 200 so the website form doesn't show an error to the user —
-      // the submission was saved to Firestore already, this is best-effort.
-      res.status(200).json({ success: false, reason: "webhook_not_configured" });
-      return;
     }
 
     // Build embed fields from the request payload (skip the "type" key)
@@ -137,6 +160,16 @@ exports.websiteNotifications = onRequest(
     const discordPayload = {
       username: "Alvey Website",
       avatar_url: "https://alvey.study/logo.png",
+      ...(type === "contact_message"
+        ? {
+            content: `<@${CONTACT_DISCORD_USER_ID}>`,
+            allowed_mentions: {
+              parse: [],
+              users: [CONTACT_DISCORD_USER_ID],
+              roles: [],
+            },
+          }
+        : {}),
       embeds: [
         {
           title,
@@ -144,33 +177,79 @@ exports.websiteNotifications = onRequest(
           fields,
           footer: { text: "Alvey Website Notifications" },
           timestamp: new Date().toISOString(),
-          url: applicationUrl,
         },
       ],
     };
 
     let discordOk = false;
-    try {
-      const discordRes = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(discordPayload),
-      });
+    if (webhookUrl) {
+      try {
+        const discordRes = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(discordPayload),
+        });
 
-      if (!discordRes.ok) {
-        const text = await discordRes.text();
-        logger.error("Discord webhook failed", { status: discordRes.status, body: text });
-      } else {
-        discordOk = true;
-        logger.info("Discord notification sent", { type });
+        if (!discordRes.ok) {
+          const responseText = await discordRes.text();
+          logger.error("Discord webhook failed", {
+            status: discordRes.status,
+            body: responseText,
+          });
+        } else {
+          discordOk = true;
+          logger.info("Discord notification sent", { type });
+        }
+      } catch (err) {
+        logger.error("Unexpected error sending Discord notification", { message: err.message });
       }
-    } catch (err) {
-      logger.error("Unexpected error sending Discord notification", { message: err.message });
     }
 
-    // ── Resend confirmation email ─────────────────────────────────────────────
+    // ── Resend email delivery ─────────────────────────────────────────────────
     const apiKey = resendApiKey.value();
+    let contactEmailOk = false;
 
+    if (type === "contact_message" && apiKey) {
+      try {
+        const ownerEmailRes = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: "noreply@alvey.study",
+            to: CONTACT_INBOX_EMAIL,
+            reply_to: data.email,
+            subject: `New Alvey contact message from ${data.name}`,
+            html: `
+              <h2>New contact form message</h2>
+              <p><strong>Name:</strong> ${escapeHtml(data.name)}</p>
+              <p><strong>Email:</strong> ${escapeHtml(data.email)}</p>
+              <p><strong>Message:</strong></p>
+              <p>${escapeHtml(data.message).replace(/\\n/g, "<br>")}</p>
+            `,
+          }),
+        });
+
+        if (!ownerEmailRes.ok) {
+          const responseText = await ownerEmailRes.text();
+          logger.error("Contact inbox email failed", {
+            status: ownerEmailRes.status,
+            body: responseText,
+          });
+        } else {
+          contactEmailOk = true;
+          logger.info("Contact inbox email sent", { to: CONTACT_INBOX_EMAIL });
+        }
+      } catch (emailErr) {
+        logger.error("Unexpected contact inbox email error", { message: emailErr.message });
+      }
+    } else if (type === "contact_message") {
+      logger.error("RESEND_API_KEY is not set; contact inbox email was not sent");
+    }
+
+    // ── Submitter confirmation email ──────────────────────────────────────────
     if (apiKey) {
       // Determine recipient from the submission data
       let recipientEmail = null;
@@ -234,7 +313,16 @@ exports.websiteNotifications = onRequest(
     }
 
     // ── Respond ───────────────────────────────────────────────────────────────
-    res.status(200).json({ success: discordOk });
+    const deliverySucceeded =
+      type === "contact_message"
+        ? discordOk && contactEmailOk
+        : discordOk;
+
+    res.status(deliverySucceeded ? 200 : 502).json({
+      success: deliverySucceeded,
+      discord: discordOk,
+      email: type === "contact_message" ? contactEmailOk : undefined,
+    });
   }
 );
 

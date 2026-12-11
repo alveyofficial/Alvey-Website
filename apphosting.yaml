@@ -22,3 +22,7 @@ env:
   # Private key is a secret — the only Drive credential that actually needs protecting
   - variable: GOOGLE_PRIVATE_KEY
     secret: GOOGLE_PRIVATE_KEY
+  - variable: VITE_NOTIFICATIONS_FUNCTION_URL
+    value: "https://us-central1-alvey-website.cloudfunctions.net/websiteNotifications"
+    availability:
+      - BUILD
